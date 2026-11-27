@@ -28,7 +28,7 @@
     <string name="settings_theme">Thème</string>
     <string name="settings_navigation">Navigation</string>
     <string name="settings_diagnostics">Messages et rappels</string>
-    <string name="settings_receive_summary">Se connecter à un autre appareil Podcini sur le même réseau.</string>
+    <string name="settings_receive_summary">Se connecter à un autre appareil Médias sur le même réseau.</string>
     <string name="settings_backup_summary">Créer ou restaurer des sauvegardes, importer et exporter vos données</string>
     <string name="settings_license_credit">Par %1$s · %2$s</string>
     <string name="settings_external_sources">Sources externes</string>
@@ -45,9 +45,9 @@
     <string name="settings_proxy_none">Aucun proxy</string>
     <string name="settings_report_issue">Signaler un problème</string>
     <string name="settings_report_issue_summary">Ouvrir le suivi des problèmes de Médias.</string>
-    <string name="settings_upstream_project">Projet Podcini d’origine</string>
+    <string name="settings_upstream_project">Projet Podcini.A d’origine</string>
     <string name="settings_upstream_summary">Consulter le projet d’origine et ses contributeurs.</string>
-    <string name="settings_upstream_attribution">Médias est une version dérivée indépendante de Podcini. Merci aux développeurs et contributeurs du projet d’origine.</string>
+    <string name="settings_upstream_attribution">Médias est une version dérivée indépendante de Podcini.A. Merci aux développeurs et contributeurs du projet d’origine.</string>
     <string name="settings_open_source">Logiciel libre</string>
     <string name="settings_licenses_intro">Consulter la licence et les crédits de Médias et des bibliothèques utilisées.</string>
     <string name="settings_app_license">Licence de l’application</string>

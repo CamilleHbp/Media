@@ -10,6 +10,18 @@ Browse music by album or artist, or open Podcasts to find a show. Filter a view 
 
 Open a downloaded item’s containing folder from the library. Your playback position, notes, clips and position marks stay with the item. Android Auto can browse the library and resume playback. [Android Auto guide](AndroidAuto.md)
 
+![A sample episode with controls to add it to the listening queue.](docs/screenshots/episode-queue.png)
+
+*Add an episode to the queue from its details.*
+
+![Library actions for an episode, including its rating.](docs/screenshots/library-actions.png)
+
+*Open Library actions to change an item’s rating.*
+
+![The compact music player shows Night train by June Bell.](docs/screenshots/now-playing.png)
+
+*The compact player keeps the song title and artist together.*
+
 ## Install and back up
 
 Get the Android app from the [download site](https://download.camille.studio). Install a signed update over Podcini.C to keep the existing library and folder permissions. For a move to another device, use the combined export to include the database, preferences, downloads and clips you want to keep. OPML covers subscriptions. [Build and restore guide](docs/BUILDING.md)

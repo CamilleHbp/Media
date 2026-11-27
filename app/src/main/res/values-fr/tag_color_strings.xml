@@ -2,7 +2,7 @@
 <resources>
     <string name="tag_color_choose_for">Changer la couleur de %1$s</string>
     <string name="tag_color_title">Couleur du tag</string>
-    <string name="tag_color_local_hint">Les couleurs apparaissent uniquement dans Podcini. Vos fichiers multimédias restent inchangés.</string>
+    <string name="tag_color_local_hint">Les couleurs apparaissent uniquement dans Médias. Vos fichiers multimédias restent inchangés.</string>
     <string name="tag_color_automatic">Automatique · suit le parent</string>
     <string name="tag_color_wheel">Roue chromatique</string>
     <string name="tag_color_brightness">Luminosité</string>

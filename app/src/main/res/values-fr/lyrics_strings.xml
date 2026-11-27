@@ -31,20 +31,20 @@
     <string name="lyrics_text">Paroles ou texte au format LRC</string>
     <string name="lyrics_preview_action">Aperçu</string>
     <string name="lyrics_seconds">Secondes (+ plus tard, − plus tôt)</string>
-    <string name="lyrics_model">Télécharger le modèle multilingue de 60 Mo ? Podcini analysera le son sur cet appareil.</string>
+    <string name="lyrics_model">Télécharger le modèle multilingue de 60 Mo ? Médias analysera le son sur cet appareil.</string>
     <string name="lyrics_download">Télécharger et analyser</string>
     <string name="lyrics_conflict">Le fichier de paroles a changé</string>
-    <string name="lyrics_conflict_body">Vos modifications sont enregistrées dans Podcini. Choisissez la copie à conserver près du fichier audio.</string>
-    <string name="lyrics_folder_body">Podcini ne peut pas écrire près de ce fichier audio. Sélectionnez son dossier ou enregistrez une copie ailleurs.</string>
+    <string name="lyrics_conflict_body">Vos modifications sont enregistrées dans Médias. Choisissez la copie à conserver près du fichier audio.</string>
+    <string name="lyrics_folder_body">Médias ne peut pas écrire près de ce fichier audio. Sélectionnez son dossier ou enregistrez une copie ailleurs.</string>
     <string name="lyrics_reload">Afficher le fichier externe</string>
     <string name="lyrics_replace">Remplacer le fichier externe</string>
     <string name="lyrics_select_folder">Sélectionner le dossier audio</string>
     <string name="lyrics_copy">Enregistrer une copie</string>
-    <string name="lyrics_keep">Conserver la copie dans Podcini</string>
-    <string name="lyrics_saved">Enregistré dans Podcini</string>
+    <string name="lyrics_keep">Conserver la copie dans Médias</string>
+    <string name="lyrics_saved">Enregistré dans Médias</string>
     <string name="lyrics_saved_file">Fichier de paroles enregistré</string>
     <string name="lyrics_error">Impossible d’ouvrir ou d’enregistrer ces paroles.</string>
-    <string name="lyrics_copy_failed">Impossible d’exporter les paroles. La copie dans Podcini reste disponible.</string>
+    <string name="lyrics_copy_failed">Impossible d’exporter les paroles. La copie dans Médias reste disponible.</string>
     <string name="lyrics_timing_failed">Impossible d’analyser cet enregistrement. Réessayez ou synchronisez les lignes au toucher.</string>
     <string name="lyrics_no_alignment">Aucun repère fiable. Synchronisez les lignes au toucher pendant la lecture.</string>
     <string name="lyrics_follow">Suivre la lecture</string>
@@ -56,5 +56,5 @@
     <string name="lyrics_analyzing">Analyse audio en cours…</string>
     <string name="lyrics_check_text">Vérifiez les paroles et réessayez. Le texte est limité à 1 048 576 caractères.</string>
     <string name="lyrics_shift_range">Saisissez un nombre compris entre −86400 et 86400.</string>
-    <string name="lyrics_reset_body">Supprimer les paroles enregistrées dans Podcini pour ce morceau ? L’application cherchera à nouveau les paroles.</string>
+    <string name="lyrics_reset_body">Supprimer les paroles enregistrées dans Médias pour ce morceau ? L’application cherchera à nouveau les paroles.</string>
 </resources>

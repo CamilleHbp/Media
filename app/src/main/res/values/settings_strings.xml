@@ -28,7 +28,7 @@
     <string name="settings_theme">Theme</string>
     <string name="settings_navigation">Navigation</string>
     <string name="settings_diagnostics">Messages &amp; reminders</string>
-    <string name="settings_receive_summary">Connect to another Podcini device on the same network.</string>
+    <string name="settings_receive_summary">Connect to another Media device on the same network.</string>
     <string name="settings_backup_summary">Create or restore backups; import and export your data</string>
     <string name="settings_license_credit">By %1$s · %2$s</string>
     <string name="settings_external_sources">External sources</string>
@@ -45,9 +45,9 @@
     <string name="settings_proxy_none">No proxy</string>
     <string name="settings_report_issue">Report an issue</string>
     <string name="settings_report_issue_summary">Open the Media issue tracker.</string>
-    <string name="settings_upstream_project">Original Podcini project</string>
+    <string name="settings_upstream_project">Original Podcini.A project</string>
     <string name="settings_upstream_summary">Visit the upstream project and its contributors.</string>
-    <string name="settings_upstream_attribution">Media is an independent fork of Podcini. Thanks to the original developers and contributors.</string>
+    <string name="settings_upstream_attribution">Media is an independent fork of Podcini.A. Thanks to the original developers and contributors.</string>
     <string name="settings_open_source">Open source</string>
     <string name="settings_licenses_intro">Read the project license and credits for Media and the libraries it uses.</string>
     <string name="settings_app_license">App license</string>

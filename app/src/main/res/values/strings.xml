@@ -71,7 +71,7 @@
     <string name="tts_init_failed">TTS init failed</string>
     <string name="episode_has_no_content">Episode has not content</string>
 
-    <string name="unrestricted_background_permission_text">In order to successfully play a list of episodes in the background, Podcini needs Permission for Unrestricted Background Activity. Note on some brands, there are customized settings for this, please ensure to set them accordingly.</string>
+    <string name="unrestricted_background_permission_text">In order to successfully play a list of episodes in the background, Media needs Permission for Unrestricted Background Activity. Note on some brands, there are customized settings for this, please ensure to set them accordingly.</string>
 
 
     <string name="notification_check_permission">Check permission</string>
@@ -360,7 +360,7 @@
 
     <string name="visit_website_label">Visit website</string>
 
-    <string name="delete_local_feed_warning_body">Warning: you are deleting local episodes. It will delete the media files from your device storage. It cannot be downloaded again through Podcini. Continue?</string>
+    <string name="delete_local_feed_warning_body">Warning: you are deleting local episodes. It will delete the media files from your device storage. It cannot be downloaded again through Media. Continue?</string>
     <string name="delete_repeat_warning_msg">Do you really want to delete episodes set for repeats?</string>
 
     <string name="share_existing">existing</string>
@@ -417,12 +417,12 @@
     <string name="download_type_feed">Feed</string>
     <string name="download_type_media">Media file</string>
     <string name="null_value_podcast_error">No podcast was provided that could be shown.</string>
-    <string name="no_feed_url_podcast_found_by_search">The suggested podcast did not have an RSS link, Podcini found a podcast that could match</string>
+    <string name="no_feed_url_podcast_found_by_search">The suggested podcast did not have an RSS link, Media found a podcast that could match</string>
 
     <string name="choose_tts_source">Choose text source to speech</string>
 
     <string name="confirm_mobile_download_dialog_title">Confirm mobile download</string>
-    <string name="confirm_mobile_download_dialog_message">Downloading over mobile data connection is disabled in the settings. Podcini can download the episode later automatically when Wi-Fi is available.</string>
+    <string name="confirm_mobile_download_dialog_message">Downloading over mobile data connection is disabled in the settings. Media can download the episode later automatically when Wi-Fi is available.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">Your VPN app pretends to be a mobile network (metered connection). Downloading over mobile data connection is disabled in the settings. If you want this problem to be fixed, contact the creators of your VPN app.</string>
     <string name="confirm_mobile_download_dialog_download_later">Download later</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">Download anyway</string>
@@ -432,7 +432,7 @@
 
     <!-- Mediaplayer messages -->
 
-    <string name="unknown_media_key">Podcini - Unknown media key: %1$d</string>
+    <string name="unknown_media_key">Media - Unknown media key: %1$d</string>
     <string name="error_file_not_found">File not found</string>
 
     <!-- Queue operations -->
@@ -565,7 +565,7 @@
     <string name="downloads_pref_sum">Update interval, Mobile data, Automatic download, Automatic deletion</string>
 
     <string name="identifier">Device name</string>
-    <string name="network_identifier_sum">Use a recognizable name when sharing with other Podcini devices.</string>
+    <string name="network_identifier_sum">Use a recognizable name when sharing with other Media devices.</string>
 
     <string name="feed_refresh_title">Check for new episodes</string>
     <string name="feed_refresh_sum">Set the automatic refresh interval. Use 0 to refresh manually.</string>
@@ -746,12 +746,12 @@
 
     <!-- About screen -->
     <string name="about_pref">About</string>
-    <string name="podcini_version">Podcini version</string>
+    <string name="podcini_version">Media version</string>
     <string name="online_help">Online home page</string>
     <string name="online_help_sum">Get more info online</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="licenses">Licenses</string>
-    <string name="licenses_summary">Podcini uses other great software</string>
+    <string name="licenses_summary">Media uses other great software</string>
     <string name="email_sum">Report issues or make suggestions directly to the developer.</string>
 
     <!-- Search -->
@@ -793,12 +793,12 @@
     <string name="progress_export_label">Export listening progress</string>
     <string name="progress_import_label">Import listening progress</string>
     <string name="progress_export_summary">Save listening history and episode progress as a JSON file. This data is also included in library backups.</string>
-    <string name="progress_import_summary">Update matching episodes from a Podcini JSON export.</string>
-    <string name="progress_import_warning">This replaces listening progress for matching episodes. Export your current progress first if you want to keep it, then choose a Podcini JSON file.</string>
+    <string name="progress_import_summary">Update matching episodes from a Media or Podcini JSON export.</string>
+    <string name="progress_import_warning">This replaces listening progress for matching episodes. Export your current progress first if you want to keep it, then choose a Media or Podcini JSON file.</string>
     <string name="opml_export_label">Export subscriptions</string>
     <string name="html_export_label">Export subscription list</string>
     <string name="import_SQLite_message">Subscriptions, episodes, and listening history will be added to your library. Choose a database previously exported from AntennaPod.</string>
-    <string name="combo_import_warning">Restoring replaces the selected data on this device. Create a backup first if you want to keep it. Next, choose a Podcini backup folder and the items to restore.</string>
+    <string name="combo_import_warning">Restoring replaces the selected data on this device. Create a backup first if you want to keep it. Next, choose a Media or Podcini backup folder and the items to restore.</string>
     <string name="combo_export_label">Create backup</string>
     <string name="combo_import_label">Restore backup</string>
     <string name="restore_backup_restart">The app will restart automatically when the selected data and files have been restored.</string>
@@ -821,7 +821,7 @@
     <string name="import_export_error_label">Import/Export error</string>
     <string name="export_success_title">Export successful</string>
     <string name="successful_import_label">Import successful</string>
-    <string name="import_ok">Please press OK to restart Podcini</string>
+    <string name="import_ok">Please press OK to restart Media</string>
 
     <string name="favorites_export_label">Export favorite episodes</string>
     <string name="favorites_export_summary">Export saved favorites to file</string>
@@ -873,7 +873,7 @@
     <string name="proceed_to_login_butLabel">Proceed to login</string>
     <string name="wifisync_explanation_message">This performs wifi sync between two peer devices. The devices should act as either Host or Guest but not the same. The device acting as Host would have its IP address shown. Ensure to copy that address on guest device. Port number can be changed as needed, but both device should use the same port number. Once confirmed it can not be cancelled.  After confirm, maximum time to wait for response on either device is 2 minutes.</string>
     <string name="wifisync_progress_message">Communicating with peer</string>
-    <string name="synchronization_nextcloud_authenticate_browser">Grant access using the opened web browser and come back to Podcini.</string>
+    <string name="synchronization_nextcloud_authenticate_browser">Grant access using the opened web browser and come back to Media.</string>
     <string name="connect_to_peer">Connect to peer</string>
     <string name="host_or_guest">Make yourself a Host or Guest first</string>
     <string name="gpodnetauth_login_butLabel">Login</string>
@@ -992,7 +992,7 @@
 
     <string name="reconnect_local_folder">Re-connect local folder</string>
     <string name="reconnect_local_folder_warning">In case of permission denials, you can use this to re-connect to the exact same folder. Do not select another folder.</string>
-    <string name="local_feed_description">This virtual podcast was created by adding a folder to Podcini.</string>
+    <string name="local_feed_description">This virtual podcast was created by adding a folder to Media.</string>
     <string name="unable_to_start_system_file_manager">Unable to start system file manager</string>
 
     <string name="downloaded_label">Downloaded</string>

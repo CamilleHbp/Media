@@ -9,8 +9,8 @@
     <string name="file_tags_waiting">En attente du fichier</string>
     <string name="file_tags_access">Accès en écriture nécessaire</string>
     <string name="file_tags_conflict">Les tags du fichier ont été modifiés ailleurs</string>
-    <string name="file_tags_unsupported">Fichier non pris en charge : tags conservés uniquement dans Podcini</string>
-    <string name="file_tags_failed">Échec de l’enregistrement ; modifications conservées dans Podcini</string>
+    <string name="file_tags_unsupported">Fichier non pris en charge : tags conservés uniquement dans Médias</string>
+    <string name="file_tags_failed">Échec de l’enregistrement ; modifications conservées dans Médias</string>
     <string name="file_tags_search">Rechercher des tags</string>
     <string name="file_tags_parent">Tag parent</string>
     <string name="file_tags_open_branch">Ouvrir les sous-tags</string>
@@ -34,7 +34,7 @@
     <string name="file_tags_legacy_review">Examiner les anciennes métadonnées</string>
     <string name="file_tags_restore_warning">Remplacer le fichier actuel par sa sauvegarde originale vérifiée ? Les modifications effectuées après l’enregistrement interrompu seront remplacées.</string>
     <string name="file_tags_file_values">Tags actuels du fichier</string>
-    <string name="file_tags_pending_values">Tags Podcini en attente</string>
+    <string name="file_tags_pending_values">Tags Médias en attente</string>
     <string name="file_tags_use_file">Utiliser les valeurs du fichier</string>
     <string name="file_tags_use_pending">Utiliser les modifications en attente</string>
     <string name="file_tags_merge">Examiner les tags fusionnés</string>

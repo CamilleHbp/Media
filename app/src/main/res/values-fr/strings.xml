@@ -38,7 +38,7 @@
     <string name="language_not_supported_by_tts">La langue n\'est pas prise en charge par TTS</string>
     <string name="tts_init_failed">Échec de l\'init TTS</string>
     <string name="episode_has_no_content">L\'épisode n\'a pas de contenu</string>
-    <string name="unrestricted_background_permission_text">Pour lire une liste d’épisodes en arrière-plan, Podcini a besoin de l’autorisation d’activité en arrière-plan sans restriction. Certains appareils disposent de réglages supplémentaires : vérifiez qu’ils autorisent cette activité.</string>
+    <string name="unrestricted_background_permission_text">Pour lire une liste d’épisodes en arrière-plan, Médias a besoin de l’autorisation d’activité en arrière-plan sans restriction. Certains appareils disposent de réglages supplémentaires : vérifiez qu’ils autorisent cette activité.</string>
     <string name="notification_permission_text">Depuis Android 13, une notification de niveau supérieur est nécessaire
         pour l’actualisation et la lecture normales. Vous pouvez refuser les notifications de sous-catégories à votre
         guise.
@@ -188,7 +188,7 @@
     <string name="forever">Pour toujours</string>
     <string name="ignored">Ignoré</string>
     <string name="visit_website_label">Ouvrir le site web</string>
-    <string name="delete_local_feed_warning_body">Attention : supprimer ces épisodes locaux effacera leurs fichiers multimédias de votre appareil. Vous ne pourrez pas les télécharger à nouveau depuis Podcini. Continuer ?</string>
+    <string name="delete_local_feed_warning_body">Attention : supprimer ces épisodes locaux effacera leurs fichiers multimédias de votre appareil. Vous ne pourrez pas les télécharger à nouveau depuis Médias. Continuer ?</string>
     <string name="share_existing">existant</string>
     <!-- Download messages and labels -->
     <string name="download_successful">terminé</string>
@@ -231,9 +231,9 @@
     <string name="download_type_feed">Flux</string>
     <string name="download_type_media">Fichier média</string>
     <string name="null_value_podcast_error">Aucun podcast correspondant.</string>
-    <string name="no_feed_url_podcast_found_by_search">Le podcast suggéré ne donne pas de lien RSS mais Podcini a trouvé un lien qui pourrait correspondre</string>
+    <string name="no_feed_url_podcast_found_by_search">Le podcast suggéré ne donne pas de lien RSS mais Médias a trouvé un lien qui pourrait correspondre</string>
     <string name="confirm_mobile_download_dialog_title">Confirmer le téléchargement avec la connexion mobile</string>
-    <string name="confirm_mobile_download_dialog_message">Le téléchargement avec la connexion mobile est désactivé dans les options. Podcini peut télécharger l\'épisode automatiquement plus tard quand le Wifi sera disponible.</string>
+    <string name="confirm_mobile_download_dialog_message">Le téléchargement avec la connexion mobile est désactivé dans les options. Médias peut télécharger l\'épisode automatiquement plus tard quand le Wifi sera disponible.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">Votre application VPN apparaît comme une connexion mobile (limitée). Dans les préférences l\'usage de ce type de connexion est désactivé pour les téléchargements. Si vous voulez régler ce problème, contactez les créateurs de votre application VPN.</string>
     <string name="confirm_mobile_download_dialog_download_later">Télécharger plus tard</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">Télécharger quand même</string>
@@ -242,7 +242,7 @@
     <string name="confirm_mobile_streaming_button_once">Une seule fois</string>
     <!-- Mediaplayer messages -->
 
-    <string name="unknown_media_key">Podcini - Touche média inconnue : %1$d</string>
+    <string name="unknown_media_key">Médias - Touche média inconnue : %1$d</string>
     <string name="error_file_not_found">Fichier non trouvé</string>
     <!-- Queue operations -->
     <string name="lock_queue">Verrouiller la file d’attente</string>
@@ -441,12 +441,12 @@
     <string name="pref_contribute">Contribuer</string>
     <!-- About screen -->
     <string name="about_pref">À propos</string>
-    <string name="podcini_version">Version d\'Podcini</string>
+    <string name="podcini_version">Version d\'Médias</string>
     <string name="online_help">Page d\'accueil en ligne</string>
     <string name="online_help_sum">Obtenir plus d\'informations en ligne</string>
     <string name="privacy_policy">Politique de confidentialité</string>
     <string name="licenses">Licences</string>
-    <string name="licenses_summary">Podcini utilise le code d\'autres logiciels</string>
+    <string name="licenses_summary">Médias utilise le code d\'autres logiciels</string>
     <string name="email_sum">Signalez des problèmes ou faites des suggestions directement au développeur.</string>
     <!-- Search -->
     <string name="search_label">Recherche</string>
@@ -476,12 +476,12 @@
     <string name="progress_export_label">Exporter la progression de lecture</string>
     <string name="progress_import_label">Importer la progression de lecture</string>
     <string name="progress_export_summary">Enregistrer l’historique et la progression de lecture dans un fichier JSON. Ces données figurent aussi dans les sauvegardes de bibliothèque.</string>
-    <string name="progress_import_summary">Mettre à jour les épisodes correspondants depuis un export JSON Podcini.</string>
-    <string name="progress_import_warning">La progression de lecture des épisodes correspondants sera remplacée. Exportez d’abord votre progression actuelle pour la conserver, puis choisissez un fichier JSON Podcini.</string>
+    <string name="progress_import_summary">Mettre à jour les épisodes correspondants depuis un export JSON Médias ou Podcini.</string>
+    <string name="progress_import_warning">La progression de lecture des épisodes correspondants sera remplacée. Exportez d’abord votre progression actuelle pour la conserver, puis choisissez un fichier JSON Médias ou Podcini.</string>
     <string name="opml_export_label">Exporter les abonnements</string>
     <string name="html_export_label">Exporter la liste des abonnements</string>
     <string name="import_SQLite_message">Les abonnements, épisodes et l’historique de lecture seront ajoutés à votre bibliothèque. Choisissez une base de données exportée depuis AntennaPod.</string>
-    <string name="combo_import_warning">La restauration remplace les données sélectionnées sur cet appareil. Créez d’abord une sauvegarde pour les conserver. Choisissez ensuite un dossier de sauvegarde Podcini et les éléments à restaurer.</string>
+    <string name="combo_import_warning">La restauration remplace les données sélectionnées sur cet appareil. Créez d’abord une sauvegarde pour les conserver. Choisissez ensuite un dossier de sauvegarde Médias ou Podcini et les éléments à restaurer.</string>
     <string name="combo_export_label">Créer une sauvegarde</string>
     <string name="combo_import_label">Restaurer une sauvegarde</string>
     <string name="import_AP_label">Importer depuis AntennaPod</string>
@@ -496,7 +496,7 @@
     <string name="import_export_error_label">Erreur d\'exportation</string>
     <string name="export_success_title">Export réussi</string>
     <string name="successful_import_label">Import réussi</string>
-    <string name="import_ok">Appuyer sur OK pour redémarrer Podcini</string>
+    <string name="import_ok">Appuyer sur OK pour redémarrer Médias</string>
     <string name="favorites_export_label">Exporter les épisodes favoris</string>
     <string name="favorites_export_summary">Exporter les favoris dans un fichier</string>
     <string name="restore_subscriptions_label">Restaurer les abonnements</string>
@@ -527,7 +527,7 @@
     <string name="proceed_to_login_butLabel">S\'identifier</string>
     <string name="wifisync_explanation_message">Cela effectue une synchronisation wifi entre deux appareils pairs. Les appareils doivent agir en tant qu\'hôte ou invité mais pas en tant que même. L\'appareil agissant en tant qu\'hôte aurait son adresse IP affichée. Assurez-vous de copier cette adresse sur l\'appareil invité. Le numéro de port peut être modifié si nécessaire, mais les deux appareils doivent utiliser le même numéro de port. Une fois confirmé, il ne peut pas être annulé. Après confirmation, le temps maximum d\'attente pour la réponse sur l\'un ou l\'autre appareil est de 2 minutes.</string>
     <string name="wifisync_progress_message">Communiquer avec un pair</string>
-    <string name="synchronization_nextcloud_authenticate_browser">Autoriser l\'accès à l\'aide du navigateur qui a été ouvert puis revenez sur Podcini.</string>
+    <string name="synchronization_nextcloud_authenticate_browser">Autoriser l\'accès à l\'aide du navigateur qui a été ouvert puis revenez sur Médias.</string>
     <string name="connect_to_peer">Se connecter au pair</string>
     <string name="host_or_guest">Faites de vous un hôte ou un invité en premier</string>
     <string name="gpodnetauth_login_butLabel">Connexion</string>
@@ -596,7 +596,7 @@
     <string name="local_folder">Dossier local</string>
     <string name="reconnect_local_folder">Se reconnecter au dossier</string>
     <string name="reconnect_local_folder_warning">En cas de refus de permission vous pouvez utiliser cette option pour vous reconnecter au même dossier. Ne sélectionnez pas un autre dossier.</string>
-    <string name="local_feed_description">Ce podcast a été crée à partir d\'un dossier ajouté à Podcini.</string>
+    <string name="local_feed_description">Ce podcast a été crée à partir d\'un dossier ajouté à Médias.</string>
     <string name="unable_to_start_system_file_manager">Impossible d\'ouvrir le gestionnaire de fichier</string>
     <string name="downloaded_label">Téléchargé</string>
     <string name="auto_downloadable_label">Téléchargement automatique</string>
@@ -801,7 +801,7 @@
     <string name="add_as_new">Ajouter comme nouvel élément</string>
     <string name="network_storage_pref">Réseau et stockage</string>
     <string name="identifier">Nom de l’appareil</string>
-    <string name="network_identifier_sum">Utiliser un nom reconnaissable lors du partage avec d’autres appareils Podcini.</string>
+    <string name="network_identifier_sum">Utiliser un nom reconnaissable lors du partage avec d’autres appareils Médias.</string>
     <string name="feed_refresh_sum">Définir l’intervalle d’actualisation automatique. Utiliser 0 pour actualiser manuellement.</string>
     <string name="feed_next_refresh_time">Prochaine recherche vers :</string>
     <string name="before">avant</string>

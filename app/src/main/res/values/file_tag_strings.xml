@@ -9,8 +9,8 @@
     <string name="file_tags_waiting">Waiting for file</string>
     <string name="file_tags_access">Write access needed</string>
     <string name="file_tags_conflict">File tags changed elsewhere</string>
-    <string name="file_tags_unsupported">Unsupported file: tags saved only in Podcini</string>
-    <string name="file_tags_failed">File save failed; edits retained in Podcini</string>
+    <string name="file_tags_unsupported">Unsupported file: tags saved only in Media</string>
+    <string name="file_tags_failed">File save failed; edits retained in Media</string>
     <string name="file_tags_search">Search tags</string>
     <string name="file_tags_parent">Parent tag</string>
     <string name="file_tags_open_branch">Open subtags</string>
@@ -34,7 +34,7 @@
     <string name="file_tags_legacy_review">Review legacy metadata</string>
     <string name="file_tags_restore_warning">Replace the current file with its verified original backup? Any changes made to the file after the interrupted save will be replaced.</string>
     <string name="file_tags_file_values">Current file tags</string>
-    <string name="file_tags_pending_values">Pending Podcini tags</string>
+    <string name="file_tags_pending_values">Pending Media tags</string>
     <string name="file_tags_use_file">Use file values</string>
     <string name="file_tags_use_pending">Use pending changes</string>
     <string name="file_tags_merge">Review merged tags</string>

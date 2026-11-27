@@ -31,17 +31,17 @@
     <string name="lyrics_text">Lyrics or LRC timestamps</string>
     <string name="lyrics_preview_action">Preview</string>
     <string name="lyrics_seconds">Seconds (+ later, − earlier)</string>
-    <string name="lyrics_model">Download the 60 MB multilingual model? Podcini will analyze the audio on this device.</string>
+    <string name="lyrics_model">Download the 60 MB multilingual model? Media will analyze the audio on this device.</string>
     <string name="lyrics_download">Download and analyze</string>
     <string name="lyrics_conflict">Lyrics file changed</string>
-    <string name="lyrics_conflict_body">Your edit is saved in Podcini. Choose which copy to keep beside the recording.</string>
-    <string name="lyrics_folder_body">Podcini could not write beside this recording. Select its folder or save a copy elsewhere.</string>
+    <string name="lyrics_conflict_body">Your edit is saved in Media. Choose which copy to keep beside the recording.</string>
+    <string name="lyrics_folder_body">Media could not write beside this recording. Select its folder or save a copy elsewhere.</string>
     <string name="lyrics_reload">Preview external file</string>
     <string name="lyrics_replace">Replace external file</string>
     <string name="lyrics_select_folder">Select audio folder</string>
     <string name="lyrics_copy">Save a copy</string>
     <string name="lyrics_keep">Keep app copy</string>
-    <string name="lyrics_saved">Saved in Podcini</string>
+    <string name="lyrics_saved">Saved in Media</string>
     <string name="lyrics_saved_file">Lyrics file saved</string>
     <string name="lyrics_error">Could not open or save these lyrics.</string>
     <string name="lyrics_copy_failed">Could not export lyrics. Your app copy is still available.</string>
@@ -56,5 +56,5 @@
     <string name="lyrics_analyzing">Analyzing audio…</string>
     <string name="lyrics_check_text">Check the lyrics and try again. Use up to 1,048,576 characters.</string>
     <string name="lyrics_shift_range">Enter a number between −86400 and 86400.</string>
-    <string name="lyrics_reset_body">Remove the saved lyrics override for this recording? Podcini will look for lyrics again.</string>
+    <string name="lyrics_reset_body">Remove the saved lyrics override for this recording? Media will look for lyrics again.</string>
 </resources>
