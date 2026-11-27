@@ -2,7 +2,7 @@
 
 Listen to podcasts and music, watch videos, or play files you already have on your Android device. Your library keeps the collection. The queue is the running order for this listening session.
 
-[Download Media for Android](https://download.camille.studio/#podcini) · [Use Media in Android Auto](AndroidAuto.md)
+[Build Media for Android](docs/BUILDING.md#build-a-release-apk) · [Use Media in Android Auto](AndroidAuto.md)
 
 ## Start listening
 
