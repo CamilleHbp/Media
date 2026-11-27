@@ -1,32 +1,37 @@
 # Media
 
-Collect podcasts, music, video and local files in one Android library. Subscribe to a feed, choose a folder on your device or open media from a supported provider. Your queue controls what plays next.
+Listen to podcasts and music, watch videos, or play files you already have on your Android device. Your library keeps the collection. The queue is the running order for this listening session.
 
-Media began as a fork of [Podcini.A](https://github.com/XilinJia/Podcini.A) by Xilin Jia and contributors. This project maintains its own library views, nested tags, smart playlists and playback history.
+[Download Media for Android](https://download.camille.studio/#podcini) · [Use Media in Android Auto](AndroidAuto.md)
 
-## Library and playback
+## Start listening
 
-Browse music by album or artist, or open Podcasts to find a show. Filter a view by tags, download status or duration and save it as a smart playlist. Playing a playlist adds its items to the queue. You can change what plays next without editing the playlist.
+1. **Add something to play.** For a podcast, open **Search** to find a show or add its feed URL, then subscribe. For music already on your phone, open **Music**, choose **Add local files** and grant access to the folder.
 
-Open a downloaded item’s containing folder from the library. Your playback position, notes, clips and position marks stay with the item. Android Auto can browse the library and resume playback. [Android Auto guide](AndroidAuto.md)
+   <a href="docs/screenshots/add-music.png"><img src="docs/screenshots/add-music-detail.png" width="245" alt="Music library showing Add local files beneath Add your first tracks."></a>
 
-![A sample episode with controls to add it to the listening queue.](docs/screenshots/episode-queue.png)
+2. **Choose what plays next.** Open an episode and tap **Play** to start now, or **Add to end of queue** to hear it after the current items. Download an episode ahead of time if you’ll be offline.
 
-*Add an episode to the queue from its details.*
+   <a href="docs/screenshots/episode-queue.png"><img src="docs/screenshots/episode-queue-detail.png" width="245" alt="Episode actions showing Play and Add to end of queue."></a>
 
-![Library actions for an episode, including its rating.](docs/screenshots/library-actions.png)
+3. **Return to the player.** Tap the compact player to open **Now playing**. Skip back to hear a passage again, change the speed or set the sleep timer. Media remembers where you stopped.
 
-*Open Library actions to change an item’s rating.*
+   <a href="docs/screenshots/episode-player.png"><img src="docs/screenshots/episode-player-detail.png" width="245" alt="Now playing controls for skipping, pausing, playback speed and the sleep timer."></a>
 
-![The compact music player shows Night train by June Bell.](docs/screenshots/now-playing.png)
 
-*The compact player keeps the song title and artist together.*
+## Keep a listening collection
 
-## Install and back up
+Browse music by artist or album and podcasts by show. Use nested tags for your own categories. To revisit a selection such as short, downloaded episodes, save the filters as a smart playlist. Playing the playlist adds its items to the queue, so you can rearrange tonight’s listening without editing the playlist.
 
-Get the Android app from the [download site](https://download.camille.studio). Install a signed update over Podcini.C to keep the existing library and folder permissions. For a move to another device, use the combined export to include the database, preferences, downloads and clips you want to keep. OPML covers subscriptions. [Build and restore guide](docs/BUILDING.md)
+Notes, clips and position marks stay with the item. You can also browse the library and resume playback from Android Auto.
 
-## Credits and license
+## Move your library
+
+Install a signed update over Podcini.C to keep the library and folder permissions. For a new phone, use **Settings → Backups & exports** and include the library, downloads and clips you want to take. OPML transfers feed subscriptions. The [restore guide](docs/BUILDING.md#restore-into-media) explains how to bring back the full library.
+
+## Project and license
+
+Media started as a fork of [Podcini.A](https://github.com/XilinJia/Podcini.A) by Xilin Jia and contributors. It is now maintained independently, with its own music and podcast views, smart playlists, nested tags and playback history.
 
 The Android update checker uses the [Apache-licensed updater 1.0.5 source](https://github.com/CamilleHbp/android-updater/tree/v1.0.5).
 
