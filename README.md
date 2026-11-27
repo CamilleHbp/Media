@@ -28,4 +28,6 @@ Get the Android app from the [download site](https://download.camille.studio). I
 
 ## Credits and license
 
+The Android update checker uses the [Apache-licensed updater 1.0.5 source](https://github.com/CamilleHbp/android-updater/tree/v1.0.5).
+
 Media uses the [GNU General Public License v3](LICENSE). Files inherited from Podcini and earlier projects retain their original copyrights. Xilin Jia and contributors hold copyright in their 2024 additions. See the [contributors](CONTRIBUTORS.md), [component licenses and permissions](Licenses_and_permissions.md), [bundled native libraries](third_party/README.md) and [privacy policy](PrivacyPolicy.md).
