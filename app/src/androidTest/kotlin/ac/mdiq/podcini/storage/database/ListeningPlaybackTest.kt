@@ -44,12 +44,21 @@ class ListeningPlaybackTest {
                     fileUrl = wave.absolutePath; mimeType = "audio/wav"; duration = 2000
                 }) }.also { items ->
                     items.forEachIndexed { i, item -> copyToRealm(QueueEntry().apply { id = ac.mdiq.podcini.shared.getEntityId(); queueId = listId; episodeId = item.id; position = i * 10000L }) }
-                    snapshotListeningSession(items, "Playback test", listId, true, -1, 0)
+                    snapshotListeningSession(items.map { it.id }, "Playback test", listId, false, -1, 0)
                 }
             }
             refreshListeningQueue()
             val first = episodeById(ids.first())!!
-            inst.runOnMainSync { PlaybackStarter(first).start() }
+            inst.runOnMainSync { PlaybackStarter(first).setToRepeat(true).start() }
+            await("Repeat-one playback started") { theatres[0].mPlayerFlow.value?.isPlaying == true }
+            Thread.sleep(4500)
+            val player = theatres[0].mPlayerFlow.value!!
+            assertEquals("Repeat one stays on the current item", first.id, player.curMediaFlow.value?.id)
+            assertEquals("Repeating does not complete the item", 0L, episodeById(first.id)!!.playbackCompletionTime)
+            inst.runOnMainSync { player.pause(false); PlaybackStarter(first).start() }
+            await("Repeat survives resume") { player.isPlaying }
+            assertTrue(player.shouldRepeatFlow.value)
+            inst.runOnMainSync { player.setRepeat(false) }
             await("First item completed") { episodeById(ids[0])!!.playbackCompletionTime > 0 }
             await("Second item completed") { episodeById(ids[1])!!.playbackCompletionTime > 0 }
             await("Origin playlist cleaned") { realm.query(QueueEntry::class, "queueId == $0", listId).count().find() == 0L }
@@ -66,7 +75,7 @@ class ListeningPlaybackTest {
                 expectedCurrentId = player.curMediaFlow.value?.id ?: -1L
                 expectedPosition = player.getPosition().coerceAtLeast(0)
             }
-            runBlocking(Dispatchers.IO) { replaceListeningQueue(listOf(first), first.id, "Replacement test") }
+            runBlocking(Dispatchers.IO) { replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(listOf(first)), first.id, "Replacement test") }
             val replacement = realm.query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()!!
             assertEquals(expectedCurrentId, replacement.previousCurrentId)
             assertEquals(expectedPosition, replacement.previousPosition)

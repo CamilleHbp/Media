@@ -130,7 +130,8 @@ fun NavDrawerScreen() {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 15.dp).clickable {
                     Logd(TAG) { "nav.key: ${nav.key}" }
                     if (nav.key == Screens.Library.name) feedIdsToUse = listOf()
-                    navTo(nav.value.navKey, PopMode.Clear)
+                    if (nav.value.navKey in listOf(Listen, Library, Search)) selectPrimary(nav.value.navKey, fromPrimaryNavigation = true)
+                    else navTo(nav.value.navKey, PopMode.Clear)
                     drawerCtrl?.close()
                 }) {
                     Icon(imageVector = ImageVector.vectorResource(nav.value.iconRes), tint = textColor, contentDescription = nav.key, modifier = Modifier.padding(start = 10.dp))
@@ -147,17 +148,7 @@ fun NavDrawerScreen() {
                 Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_settings), tint = textColor, contentDescription = stringResource(R.string.archive_settings), modifier = Modifier.padding(start = 10.dp))
                 Text(stringResource(R.string.settings_label), color = textColor, style = CustomTextStyles.titleCustom, modifier = Modifier.padding(start = 20.dp))
                 Spacer(Modifier.weight(1f))
-                val playersRes = if (theatresCount == 1) R.drawable.teaser else R.drawable.ic_launcher_foreground
-                AsyncImage(model = playersRes, contentDescription = stringResource(R.string.archive_two_players), modifier = Modifier.height(24.dp).clickable {
-                    Logd(TAG) { "activeTheatres: $theatresCount" }
-                    activeTheatresCount.value = if (theatresCount == 1) 2 else {
-                        playbackService?.shutdownPlayer(1)
-                        1
-                    }
-                    playerMinHeight = if (activeTheatresCount.value == 1) 100 else 210
-                    playbackService?.switchPlayersMode()
-                })
-                Spacer(Modifier.width(10.dp))
+
             }
             HorizontalDivider(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp))
             for (f in feedBriefs) {
@@ -187,6 +178,7 @@ private val navMap: LinkedHashMap<String, NavItem> = linkedMapOf(
     Screens.Queues.name to NavItem(Queues(), R.drawable.ic_playlist_play, R.string.queue_label),
     Screens.Facets.name to NavItem(Facets(), R.drawable.baseline_view_in_ar_24, R.string.facets),
     Screens.Search.name to NavItem(Search, R.drawable.ic_search, R.string.search_label),
+    "Notifications" to NavItem(Notifications, R.drawable.ic_notifications, R.string.notice_title),
     Screens.Logs.name to NavItem(Logs, R.drawable.ic_history, R.string.logs_label),
     Screens.Statistics.name to NavItem(Statistics, R.drawable.ic_chart_box, R.string.statistics_label),
     Screens.FindFeeds.name to NavItem(FindFeeds, R.drawable.ic_add, R.string.add_feed_label),

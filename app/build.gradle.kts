@@ -41,8 +41,8 @@ configure<ApplicationExtension> {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 37
 
-        versionCode = 163
-        versionName = "12.12.37"
+        versionCode = 204
+        versionName = "12.12.78"
 
         ndkVersion = "29.0.14206865"
 
@@ -67,6 +67,8 @@ configure<ApplicationExtension> {
 //       }
 
     packaging {
+        // Compress native libraries for direct APK downloads, including universal builds.
+        jniLibs.useLegacyPackaging = true
         resources {
             excludes.addAll(metaInfExcludes)
             pickFirsts.add("/META-INF/versions/9/OSGI-INF/MANIFEST.MF")
@@ -144,15 +146,22 @@ configure<ApplicationExtension> {
     buildTypes {
         getByName("release") {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            resValue("string", "app_name", "Podcini.C")
+            resValue("string", "app_name", "Media")
             resValue("string", "provider_authority", "studio.camille.podcini.provider")
 //            vcsInfo.include = false
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs["releaseConfig"]
         }
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".benchmark"
+            matchingFallbacks += "release"
+            resValue("string", "provider_authority", "studio.camille.podcini.benchmark.provider")
+        }
         getByName("debug") {
-            resValue("string", "app_name", "Podcini.C Debug")
+            resValue("string", "app_name", "Media Debug")
             applicationIdSuffix = ".debug"
             resValue("string", "provider_authority", "studio.camille.podcini.debug.provider")
         }
@@ -172,7 +181,7 @@ configure<ApplicationExtension> {
 
 androidComponents {
     val androidExt = extensions.getByType<ApplicationExtension>()
-    val appName = "Podcini.C"
+    val appName = "Media"
     val versionName = androidExt.defaultConfig.versionName ?: "0.0.0"
 
     onVariants { variant ->
@@ -197,7 +206,13 @@ androidComponents {
 
 
 dependencies {
-    implementation(files("libs/camille-updater-1.0.3.aar"))
+    implementation("org.yaml:snakeyaml:2.4")
+    implementation("com.mocharealm.accompanist:lyrics-core-jvm:0.4.5")
+    implementation("com.mocharealm.accompanist:lyrics-ui-android:1.0.19")
+    implementation("androidx.paging:paging-runtime:3.4.2")
+    implementation("androidx.paging:paging-compose:3.4.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.0")
+    implementation(files("libs/camille-updater-1.0.5.aar"))
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("junit:junit:4.13.2")
@@ -292,6 +307,7 @@ dependencies {
  }
 
  val copyTagLicenses = tasks.register<Copy>("copyTagLicenses") {
+     from("../third_party/whisper.cpp/LICENSE") { rename { "whisper-license.txt" } }
      from("../third_party/taglib-2.3.2/COPYING.MPL") { rename { "taglib-MPL.txt" } }
      from("../third_party/taglib-2.3.2/3rdparty/utfcpp/LICENSE") { rename { "utf8cpp-license.txt" } }
      into("src/main/assets/")

@@ -1,5 +1,15 @@
 package ac.mdiq.podcini.ui.screens.prefscreens
 
+import ac.mdiq.podcini.config.settings.prepareMediaDestination
+import ac.mdiq.podcini.config.settings.ClipsTransporter
+import ac.mdiq.podcini.storage.utils.div
+
+import ac.mdiq.podcini.storage.database.realm
+
+import ac.mdiq.podcini.storage.model.SyncPrefs
+import ac.mdiq.podcini.storage.database.syncPrefs
+import kotlinx.coroutines.flow.filterIsInstance
+
 import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.rememberCoroutineScope
@@ -10,6 +20,7 @@ import androidx.compose.runtime.getValue
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.PodciniApp.Companion.forceRestart
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.config.settings.MediaFilesTransporter
 import ac.mdiq.podcini.sourcing.feed.FeedUpdateManager.checkAndScheduleUpdateTaskOnce
@@ -41,6 +52,8 @@ import ac.mdiq.podcini.storage.utils.persistedTrees
 import ac.mdiq.podcini.storage.utils.toAndroidUri
 import ac.mdiq.podcini.storage.utils.toSafeUri
 import ac.mdiq.podcini.storage.utils.toUF
+import ac.mdiq.podcini.ui.compose.CommonConfirmAttrib
+import ac.mdiq.podcini.ui.compose.commonConfirms
 import ac.mdiq.podcini.ui.compose.CommonPopupCard
 import ac.mdiq.podcini.ui.compose.ConfirmDialog
 import ac.mdiq.podcini.ui.compose.NumberEditor
@@ -74,17 +87,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -236,16 +247,13 @@ fun NetworkStorageScreen(section: String = "downloads") {
     var showProxyDialog by remember { mutableStateOf(false) }
     if (showProxyDialog) ProxyDialog {showProxyDialog = false }
     val showImporSuccessDialog = remember { mutableStateOf(false) }
-    ConfirmDialog(titleRes = R.string.successful_import_label, message = stringResource(R.string.import_ok), showDialog = showImporSuccessDialog, cancellable = false) { forceRestart() }
+    ConfirmDialog(titleRes = R.string.ux_media_moved, message = stringResource(R.string.ux_media_restart), showDialog = showImporSuccessDialog, cancellable = false) { forceRestart() }
 
     var showProgress by remember { mutableStateOf(false) }
     if (showProgress) {
-        CommonPopupCard(onDismiss = { showProgress = false }) {
-            Box(contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(strokeWidth = 10.dp, color = textColor, modifier = Modifier.size(50.dp).align(Alignment.TopCenter))
-                Text(stringResource(R.string.archive_loading), color = textColor, modifier = Modifier.align(Alignment.BottomCenter))
-            }
-        }
+        AlertDialog(onDismissRequest = {}, confirmButton = {},
+            title = { Text(stringResource(R.string.ux_moving_media)) },
+            text = { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) })
     }
 
     Logd(TAG) { "useCustomMediaFolder: ${appPrefs.useCustomMediaFolder} customMediaUri: ${appPrefs.customMediaUri}" }
@@ -256,25 +264,30 @@ fun NetworkStorageScreen(section: String = "downloads") {
             if (uri != null) {
                 showProgress = true
                 CoroutineScope(Dispatchers.IO).launch {
-                    getAppContext().contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                    persistedTrees.add(uri)
-                    val dir = uri.toUF()
-                    dir.listChildren().forEach {
-                        Logd(TAG) { "clearing destination: ${it.absPath}" }
-                        deleteDirectoryRecursively(it)
+                    try {
+                        getAppContext().contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                        persistedTrees.add(uri)
+                        val dir = uri.toUF()
+                        val destination = prepareMediaDestination(dir)
+                        if (destination == null) {
+                            withContext(Dispatchers.Main) { UserError.Storage.report(TAG, localizedString(R.string.ux_folder_empty_required)) }
+                            return@launch
+                        }
+                        MediaFilesTransporter("Podcini.media").fromMediaDirToUF(destination, move = true, useSubDir = false)
+                        ClipsTransporter("clips").fromMediaDirToUF(destination, move = true)
+                        upsert(appPrefs) { ap ->
+                            ap.useCustomMediaFolder = true
+                            ap.customMediaUri = destination.toAndroidUri().toString()
+                            ap.customFolderUnavailable = false
+                        }
+                        withContext(Dispatchers.Main) { showImporSuccessDialog.value = true }
+                    } catch (e: Exception) {
+                        withContext(Dispatchers.Main) { UserError.Storage.report(TAG, e, localizedString(R.string.message_can_t_select_custom_dir)) }
+                    } finally {
+                        withContext(Dispatchers.Main) { showProgress = false }
                     }
-                    val mediaDir_ = uri.toUF().createDirectory("Podcini.media")
-                    MediaFilesTransporter("Podcini.media").fromMediaDirToUF(mediaDir_, move = true, useSubDir = false)
-                    deleteDirectoryRecursively(mediaDir)
-                    upsert(appPrefs) { ap ->
-                        ap.useCustomMediaFolder = true
-                        ap.customMediaUri = mediaDir_.toAndroidUri().toString()
-                        ap.customFolderUnavailable = false
-                    }
-                    showProgress = false
-                    showImporSuccessDialog.value = true
                 }
-            } else Loge("selectCustomMediaDirLauncher", localizedString(R.string.message_uri_is_null))
+            } else UserError.Storage.report("selectCustomMediaDirLauncher", localizedString(R.string.message_uri_is_null))
         } else Logt(TAG, localizedString(R.string.message_custom_dir_not_chosen))
     }
 
@@ -284,6 +297,19 @@ fun NetworkStorageScreen(section: String = "downloads") {
         if (section == "providers") SettingsSwitch(R.string.pref_use_external_apps, R.string.pref_use_external_app_sum, appPrefs.loadExternalApp) {
             val appPrefs_ = upsertBlk(appPrefs) { p-> p.loadExternalApp = it}
             AppGatewayRegistry.initialize(appPrefs_.loadExternalApp, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+        }
+        if (section == "providers") {
+            SettingsDescription(stringResource(R.string.ux_providers_steps))
+            val providerState by AppGatewayRegistry.state.collectAsStateWithLifecycle()
+            if (appPrefs.loadExternalApp) SettingsDescription(when (val state = providerState) {
+                is AppGatewayRegistry.GatewayState.Ready -> {
+                    val names = state.clients.mapNotNull { it.attributes?.name }.distinct()
+                    if (names.isEmpty()) stringResource(R.string.ux_providers_none)
+                    else stringResource(R.string.ux_providers_connected, names.joinToString())
+                }
+                is AppGatewayRegistry.GatewayState.Failed -> stringResource(R.string.ux_providers_failed)
+                else -> stringResource(R.string.ux_providers_loading)
+            })
         }
         if (section == "automation") {
         SettingsSection(R.string.settings_feed_updates)
@@ -325,20 +351,25 @@ fun NetworkStorageScreen(section: String = "downloads") {
                     TextButton(onClick = {
                         showProgress = true
                         CoroutineScope(Dispatchers.IO).launch {
-                            val uf = appPrefs.customMediaUri.toUF()
-                            upsert(appPrefs) {
-                                it.useCustomMediaFolder = false
-                                it.customMediaUri = ""
-                                it.customFolderUnavailable = false
-                            }
-                            MediaFilesTransporter("").fromUFToMediaDir(uf, move = true, verify = false)
-                            deleteDirectoryRecursively(uf)
-                            findRootForUri(appPrefs.customMediaUri.toSafeUri())?.let {
-                                try { getAppContext().contentResolver.releasePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (e: Exception) { Logd(TAG) { "uri can not be released: $it" }}
-                            }
-                            showProgress = false
-                            showImporSuccessDialog.value = true
-                            showResetCustomFolderDialog = false
+                            try {
+                                val previousUri = appPrefs.customMediaUri
+                                val internalMedia = requireNotNull(getAppContext().getExternalFilesDir("media")).toUF()
+                                MediaFilesTransporter("").fromUFToMediaDir(previousUri.toUF(), move = true, verify = false, destination = internalMedia)
+                                val sourceClips = previousUri.toUF() / "clips"
+                                if (sourceClips.exists()) ClipsTransporter("clips").fromUFToMediaDir(sourceClips, move = true, verify = false,
+                                    destination = internalMedia.createDirectory("clips"))
+                                upsert(appPrefs) {
+                                    it.useCustomMediaFolder = false
+                                    it.customMediaUri = ""
+                                    it.customFolderUnavailable = false
+                                }
+                                withContext(Dispatchers.Main) {
+                                    showImporSuccessDialog.value = true
+                                    showResetCustomFolderDialog = false
+                                }
+                            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+                            } catch (e: Exception) { UserError.Storage.report(TAG, e)
+                            } finally { withContext(Dispatchers.Main) { showProgress = false } }
                         }
                     }) { Text(stringResource(R.string.reset)) }
                 },
@@ -359,18 +390,23 @@ fun NetworkStorageScreen(section: String = "downloads") {
                             intent.addCategory(Intent.CATEGORY_DEFAULT)
                             selectCustomMediaDirLauncher.launch(intent)
                             showSetCustomFolderDialog = false
-                        } catch (e: Exception) { Loge(TAG, e, localizedString(R.string.message_can_t_select_custom_dir))}
+                        } catch (e: Exception) { UserError.Storage.report(TAG, e, localizedString(R.string.message_can_t_select_custom_dir))}
                     }) { Text(stringResource(R.string.confirm_label)) }
                 },
                 dismissButton = { TextButton(onClick = { showSetCustomFolderDialog = false }) { Text(stringResource(R.string.cancel_label)) } }
             )
         }
-        SettingsAction(stringResource(R.string.pref_custom_media_dir_title),
-            appPrefs.customMediaUri.ifBlank { stringResource(R.string.pref_custom_media_dir_sum) }) { showSetCustomFolderDialog = true }
-        if (appPrefs.useCustomMediaFolder) SettingsAction(R.string.settings_reset_media_folder, R.string.settings_reset_media_summary) { showResetCustomFolderDialog = true }
+        SettingsAction(R.string.folders_manage, R.string.folders_hint) {
+            ac.mdiq.podcini.ui.screens.openLibrary(ac.mdiq.podcini.storage.model.LibraryDestination("folderManage"))
+        }
 
         }
         if (section == "automation") {
+        SettingsSection(R.string.library_playlists)
+        SettingsSwitch(R.string.pref_enqueue_downloaded_title, R.string.pref_enqueue_downloaded_summary, appPrefs.enqueueDownloaded) {
+            upsertBlk(appPrefs) { p-> p.enqueueDownloaded = it }
+        }
+
         SettingsSection(R.string.settings_auto_downloads)
         SettingsSwitch(R.string.pref_automatic_download_title, R.string.pref_automatic_download_sum, appPrefs.enableAutoDl) {
             upsertBlk(appPrefs) { p -> p.enableAutoDl = it }
@@ -381,18 +417,17 @@ fun NetworkStorageScreen(section: String = "downloads") {
             var showCleanupOptions by remember { mutableStateOf(false) }
             SettingsAction(R.string.pref_episode_cleanup_title, R.string.pref_episode_cleanup_summary) { showCleanupOptions = true }
             if (showCleanupOptions) {
-                var tempCleanupOption by remember { mutableStateOf(appPrefs.episodeCleanup) }
+                var tempCleanupOption by remember { mutableStateOf(
+                    if ((appPrefs.episodeCleanup.toIntOrNull() ?: -1) > 0) EpisodeCleanupOptions.LimitBy.num.toString()
+                    else appPrefs.episodeCleanup) }
                 var interval by remember { mutableStateOf(appPrefs.episodeCleanup) }
-                if ((interval.toIntOrNull() ?: -1) > 0) tempCleanupOption = EpisodeCleanupOptions.LimitBy.num.toString()
                 AlertDialog(onDismissRequest = { showCleanupOptions = false },
                     title = { Text(stringResource(R.string.pref_episode_cleanup_title), style = MaterialTheme.typography.titleLarge) },
                     text = {
-                        Column {
+                        Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                             EpisodeCleanupOptions.entries.forEach { option ->
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(2.dp)
-                                    .selectable(selected = tempCleanupOption == option.num.toString(), role = androidx.compose.ui.semantics.Role.RadioButton) { tempCleanupOption = option.num.toString() }) {
-                                    RadioButton(selected = tempCleanupOption == option.num.toString(), onClick = null)
-                                    Text(stringResource(option.res), modifier = Modifier.padding(start = 16.dp), style = MaterialTheme.typography.bodyMedium)
+                                SettingsChoice(stringResource(option.res), tempCleanupOption == option.num.toString()) {
+                                    tempCleanupOption = option.num.toString()
                                 }
                             }
                             if (tempCleanupOption == EpisodeCleanupOptions.LimitBy.num.toString()) {
@@ -418,6 +453,29 @@ fun NetworkStorageScreen(section: String = "downloads") {
 
         }
         if (section == "downloads") {
+        SettingsSection(R.string.settings_media_cleanup)
+        SettingsSwitch(R.string.settings_delete_after_playback, R.string.pref_auto_delete_sum, appPrefs.autoDelete) {
+            upsertBlk(appPrefs) { p-> p.autoDelete = it }
+        }
+        var blockAutoDeleteLocal by remember { mutableStateOf(true) }
+        SettingsSwitch(R.string.pref_auto_local_delete_title, if (appPrefs.autoDelete) R.string.pref_auto_local_delete_sum else R.string.context_enable_cleanup_first, appPrefs.autoDeleteLocal, enabled = appPrefs.autoDelete) {
+            if (blockAutoDeleteLocal && it) {
+                commonConfirms.add(CommonConfirmAttrib(
+                    title = context.getString(R.string.pref_auto_local_delete_title),
+                    message = context.getString(R.string.pref_auto_local_delete_dialog_body),
+                    confirmRes = R.string.context_enable_local_deletion,
+                    cancelRes = R.string.cancel_label,
+                    onConfirm = {
+                        blockAutoDeleteLocal = false
+                        upsertBlk(appPrefs) { p-> p.autoDeleteLocal = it }
+                        blockAutoDeleteLocal = true
+                    }))
+            } else if (!it) upsertBlk(appPrefs) { prefs -> prefs.autoDeleteLocal = false }
+        }
+        SettingsSwitch(R.string.pref_keeps_important_episodes_title, R.string.pref_keeps_important_episodes_sum, appPrefs.favoriteKeepsEpisode) {
+            upsertBlk(appPrefs) { p-> p.favoriteKeepsEpisode = it }
+        }
+
         SettingsSection(R.string.settings_network)
         var showMeteredNetworkOptions by remember { mutableStateOf(false) }
         SettingsAction(R.string.pref_metered_network_title, R.string.pref_mobileUpdate_sum) { showMeteredNetworkOptions = true }
@@ -438,19 +496,18 @@ fun NetworkStorageScreen(section: String = "downloads") {
             AlertDialog(onDismissRequest = { showMeteredNetworkOptions = false },
                 title = { Text(stringResource(R.string.pref_metered_network_title), style = MaterialTheme.typography.titleLarge) },
                 text = {
-                    Column {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
                         MobileUpdateOptions.entries.forEach { option ->
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(2.dp).clickable { updateSepections(option) }) {
-                                Checkbox(checked = tempSelectedOptions.contains(option.name), onCheckedChange = { updateSepections(option) })
-                                Text(stringResource(option.res), modifier = Modifier.padding(start = 16.dp), style = MaterialTheme.typography.bodyMedium)
+                            SettingsCheckbox(stringResource(option.res), tempSelectedOptions.contains(option.name)) {
+                                updateSepections(option)
                             }
                         }
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        upsertBlk(appPrefs) { it.mobileUpdateTypes = tempSelectedOptions.toRealmSet() }
                         val optionsDiff = (tempSelectedOptions - appPrefs.mobileUpdateTypes) + (appPrefs.mobileUpdateTypes - tempSelectedOptions)
+                        upsertBlk(appPrefs) { it.mobileUpdateTypes = tempSelectedOptions.toRealmSet() }
                         if (optionsDiff.contains(MobileUpdateOptions.feed_refresh.name) || optionsDiff.contains(MobileUpdateOptions.auto_download.name))
                             checkAndScheduleUpdateTaskOnce(replace = true, force = true)
                         showMeteredNetworkOptions = false
@@ -479,6 +536,11 @@ fun SynchronizationScreen() {
     val selectedSyncProviderKey: String = SynchronizationSettings.selectedSyncProviderKey?:""
     var selectedProvider by remember { mutableStateOf(SynchronizationProviderViewData.fromIdentifier(selectedSyncProviderKey)) }
     var loggedIn by remember { mutableStateOf(isSyncProviderConnected) }
+    var confirmSignOut by remember { mutableStateOf(false) }
+    val syncUpdates by remember { realm.query(SyncPrefs::class, "id == 0").first().asFlow() }.collectAsStateWithLifecycle(initialValue = null)
+    val syncSnapshot = syncUpdates?.obj ?: syncPrefs
+    val syncEvent by remember { EventFlow.stickyEvents.filterIsInstance<FlowEvent.SyncServiceEvent>() }.collectAsStateWithLifecycle(initialValue = null)
+
 
     @Composable
     fun NextcloudAuthenticationDialog(onDismiss: ()->Unit) {
@@ -501,7 +563,8 @@ fun SynchronizationScreen() {
                 onDismiss()
             }
             override fun onNextcloudAuthError(errorMessage: String?) {
-                errorText = errorMessage ?: ""
+                Loge("NextcloudAuthenticationDialog", errorMessage.orEmpty())
+                errorText = context.getString(R.string.notice_sync_body)
                 showChooseHost = true
                 showUrlEdit = true
             }
@@ -588,7 +651,7 @@ fun SynchronizationScreen() {
                         when (event.messageResId) {
                             R.string.sync_status_error -> {
                                 errorMessage = event.message
-                                Loge(TAG, errorMessage)
+                                UserError.Sync.report(TAG, errorMessage)
                                 onDismiss()
                             }
                             R.string.sync_status_success -> {
@@ -690,18 +753,30 @@ fun SynchronizationScreen() {
     if (loggedIn) {
         selectedProvider = SynchronizationProviderViewData.fromIdentifier(selectedSyncProviderKey)
         selectedProvider?.let { provider -> SettingsDescription(stringResource(provider.summaryResource)) }
+        SettingsDescription(listOfNotNull(syncSnapshot.PREF_USERNAME, syncSnapshot.PREF_HOSTNAME).filter { it.isNotBlank() }.joinToString(" · "))
+        val activeSync = syncEvent?.takeIf { it.messageResId !in listOf(R.string.sync_status_success, R.string.sync_status_error) }
+        SettingsDescription(if (activeSync != null) stringResource(activeSync.messageResId)
+            else if (syncSnapshot.LAST_SYNC_ATTEMPT_TIMESTAMP == 0L) stringResource(R.string.ux_sync_never)
+            else stringResource(R.string.ux_sync_last, fullDateTimeString(syncSnapshot.LAST_SYNC_ATTEMPT_TIMESTAMP),
+                stringResource(if (syncSnapshot.LAST_SYNC_ATTEMPT_SUCCESS) R.string.sync_status_success else R.string.sync_status_error)))
     } else {
         SettingsAction(R.string.synchronization_choose_title, R.string.synchronization_summary_unchoosen) { chooseProviderAndLoginDialog = true }
     }
 
     if (loggedIn) {
-        SettingsAction(R.string.synchronization_sync_changes_title, R.string.synchronization_sync_summary) { SyncService.syncImmediately() }
-        SettingsAction(R.string.synchronization_full_sync_title, R.string.synchronization_force_sync_summary) { SyncService.fullSync() }
-        SettingsAction(R.string.synchronization_logout, 0) {
-            SynchronizationSettings.clear()
-            Logt("SynchronizationPreferencesScreen", context.getString(R.string.pref_synchronization_logout_toast))
-            setSelectedSyncProvider(null)
-            loggedIn = isSyncProviderConnected
-        }
+        val syncing = syncEvent?.messageResId?.let { it !in listOf(R.string.sync_status_success, R.string.sync_status_error) } == true
+        SettingsAction(R.string.synchronization_sync_changes_title, R.string.synchronization_sync_summary, enabled = !syncing, opensPage = false) { SyncService.syncImmediately() }
+        SettingsAction(R.string.synchronization_full_sync_title, R.string.synchronization_force_sync_summary, enabled = !syncing, opensPage = false) { SyncService.fullSync() }
+        SettingsAction(R.string.synchronization_logout, enabled = !syncing, opensPage = false, destructive = true) { confirmSignOut = true }
+        if (confirmSignOut) AlertDialog(onDismissRequest = { confirmSignOut = false },
+            title = { Text(stringResource(R.string.synchronization_logout)) },
+            text = { Text(stringResource(R.string.context_sign_out_hint)) },
+            confirmButton = { TextButton(enabled = !syncing, onClick = {
+                SynchronizationSettings.clear()
+                setSelectedSyncProvider(null)
+                loggedIn = isSyncProviderConnected
+                confirmSignOut = false
+            }) { Text(stringResource(R.string.synchronization_logout), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.cancel_label)) } })
     }
 }

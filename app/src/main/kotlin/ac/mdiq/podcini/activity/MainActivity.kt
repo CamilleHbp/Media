@@ -2,7 +2,6 @@ package ac.mdiq.podcini.activity
 
 import ac.mdiq.podcini.BuildConfig
 import ac.mdiq.podcini.R
-import ac.mdiq.podcini.config.AppConfig.initialize
 import ac.mdiq.podcini.config.AppConfig.isInitialized
 import ac.mdiq.podcini.playback.TTSEngine.closeTTS
 import ac.mdiq.podcini.playback.cast.BaseActivity
@@ -13,8 +12,7 @@ import ac.mdiq.podcini.sourcing.feed.FeedUpdateManager.runOnceOrAsk
 import ac.mdiq.podcini.sourcing.feed.FeedUpdateManager.scheduleUpdateTaskOnce
 import ac.mdiq.podcini.sourcing.sourceClients
 import ac.mdiq.podcini.storage.database.appPrefsFlow
-import ac.mdiq.podcini.storage.database.migrationProg
-import ac.mdiq.podcini.storage.database.migrationStep
+import ac.mdiq.podcini.storage.database.migrationInProgress
 import ac.mdiq.podcini.storage.database.realm
 import ac.mdiq.podcini.storage.database.runOnIOScope
 import ac.mdiq.podcini.storage.database.upsert
@@ -66,14 +64,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -89,6 +91,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat.enableEdgeToEdge
@@ -96,7 +100,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -166,15 +169,19 @@ class MainActivity : BaseActivity() {
 
         setContent {
             val initialized by isInitialized.collectAsStateWithLifecycle()
+            androidx.activity.compose.ReportDrawnWhen { initialized && intentState != null }
             if (!initialized) {
-                val step by migrationStep.collectAsStateWithLifecycle()
-                val prog by migrationProg.collectAsStateWithLifecycle()
+                val migrating by migrationInProgress.collectAsStateWithLifecycle()
                 MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                     Surface(modifier = Modifier.fillMaxSize()) {
-                        Column(verticalArrangement = Arrangement.Center) {
-                            AsyncImage(model = R.drawable.teaser, contentDescription = stringResource(R.string.ui_cover), modifier = Modifier.fillMaxWidth())
-                            Text(text = stringResource(R.string.init_text), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                            Text(text = "$step: $prog" , style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                        Column(modifier = Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(painterResource(R.mipmap.ic_launcher), contentDescription = stringResource(R.string.app_name), modifier = Modifier.size(112.dp))
+                            if (migrating) {
+                                CircularProgressIndicator(Modifier.size(32.dp))
+                                Text(text = stringResource(R.string.startup_updating_library), style = MaterialTheme.typography.bodyLarge,
+                                    textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -182,17 +189,15 @@ class MainActivity : BaseActivity() {
                 PodciniTheme {
                     intentState?.let {
                         if (showUnrestrictedBackgroundPermissionDialog) UnrestrictedBackgroundPermissionDialog { showUnrestrictedBackgroundPermissionDialog = false }
-                        MainScreen(restoreLastScreen = it.getStringExtra("shortcut_route") != "DownloadLogs")
+                        MainScreen(restoreLastScreen = it.getStringExtra("shortcut_route") !in listOf("DownloadQueue", "DownloadLogs", "Notifications", "Diagnostics"))
                     }
                 }
             }
         }
 
         window.decorView.postOnAnimation {
-            lifecycleScope.launch(Dispatchers.IO) {
-                initialize()
-
-                withContext(Dispatchers.Main) {
+            ac.mdiq.podcini.config.AppConfig.whenInitialized(this) {
+                run {
                     ac.mdiq.podcini.config.createNotificationChannels(this@MainActivity)
                     handleNavIntent()
                     intentState = intent
@@ -400,11 +405,15 @@ class MainActivity : BaseActivity() {
                     "library" -> Library
                     "FindFeeds" -> FindFeeds
                     "Statistics" -> Statistics
+                    "Notifications" -> ac.mdiq.podcini.ui.screens.Notifications
+                    "Diagnostics" -> ac.mdiq.podcini.ui.screens.Diagnostics
+                    "DownloadQueue" -> ac.mdiq.podcini.ui.screens.DownloadTransfers
                     "DownloadLogs" -> ac.mdiq.podcini.ui.screens.DownloadLogs
                     else -> Library
                 }
                 navTo(screen)
-                if (route == "DownloadLogs") psState = PSState.PartiallyExpanded
+                if (route == "LibraryFolders") ac.mdiq.podcini.ui.screens.openLibrary(ac.mdiq.podcini.storage.model.LibraryDestination("folderManage"))
+                if (route in listOf("DownloadLogs", "Notifications", "Diagnostics")) psState = PSState.PartiallyExpanded
             }
             else -> {
                 // deeplink
@@ -441,7 +450,8 @@ class MainActivity : BaseActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleNavIntent()
+        // The startup callback dispatches the latest intent after Realm and navigation are ready.
+        if (intentState != null) handleNavIntent()
     }
 
     @Suppress("EnumEntryName")

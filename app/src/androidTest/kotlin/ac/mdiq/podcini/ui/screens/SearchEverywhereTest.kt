@@ -36,11 +36,15 @@ class SearchEverywhereTest {
             if (ready) return
             Thread.sleep(80)
         }
+        fun describe(node: AccessibilityNodeInfo?): String = if (node == null) "" else
+            "${node.text} | ${node.contentDescription} | focused=${node.isFocused} | ${android.graphics.Rect().also { node.getBoundsInScreen(it) }}\n" +
+                (0 until node.childCount).joinToString("") { describe(node.getChild(it)) }
+        android.util.Log.e("SearchEntryTest", message + "\n" + describe(instrumentation.uiAutomation.rootInActiveWindow))
         fail(message)
     }
     private fun capture(name: String) {
         if (InstrumentationRegistry.getArguments().getString("searchReview") != "true") return
-        main { ac.mdiq.podcini.utils.toastMessagesFlow.value = emptyList(); ac.mdiq.podcini.ui.compose.commonMessage = null }
+        main { ac.mdiq.podcini.utils.UserErrors.clear(); ac.mdiq.podcini.ui.compose.commonMessage = null }
         instrumentation.waitForIdleSync(); Thread.sleep(1100)
         val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
         File(instrumentation.targetContext.getExternalFilesDir(null), "search-review-$name.png").outputStream().use {
@@ -59,12 +63,23 @@ class SearchEverywhereTest {
         if (!wasExempt) shell("dumpsys deviceidle whitelist +${instrumentation.targetContext.packageName}")
         val activity = instrumentation.startActivitySync(Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         await("App initialization") { AppConfig.isInitialized.value }
-        val oldQuery = SearchSession.query; val oldScope = SearchSession.scope
+        val oldQuery = SearchSession.query; val oldScope = SearchSession.scope; val oldLibraryOnly = SearchSession.libraryOnly
         val registry = PodcastSearcherRegistry.searcherInfos
         val oldProviders = registry.toList()
         val server = RssServer()
-        fun imeVisible() = ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        val automation = instrumentation.uiAutomation
+        val previousAutomationFlags = automation.serviceInfo.flags
+        automation.serviceInfo = automation.serviceInfo.apply {
+            flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+        // Insets report the hide target before the IME's exit animation finishes.
+        // Do not tap the navigation bar while the keyboard window still covers it.
+        fun imeVisible() = ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true ||
+            automation.windows.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         fun clickText(text: String) {
+            // IME dismissal moves the navigation bar. Use settled, fresh bounds rather
+            // than tapping the accessibility cache's previous keyboard-visible position.
+            instrumentation.uiAutomation.waitForIdle(200, 5000)
             fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
                 if (node == null) return null
                 if (node.text?.toString() == text || node.contentDescription?.toString() == text) return node
@@ -73,6 +88,7 @@ class SearchEverywhereTest {
             }
             val until = System.currentTimeMillis() + 20_000
             while (System.currentTimeMillis() < until) {
+                if (android.os.Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.clearCache()
                 val target = find(instrumentation.uiAutomation.rootInActiveWindow)
                 if (target != null && target.isVisibleToUser) {
                     val bounds = android.graphics.Rect()
@@ -131,9 +147,10 @@ class SearchEverywhereTest {
             main { selectPrimary(Library); navTo(FindFeeds) }
             assertReadyToType()
         } finally {
-            main { requestEverywhereSearch(oldQuery, oldScope); selectPrimary(Listen, resetToRoot = true) }
+            main { requestEverywhereSearch(oldQuery, oldScope, oldLibraryOnly); selectPrimary(Listen, resetToRoot = true) }
             registry.clear(); registry.addAll(oldProviders)
             server.close()
+            automation.serviceInfo = automation.serviceInfo.apply { flags = previousAutomationFlags }
             if (!wasExempt) shell("dumpsys deviceidle whitelist -${instrumentation.targetContext.packageName}")
         }
     }
@@ -175,6 +192,7 @@ class SearchEverywhereTest {
             main {
                 AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
                 selectPrimary(Library, resetToRoot = true)
+                SearchSession.libraryOnly = false
                 openEverywhereSearch("Planet Money")
                 vm = EverywhereSearchVM(SavedStateHandle()); createdVm = vm
             }
@@ -215,7 +233,7 @@ class SearchEverywhereTest {
             main { selectPrimary(Search, resetToRoot = true) }
             assertEquals("Planet Money", SearchSession.query)
             main { assertTrue(returnFromSearch()) }
-            assertEquals(Library, primaryDestination())
+            assertEquals(Library, backStack.last())
             capture("phone-library")
             main { openEverywhereSearch("offline") }
             Thread.sleep(1100)
@@ -240,7 +258,7 @@ class SearchEverywhereTest {
             if (InstrumentationRegistry.getArguments().getString("searchReview") == "true") {
                 shell("wm size reset"); shell("wm density reset"); shell("settings put system font_scale 1.0"); shell("cmd uimode night no")
             }
-            main { AppCompatDelegate.setApplicationLocales(originalLocale); SearchSession.libraryOnly = oldLibraryOnly; requestEverywhereSearch(oldQuery, oldScope); selectPrimary(Listen, resetToRoot = true) }
+            main { AppCompatDelegate.setApplicationLocales(originalLocale); requestEverywhereSearch(oldQuery, oldScope, oldLibraryOnly); selectPrimary(Listen, resetToRoot = true) }
             realm.writeBlocking {
                 delete(query(Episode::class, "id == $0 OR feedId == $1", episodeId, addedId ?: -999L).find())
                 delete(query(Feed::class, "id IN $0", listOf(showId, addedId ?: -999L)).find())

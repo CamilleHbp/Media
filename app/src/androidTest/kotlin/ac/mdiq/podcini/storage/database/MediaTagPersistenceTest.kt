@@ -22,10 +22,10 @@ class MediaTagPersistenceTest {
     private val paths = listOf("Genre/Rock/Alternative", "Genre/Jazz", "Mood/Calm", "Tags/Activity/Focus", "Tags/AC\\/DC", "Tags/a\\\\b", "Tags/Français/\uD83C\uDFB5", "Tags/one, two; three")
 
     @Test fun nativeJniRoundTripsAllContainersAndReconstructsWithoutADatabase() {
-        listOf("mp3", "flac", "ogg", "opus", "m4a", "m4b").forEach { extension ->
+        listOf("mp3", "flac", "ogg", "opus", "m4a", "m4b", "aiff").forEach { extension ->
             val file = fixture(extension)
             try {
-                val expected = FileTagValues.fromPaths(paths)
+                val expected = NativeTagCodec.read(file).withPaths(paths)
                 NativeTagCodec.write(file, expected)
                 assertEquals(extension, expected, NativeTagCodec.read(file))
                 val copied = File(file.parentFile, "fresh-${file.name}")
@@ -39,6 +39,95 @@ class MediaTagPersistenceTest {
                     assertTrue(NativeTagCodec.read(copied).paths().isEmpty())
                 } finally { copied.delete() }
             } finally { file.delete() }
+        }
+    }
+
+    @Test fun bulkMetadataPreservesUnchangedFieldsAndSurvivesTagEdits() {
+        listOf("mp3", "flac", "ogg", "opus", "m4a", "m4b", "aiff").forEach { extension ->
+            val file = fixture(extension)
+            try {
+                val before = NativeTagCodec.read(file)
+                val patch = mapOf("ARTIST" to listOf("Élodie"), "ALBUM" to listOf("Shared album"),
+                    "ALBUMARTIST" to listOf("Ensemble"), "TRACKNUMBER" to listOf("7"), "DISCNUMBER" to listOf("2"))
+                NativeTagCodec.write(file, before.copy(metadata = before.metadata + patch))
+                val edited = NativeTagCodec.read(file)
+                patch.forEach { (key, value) -> assertEquals(extension + key, value, edited.metadata[key]) }
+                assertEquals(before.metadata["TITLE"], edited.metadata["TITLE"])
+                NativeTagCodec.write(file, FileTagValues.fromPaths(paths))
+                assertEquals(edited.metadata, NativeTagCodec.read(file).metadata)
+                NativeTagCodec.write(file, NativeTagCodec.read(file).copy(metadata = edited.metadata + ("ALBUM" to emptyList())))
+                assertTrue(NativeTagCodec.read(file).metadata["ALBUM"].orEmpty().isEmpty())
+            } finally { file.delete() }
+        }
+    }
+
+    @Test fun localRefreshIndexesMusicFromEmbeddedFieldsWhenAndroidSuppliesNone() = runBlocking {
+        AppConfig.awaitInitialized()
+        for (extension in listOf("opus", "aiff")) {
+            val file = fixture(extension)
+            val id = ac.mdiq.podcini.shared.getEntityId()
+            try {
+                val embedded = NativeTagCodec.read(file).withPaths(listOf("Mood/Chill", "Tags/Tidal Tracks"))
+                NativeTagCodec.write(file, embedded.copy(metadata = embedded.metadata + ("ARTIST" to listOf("Artist"))))
+                realm.write {
+                    copyToRealm(Episode().apply { this.id = id; fileUrl = file.path; contentKind = "audio" })
+                }
+                repeat(2) { MediaTagRepository.refresh(id, force = true, localAudio = true) }
+                val track = realm.query(Episode::class, "id == $0", id).first().find()!!
+                assertEquals(extension, "music", track.contentKind)
+                assertEquals(extension, "Artist", track.artist)
+                assertEquals(extension, embedded.paths().toSet(), track.tags.toSet())
+            } finally {
+                realm.write {
+                    delete(query(Episode::class, "id == $0", id).find())
+                    delete(query(MediaTagState::class, "episodeId == $0", id).find())
+                }
+                file.delete()
+            }
+        }
+    }
+
+    @Test fun legacyPendingJournalAndMetadataConflictPreserveUntouchedFields() = runBlocking {
+        AppConfig.awaitInitialized()
+        val id = 9_881_200L
+        val file = fixture("mp3")
+        try {
+            val original = NativeTagCodec.read(file)
+            realm.write {
+                copyToRealm(Episode().apply { this.id = id; title = "Original"; fileUrl = file.path; mimeType = "audio/mpeg" })
+                copyToRealm(MediaTagState().apply {
+                    key = tagFileIdentity(file.path); episodeId = id; uri = file.path
+                    baseline = libraryJson.encodeToString(original.copy(metadata = emptyMap()))
+                    desired = libraryJson.encodeToString(FileTagValues.fromPaths(paths))
+                    status = "PENDING"
+                })
+            }
+            MediaTagRepository.runWrites()
+            assertEquals("SAVED", MediaTagRepository.state(realm.query(Episode::class, "id == $0", id).first().find()!!)!!.status)
+            assertEquals(original.metadata, NativeTagCodec.read(file).metadata)
+            for (useFile in listOf(true, false)) {
+                MediaTagRepository.edit(listOf(id), metadata = mapOf("ALBUM" to listOf("Pending album")))
+                val before = NativeTagCodec.read(file)
+                NativeTagCodec.write(file, before.copy(metadata = before.metadata + ("ARTIST" to listOf("External artist $useFile"))))
+                MediaTagRepository.runWrites()
+                val item = realm.query(Episode::class, "id == $0", id).first().find()!!
+                val conflict = MediaTagRepository.state(item)!!
+                assertEquals("CONFLICT", conflict.status)
+                val external = MediaTagRepository.values(conflict.external)
+                val pending = MediaTagRepository.values(conflict.desired)
+                MediaTagRepository.resolve(conflict.key, if (useFile) external.paths() else pending.paths(), conflict.external, useFile)
+                MediaTagRepository.runWrites()
+                val result = NativeTagCodec.read(file)
+                assertEquals(listOf("External artist $useFile"), result.metadata["ARTIST"])
+                assertEquals(if (useFile) before.metadata["ALBUM"] else listOf("Pending album"), result.metadata["ALBUM"])
+                assertEquals("External artist $useFile", realm.query(Episode::class, "id == $0", id).first().find()!!.artist)
+            }
+        } finally {
+            realm.write {
+                delete(query(Episode::class, "id == $0", id).find())
+                delete(query(MediaTagState::class, "episodeId == $0", id).find())
+            }
+            file.delete()
         }
     }
 
@@ -92,7 +181,7 @@ class MediaTagPersistenceTest {
     }
 
     @Test fun sameSizeExternalEditConflictsAndRecoveryRetainsOriginal() = runBlocking {
-        AppConfig.initialize()
+        kotlinx.coroutines.runBlocking { AppConfig.awaitInitialized() }
         val file = fixture("mp3")
         val id = 8_730_001L
         var journalFolder: File? = null
@@ -139,7 +228,7 @@ class MediaTagPersistenceTest {
     }
 
     @Test fun stagedSavePartialFailureAndDownloadedPendingTags() = runBlocking {
-        AppConfig.initialize()
+        kotlinx.coroutines.runBlocking { AppConfig.awaitInitialized() }
         val good = fixture("flac")
         val denied = fixture("mp3")
         val ids = listOf(8_730_011L, 8_730_012L, 8_730_013L)

@@ -13,6 +13,7 @@ import ac.mdiq.podcini.ui.compose.*
 import ac.mdiq.podcini.ui.screens.prefscreens.PFNav
 import ac.mdiq.podcini.ui.screens.prefscreens.pfBackStack
 import ac.mdiq.podcini.utils.localizedString
+import ac.mdiq.podcini.storage.library.displayRow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -48,6 +49,10 @@ import io.github.xilinjia.krdb.query.Sort
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.compose.collectAsLazyPagingItems
+import ac.mdiq.podcini.storage.library.EpisodeSnapshotPagingSource
 
 /** Shared handoff for existing shortcuts and per-screen search buttons. No persisted route changes. */
 internal object SearchSession {
@@ -59,14 +64,15 @@ internal object SearchSession {
     var focusRequested by mutableStateOf(false)
 }
 
-fun requestEverywhereSearch(query: String = "", scope: SearchScope = SearchScope.All) {
+fun requestEverywhereSearch(query: String = "", scope: SearchScope = SearchScope.All, libraryOnly: Boolean = false) {
+    SearchSession.libraryOnly = libraryOnly
     SearchSession.query = query
     SearchSession.scope = scope
     SearchSession.revision++
 }
 
-fun openEverywhereSearch(query: String = "", scope: SearchScope = SearchScope.All) {
-    requestEverywhereSearch(query, scope)
+fun openEverywhereSearch(query: String = "", scope: SearchScope = SearchScope.All, libraryOnly: Boolean = false) {
+    requestEverywhereSearch(query, scope, libraryOnly)
     navTo(Search)
 }
 
@@ -88,16 +94,22 @@ internal class EverywhereSearchVM(private val saved: SavedStateHandle) : ViewMod
         private set
     var libraryOnly by mutableStateOf(saved.get<Boolean>("libraryOnly") ?: SearchSession.libraryOnly)
         private set
+    val includesOnline: Boolean get() = !libraryOnly && scope in setOf(SearchScope.All, SearchScope.Podcasts)
+    val previewUrl: Boolean get() = includesOnline && (query.trim().startsWith("http://", true) || query.trim().startsWith("https://", true))
     private var acceptedRevision = when {
         saved.get<String>("processToken") == SearchSession.processToken -> saved.get<Int>("revision") ?: -1
         SearchSession.revision == 0 -> 0 // Restore saved state; no fresh request exists in this process.
         else -> -1
     }
+    private var localAttempt by mutableIntStateOf(0)
     private var retry by mutableIntStateOf(0)
-    var local by mutableStateOf(LocalSearchResults())
+    var local by mutableStateOf(LocalSearchResults(), referentialEqualityPolicy())
         private set
     var online by mutableStateOf(OnlineSearchResults())
         private set
+    private var firstPageJourney: ac.mdiq.podcini.utils.PerformanceJourney? = null
+    fun pageRendered() { firstPageJourney?.close(); firstPageJourney = null }
+    override fun onCleared() { pageRendered(); super.onCleared() }
     val adding = mutableStateMapOf<String, Boolean>()
     val added = mutableStateMapOf<String, Long>()
     val notices = Channel<Pair<Int, Long?>>(Channel.BUFFERED)
@@ -108,12 +120,16 @@ internal class EverywhereSearchVM(private val saved: SavedStateHandle) : ViewMod
         saved["processToken"] = SearchSession.processToken
         saved["revision"] = acceptedRevision
         viewModelScope.launch {
-            snapshotFlow { query.trim() }.distinctUntilChanged().collectLatest { text ->
-                if (text.isBlank() || text.startsWith("http://", true) || text.startsWith("https://", true)) {
+            snapshotFlow { (if (previewUrl) "" else query.trim()) to localAttempt }.collectLatest { (text, _) ->
+                if (text.isBlank()) {
+                    pageRendered()
                     local = LocalSearchResults()
                     return@collectLatest
                 }
+                pageRendered()
+                firstPageJourney = ac.mdiq.podcini.utils.PerformanceJourney("search.firstPage")
                 local = LocalSearchResults(loading = true)
+                delay(250)
                 try {
                     val words = searchWords(text)
                     fun predicate(fields: List<String>) = words.indices.joinToString(" AND ") { index ->
@@ -122,14 +138,14 @@ internal class EverywhereSearchVM(private val saved: SavedStateHandle) : ViewMod
                     val podcasts = realm.query(Feed::class, "id > 1000 AND (${predicate(listOf("eigenTitle", "customTitle", "author"))})", *words.toTypedArray())
                         .asFlow().map { change -> change.list.filter { !it.isLocal } }
                     val episodes = realm.query(Episode::class, predicate(listOf("title", "shortDescription", "description", "comment", "artist", "origFeedTitle")), *words.toTypedArray())
-                        .sort("pubDate", Sort.DESCENDING).asFlow().map { it.list.toList() }
+                        .sort("pubDate" to Sort.DESCENDING, "id" to Sort.ASCENDING).asFlow(listOf("title", "shortDescription", "description", "comment", "artist", "origFeedTitle", "pubDate", "images.href", "fileUrl", "playState", "rating")).map { it.list }
                     val playlists = realm.query(PlayQueue::class, "id != $0", LISTENING_QUEUE_ID).asFlow().map { change ->
                         change.list.filter { matchesSearch(text, it.displayName, it.tags.joinToString(" ")) }
                     }
                     combine(podcasts, episodes, playlists) { p, e, lists -> LocalSearchResults(p, e, lists) }
                         .flowOn(Dispatchers.Default).collect { local = it }
                 } catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: Exception) { local = LocalSearchResults(failed = true) }
+                catch (error: Exception) { ac.mdiq.podcini.utils.Loge("Search", error, "Library search failed"); local = LocalSearchResults(failed = true) }
             }
         }
         viewModelScope.launch {
@@ -147,7 +163,7 @@ internal class EverywhereSearchVM(private val saved: SavedStateHandle) : ViewMod
                     )
                 } catch (_: TimeoutCancellationException) { online = OnlineSearchResults(OnlineSearchStatus.Failed) }
                 catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: Exception) { online = OnlineSearchResults(OnlineSearchStatus.Failed) }
+                catch (error: Exception) { ac.mdiq.podcini.utils.Loge("Search", error, "Online search failed"); online = OnlineSearchResults(OnlineSearchStatus.Failed) }
             }
         }
     }
@@ -166,7 +182,7 @@ internal class EverywhereSearchVM(private val saved: SavedStateHandle) : ViewMod
     fun submit() {
         val text = query.trim()
         if (text.isBlank()) return
-        if (text.startsWith("https://", true) || text.startsWith("http://", true)) { navTo(OnlineFeed(url = text)); return }
+        if (previewUrl) { navTo(OnlineFeed(url = text)); return }
         retry++
         viewModelScope.launch(Dispatchers.IO) { upsert(appAttribsFlow!!.value) { attributes ->
             attributes.searchHistory.remove(text)
@@ -174,6 +190,7 @@ internal class EverywhereSearchVM(private val saved: SavedStateHandle) : ViewMod
             while (attributes.searchHistory.size > 12) attributes.searchHistory.removeLast()
         } }
     }
+    fun retryLocal() { localAttempt++ }
     fun retryOnline() { retry++ }
     fun addPodcast(result: FeedSearchResult) {
         val key = podcastUrlKey(result.feedUrl) ?: return
@@ -185,7 +202,7 @@ internal class EverywhereSearchVM(private val saved: SavedStateHandle) : ViewMod
                 added[key] = id
                 notices.send(R.string.search_added to id)
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { notices.send(R.string.search_add_failed to null) }
+            catch (error: Exception) { ac.mdiq.podcini.utils.UserError.AddPodcast.report("Search", error, "Adding podcast failed") }
             finally { adding.remove(key) }
         }
     }
@@ -206,25 +223,35 @@ fun UnifiedSearchScreen() {
     LaunchedEffect(focusRequested) {
         if (focusRequested) {
             // Wait for the destination's input to attach, then consume this explicit entry request.
-            withFrameNanos { }
+            androidx.compose.runtime.withFrameNanos { }
             inputFocus.requestFocus()
             keyboard?.show()
             SearchSession.focusRequested = false
         }
     }
     var menu by remember { mutableStateOf(false) }
-    var urlDialog by remember { mutableStateOf(false) }
+    var urlDialog by remember(vm.includesOnline) { mutableStateOf(false) }
     val state = rememberLazyListState()
     LaunchedEffect(vm) {
         snapshotFlow { Triple(vm.query, vm.scope, vm.libraryOnly) }.drop(1).collect { state.scrollToItem(0) }
     }
     val local = vm.local
     val online = vm.online
+    val episodePages = remember(ReferenceKey(local.episodes)) {
+        Pager(PagingConfig(pageSize = 50, initialLoadSize = 100, prefetchDistance = 25,
+            maxSize = 300, enablePlaceholders = true)) { EpisodeSnapshotPagingSource(realm, local.episodes) }.flow
+    }.collectAsLazyPagingItems()
+    LaunchedEffect(ReferenceKey(local), episodePages.loadState.refresh) {
+        if (!local.loading && episodePages.loadState.refresh is androidx.paging.LoadState.NotLoading) {
+            androidx.compose.runtime.withFrameNanos { }
+            vm.pageRendered()
+        }
+    }
     val player by theatres[0].mPlayerFlow.collectAsStateWithLifecycle()
     val current by player?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
     val playback by player?.statusSimpleFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(PlayerStatusSimple.OTHER) }
     val details = remember { MutableStateFlow<List<Episode>>(emptyList()) }
-    LaunchedEffect(local.episodes) { details.value = local.episodes }
+    LaunchedEffect(ReferenceKey(local.episodes)) { details.value = local.episodes }
     BackHandler(episodeForInfo == null && canReturnFromSearch()) { keyboard?.hide(); returnFromSearch() }
     BackHandler(episodeForInfo != null) { episodeForInfo = null }
     LaunchedEffect(vm) {
@@ -241,25 +268,26 @@ fun UnifiedSearchScreen() {
                     TextField(value = vm.query, onValueChange = vm::changeQuery, singleLine = true,
                         placeholder = { Text(stringResource(R.string.search_query_hint), maxLines = 1) },
                         modifier = Modifier.weight(1f).focusRequester(inputFocus).semantics { traversalIndex = -1f }, shape = MaterialTheme.shapes.extraLarge,
-                        leadingIcon = { IconButton(onClick = { keyboard?.hide(); if (!returnFromSearch()) selectPrimary(Library) }) {
+                        leadingIcon = if (canReturnFromSearch()) { { IconButton(onClick = { keyboard?.hide(); returnFromSearch() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_back))
-                        } },
+                        } } } else null,
                         trailingIcon = { if (vm.query.isNotEmpty()) IconButton(onClick = { vm.changeQuery("") }) {
                             Icon(Icons.Default.Close, stringResource(R.string.search_clear))
                         } else Icon(Icons.Default.Search, null) },
                         colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { vm.submit(); keyboard?.hide() }))
+                    AppSettingsButton()
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.archive_more)) }
                         DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.search_add_url)) }, onClick = { menu = false; urlDialog = true })
+                            if (vm.includesOnline && vm.query.isNotBlank()) DropdownMenuItem(text = { Text(stringResource(R.string.search_add_url)) }, onClick = { menu = false; urlDialog = true })
                             DropdownMenuItem(text = { Text(stringResource(R.string.search_advanced)) }, onClick = { menu = false; setLegacySearchTerms(vm.query); navTo(AdvancedSearch) })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.search_directories)) }, onClick = { menu = false; searchFeedsOnline(query = vm.query); navTo(PodcastDirectories) })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.search_import_library)) }, onClick = {
-                                menu = false; pfBackStack.clear(); pfBackStack.add(PFNav.Portal); pfBackStack.add(PFNav.ImportExport); navTo(Settings)
+                            if (vm.includesOnline) DropdownMenuItem(text = { Text(stringResource(R.string.search_directories)) }, onClick = { menu = false; searchFeedsOnline(query = vm.query); navTo(PodcastDirectories) })
+                            HorizontalDivider()
+                            DropdownMenuItem(text = { Text(stringResource(R.string.archive_providers)) }, onClick = {
+                                menu = false; pfBackStack.clear(); pfBackStack.add(PFNav.Portal); pfBackStack.add(PFNav.Providers); navTo(Settings)
                             })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.archive_settings)) }, onClick = { menu = false; navTo(Settings) })
                         }
                     }
                 }
@@ -270,9 +298,9 @@ fun UnifiedSearchScreen() {
                     }
                 }
                 Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(if (vm.libraryOnly || vm.scope in setOf(SearchScope.Episodes, SearchScope.Playlists)) R.string.search_local_scope else R.string.search_online_scope),
+                    Text(stringResource(if (!vm.includesOnline) R.string.search_local_scope else R.string.search_online_scope),
                         Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (vm.scope in setOf(SearchScope.All, SearchScope.Podcasts)) TextButton(onClick = { vm.changeLibraryOnly(!vm.libraryOnly) }) {
+                    if (vm.scope in setOf(SearchScope.All, SearchScope.Podcasts)) OutlinedButton(onClick = { vm.changeLibraryOnly(!vm.libraryOnly) }) {
                         Text(stringResource(if (vm.libraryOnly) R.string.search_include_online else R.string.search_library_only))
                     }
                 }
@@ -283,10 +311,16 @@ fun UnifiedSearchScreen() {
                     if (vm.query.isBlank()) {
                         item { Column(Modifier.padding(24.dp)) {
                             Text(stringResource(R.string.search_start_title), style = MaterialTheme.typography.headlineSmall)
-                            Text(stringResource(R.string.search_start_body), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val guidance = when (vm.scope) {
+                                SearchScope.All -> if (vm.libraryOnly) R.string.search_start_library else R.string.search_start_body
+                                SearchScope.Podcasts -> if (vm.libraryOnly) R.string.search_start_saved_podcasts else R.string.search_start_podcasts
+                                SearchScope.Episodes -> R.string.search_start_episodes
+                                SearchScope.Playlists -> R.string.search_start_playlists
+                            }
+                            Text(stringResource(guidance), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (vm.includesOnline) FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { urlDialog = true }) { Text(stringResource(R.string.search_add_url)) }
-                                TextButton(onClick = { navTo(TopChart) }) { Text(stringResource(R.string.search_browse)) }
+                                FilledTonalButton(onClick = { navTo(TopChart) }) { Text(stringResource(R.string.search_browse)) }
                             }
                         } }
                         val recent = (attributes.searchHistory + attributes.onlineSearchHistory).distinct().take(8)
@@ -297,7 +331,7 @@ fun UnifiedSearchScreen() {
                                     modifier = Modifier.clickable { vm.changeQuery(value); vm.submit(); keyboard?.hide() })
                             }
                         }
-                    } else if (vm.query.trim().startsWith("https://", true) || vm.query.trim().startsWith("http://", true)) {
+                    } else if (vm.previewUrl) {
                         item { Column(Modifier.padding(24.dp)) {
                             Text(stringResource(R.string.search_url_title), style = MaterialTheme.typography.titleLarge)
                             Text(stringResource(R.string.search_url_body), Modifier.padding(vertical = 12.dp))
@@ -306,29 +340,59 @@ fun UnifiedSearchScreen() {
                     } else {
                         item { SearchSection(stringResource(R.string.search_in_your_library)) }
                         if (local.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
-                        if (local.failed) item { SearchMessage(stringResource(R.string.search_local_failed)) }
+                        if (local.failed) item {
+                            SearchMessage(stringResource(R.string.search_local_failed))
+                            OutlinedButton(onClick = vm::retryLocal, modifier = Modifier.padding(horizontal = 16.dp)) {
+                                Text(stringResource(R.string.browse_retry))
+                            }
+                        }
                         val podcasts = if (vm.scope in setOf(SearchScope.All, SearchScope.Podcasts)) local.podcasts else emptyList()
                         val episodes = if (vm.scope in setOf(SearchScope.All, SearchScope.Episodes)) local.episodes else emptyList()
                         val playlists = if (vm.scope in setOf(SearchScope.All, SearchScope.Playlists)) local.playlists else emptyList()
                         if (!local.loading && !local.failed && podcasts.isEmpty() && episodes.isEmpty() && playlists.isEmpty()) item {
-                            SearchMessage(stringResource(R.string.search_no_local))
+                            val message = when (vm.scope) {
+                                SearchScope.All -> R.string.search_no_local
+                                SearchScope.Podcasts -> R.string.search_no_saved_podcasts
+                                SearchScope.Episodes -> R.string.search_no_saved_episodes
+                                SearchScope.Playlists -> R.string.search_no_saved_playlists
+                            }
+                            SearchMessage(stringResource(message, vm.query.trim()))
+                            if (local.podcasts.isNotEmpty() || local.episodes.isNotEmpty() || local.playlists.isNotEmpty()) {
+                                OutlinedButton(onClick = {
+                                    vm.changeLibraryOnly(true)
+                                    vm.changeScope(SearchScope.All)
+                                }, modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    Text(stringResource(R.string.search_show_library_matches))
+                                }
+                            }
                         }
                         items(if (vm.scope == SearchScope.All) podcasts.take(3) else podcasts, key = { "feed:${it.id}" }) { feed ->
                             PodcastRow(feed.title.orEmpty(), feed.author, feed.images.firstOrNull()?.href, { navTo(FeedDetails(feed.id)) })
                         }
-                        if (vm.scope == SearchScope.All && podcasts.size > 3) item { TextButton(onClick = { vm.changeScope(SearchScope.Podcasts) }, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.search_show_podcasts, podcasts.size)) } }
-                        items(if (vm.scope == SearchScope.All) episodes.take(3) else episodes, key = { "episode:${it.id}" }) { episode ->
-                            ArchiveEpisodeRow(episode, remember(episode.id) { ActionButton(episode) }, current?.id == episode.id && playback == PlayerStatusSimple.PLAYING,
-                                current?.id == episode.id, false, false, false, StatusRowMode.Normal, true, null,
+                        if (vm.scope == SearchScope.All && podcasts.size > 3) item { BrowseActionRow(stringResource(R.string.search_show_podcasts, podcasts.size), librarySectionIcon("podcasts"),
+                            { vm.changeScope(SearchScope.Podcasts) }, Modifier.padding(horizontal = 16.dp)) }
+                        items(count = if (vm.scope == SearchScope.All) minOf(3, episodes.size) else episodes.size,
+                            key = { "episode:${episodes[it].id}" }, contentType = { "episode" }) { index ->
+                            val row = if (index < episodePages.itemCount) episodePages[index] else null
+                            if (row == null || row.id != episodes[index].id) {
+                                Spacer(Modifier.fillMaxWidth().height(100.dp))
+                                return@items
+                            }
+                            val episode by lazy { episodes[index] }
+                            val button = remember(row.id) { lazy { ActionButton(episode) } }
+                            PagedEpisodeRow(if (current?.id == row.id) current!!.displayRow() else row, { episode }, { button.value }, current?.id == row.id && playback == PlayerStatusSimple.PLAYING,
+                                current?.id == row.id, false, false, false, StatusRowMode.Normal, true, null,
                                 onOpen = { episodeForInfo = episode }, onSelect = { episodeForInfo = episode },
-                                onAction = { e, _ -> replaceListeningQueue(episodes, e.id, localizedString(R.string.archive_search)) }, showHighlights = false)
+                                onAction = { e, _ -> replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(episodes), e.id, localizedString(R.string.archive_search)) }, showHighlights = false)
                         }
-                        if (vm.scope == SearchScope.All && episodes.size > 3) item { TextButton(onClick = { vm.changeScope(SearchScope.Episodes) }, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.search_show_episodes, episodes.size)) } }
+                        if (vm.scope == SearchScope.All && episodes.size > 3) item { BrowseActionRow(stringResource(R.string.search_show_episodes, episodes.size), librarySectionIcon("items"),
+                            { vm.changeScope(SearchScope.Episodes) }, Modifier.padding(horizontal = 16.dp)) }
                         items(if (vm.scope == SearchScope.All) playlists.take(3) else playlists, key = { "playlist:${it.id}" }) { playlist ->
                             ListItem(headlineContent = { Text(playlist.displayName) }, supportingContent = { Text(stringResource(if (playlist.smart) R.string.playlist_smart else R.string.library_playlists)) }, modifier = Modifier.clickable { navTo(Queues(playlist.id)) })
                         }
-                        if (vm.scope == SearchScope.All && playlists.size > 3) item { TextButton(onClick = { vm.changeScope(SearchScope.Playlists) }, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.search_show_playlists, playlists.size)) } }
-                        if (vm.scope in setOf(SearchScope.All, SearchScope.Podcasts) && !vm.libraryOnly) {
+                        if (vm.scope == SearchScope.All && playlists.size > 3) item { BrowseActionRow(stringResource(R.string.search_show_playlists, playlists.size), librarySectionIcon("playlists"),
+                            { vm.changeScope(SearchScope.Playlists) }, Modifier.padding(horizontal = 16.dp)) }
+                        if (vm.includesOnline) {
                             item { SearchSection(stringResource(R.string.search_online_podcasts)) }
                             if (!local.loading && local.podcasts.isEmpty() && !local.failed && online.status == OnlineSearchStatus.Loading) item { SearchMessage(stringResource(R.string.search_expanding)) }
                             when (online.status) {
@@ -337,12 +401,12 @@ fun UnifiedSearchScreen() {
                                 OnlineSearchStatus.Empty -> item { SearchMessage(stringResource(R.string.search_no_online)) }
                                 OnlineSearchStatus.Failed -> item { Column(Modifier.padding(horizontal = 16.dp)) {
                                     SearchMessage(stringResource(R.string.search_online_failed))
-                                    TextButton(onClick = vm::retryOnline) { Text(stringResource(R.string.search_retry_online)) }
+                                    OutlinedButton(onClick = vm::retryOnline) { Text(stringResource(R.string.search_retry_online)) }
                                 } }
                                 OnlineSearchStatus.Results -> {
                                     if (online.partial) item { Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(stringResource(R.string.search_partial), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                        TextButton(onClick = vm::retryOnline) { Text(stringResource(R.string.search_retry_online)) }
+                                        OutlinedButton(onClick = vm::retryOnline) { Text(stringResource(R.string.search_retry_online)) }
                                     } }
                                     itemsIndexed(online.podcasts, key = { index, result -> "online:${podcastUrlKey(result.feedUrl) ?: "${result.source}:$index:${result.title}"}" }) { _, result ->
                                         val key = podcastUrlKey(result.feedUrl)
@@ -357,11 +421,7 @@ fun UnifiedSearchScreen() {
                             item { TextButton(onClick = { urlDialog = true }, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.search_add_url)) } }
                         }
                     }
-                    item {
-                        TextButton(onClick = {
-                            pfBackStack.clear(); pfBackStack.add(PFNav.Portal); pfBackStack.add(PFNav.Providers); navTo(Settings)
-                        }, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.search_settings)) }
-                    }
+
                 }
             }
         }

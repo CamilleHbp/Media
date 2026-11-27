@@ -3,9 +3,6 @@
     ":app:assembleDebug",
     ":app:assembleRelease"
   ],
-  "gradle_args": [
-    "--offline"
-  ],
   "gradle_properties_files": {
     "releaseSigningPropertiesFile": "~/.android/podcini-c/release.properties"
   },
@@ -18,7 +15,14 @@
     ]
   },
   "source_globs": [
-    "app/**",
+    "app/build.gradle.kts",
+    "app/proguard-rules.pro",
+    "app/src/main/**",
+    "app/src/debug/**",
+    "app/src/release/**",
+    "app/src/free/**",
+    "app/src/play/**",
+    "app/libs/**",
     "third_party/**",
     "build.gradle.kts",
     "settings.gradle.kts",
@@ -27,5 +31,9 @@
     "gradle/**",
     "gradlew",
     "gradlew.bat"
+  ],
+  "exclude_globs": [
+    "app/libs/*.md",
+    "third_party/**/*.md"
   ]
 }

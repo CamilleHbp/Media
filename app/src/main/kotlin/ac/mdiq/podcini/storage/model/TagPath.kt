@@ -45,6 +45,26 @@ fun decodeTagSegments(value: String): List<String>? {
 }
 
 fun tagIdentity(path: String): String = (decodeTagSegments(path)?.let(::encodeTagSegments) ?: path.trim()).lowercase(Locale.ROOT)
+/** Library paths share one branch for TAGS and GENRE. File paths retain their field. */
+fun libraryTagPath(path: String): String = when {
+    path.equals("Genre", true) || path.equals("Tags", true) -> TagKind.CUSTOM.root
+    path.startsWith("Genre/", true) || path.startsWith("Tags/", true) -> "Tags/" + path.substringAfter('/')
+    else -> path
+}
+
+fun libraryTagKey(path: String): String = tagIdentity(libraryTagPath(path))
+
+fun visibleTags(paths: Collection<String>): List<String> = paths.map(::libraryTagPath)
+    .filterNot { it == TagKind.CUSTOM.root }.distinctBy(::tagIdentity).sortedBy(::tagIdentity)
+
+/** Apply a visual selection to one item's physical fields, including mixed bulk selections. */
+fun applyTagSelection(existing: Collection<String>, add: Collection<String>, remove: Collection<String>): List<String> {
+    val removed = remove.map(::libraryTagKey).toSet()
+    val kept = existing.filterNot { libraryTagKey(it) in removed }
+    val present = kept.map(::libraryTagKey).toSet()
+    return canonicalTags(kept + add.filterNot { libraryTagKey(it) in present })
+}
+
 fun canonicalTags(values: Collection<String>): List<String> = values.mapNotNull { TagPath.parse(it)?.path }.distinctBy(::tagIdentity).sortedBy(::tagIdentity)
 fun legacyTagPath(value: String): String = TagPath(TagKind.CUSTOM,
     value.trim().trim('/').split('/').map(::normalizeTagSegment).filter(String::isNotBlank)).path
@@ -53,7 +73,10 @@ fun legacyTagPath(value: String): String = TagPath(TagKind.CUSTOM,
 data class FileTagValues(
     val genres: List<String> = emptyList(), val moods: List<String> = emptyList(),
     val tags: List<String> = emptyList(), val convention: String = "",
+    val metadata: Map<String, List<String>> = emptyMap(),
 ) {
+    fun withPaths(paths: Collection<String>): FileTagValues = fromPaths(paths).copy(metadata = metadata)
+
     fun paths(splitLegacy: Boolean = false, nestedLegacy: Boolean = false): List<String> = TagKind.entries.flatMap { kind ->
         val source = when (kind) { TagKind.GENRE -> genres; TagKind.MOOD -> moods; TagKind.CUSTOM -> tags }
         source.flatMap { if (splitLegacy && convention.isEmpty()) it.split(',', ';') else listOf(it) }.mapNotNull { value ->

@@ -1,9 +1,19 @@
 package ac.mdiq.podcini.ui.compose
 
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.LinearProgressIndicator
+import ac.mdiq.podcini.ui.screens.prefscreens.SettingsCheckbox
+import ac.mdiq.podcini.ui.screens.prefscreens.SettingsAction
+
+import ac.mdiq.podcini.storage.model.playedPercentage
 import ac.mdiq.podcini.storage.model.displayName
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
 import androidx.compose.foundation.selection.selectable
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.automation.cancel
 import ac.mdiq.podcini.automation.cancelTimer
@@ -184,6 +194,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import io.github.xilinjia.krdb.ext.realmListOf
 import io.github.xilinjia.krdb.query.Sort
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -297,7 +308,7 @@ fun ShareDialog(item: Episode, onDismiss: () -> Unit) {
                         if (!furl.isNullOrEmpty()) {
                             val fileUri = FileProvider.getUriForFile(context, authorityText, File(furl))
                             if (fileUri != null) context.shareFile(fileUri, item.mimeType?:"", R.string.share_file_label)
-                            else Loge(TAG, localizedString(R.string.message_share_file_failed_fileuri_is_null))
+                            else UserError.Share.report(TAG, localizedString(R.string.message_share_file_failed_fileuri_is_null))
                         }
                     }
                     4 -> {
@@ -452,7 +463,7 @@ fun EpisodeDetails(episode: Episode, fetchWebdata: Boolean = true, fetchChapters
     val playerLogs = remember(episode.id) { sessionLogs.filter { it.contains(episode.id.toString()) } }
     val dlLogs = remember(episode.id) { realm.query(DownloadResult::class).query("feedfileId == ${episode.id} AND feedfileType == ${RequestType.FEEDMEDIA.code}").sort("completionTime",  Sort.DESCENDING).find() }
 
-    LaunchedEffect(episode) {
+    LaunchedEffect(episode.id, fetchWebdata) {
         Logd(TAG) { "LaunchedEffect(episode, episodeId)" }
         suspend fun buildCleanedNotes(curItem: Episode, shownotesCleaner: ShownotesCleaner?): Pair<Episode, String?> {
             var curItem_ = curItem
@@ -467,7 +478,7 @@ fun EpisodeDetails(episode: Episode, fetchWebdata: Boolean = true, fetchChapters
                         curItem_ = upsertBlk(curItem_) { it.description = desc }
                         shownotesCleaner?.processShownotes(desc, curItem_.duration)
                     } else shownotesCleaner?.processShownotes(curItem_.description ?: "", curItem_.duration)
-                } catch (e: Exception) { Loge(TAG, e, localizedString(R.string.message_streaminfo_error)) }
+                } catch (e: Exception) { UserError.Content.report(TAG, e, localizedString(R.string.message_streaminfo_error)) }
             } else cleanedNotes = shownotesCleaner?.processShownotes(curItem_.description ?: "", curItem_.duration)
             return Pair(curItem_, cleanedNotes)
         }
@@ -475,14 +486,13 @@ fun EpisodeDetails(episode: Episode, fetchWebdata: Boolean = true, fetchChapters
             webviewData = webDataCache[episode.id]
             if (webviewData.isNullOrBlank()) {
 //                Logd(TAG) { "description: ${episode.description}" }
-                withContext(Dispatchers.IO) {
-                    episode.let {
-                        webviewData = buildCleanedNotes(episode, ShownotesCleaner()).second
-                        if (!webviewData.isNullOrBlank()) webDataCache.put(it.id, webviewData!!)
-                    }
-                }
+                webviewData = withContext(Dispatchers.IO) { buildCleanedNotes(episode, ShownotesCleaner()).second }
+                if (!webviewData.isNullOrBlank()) webDataCache.put(episode.id, webviewData!!)
             }
         }
+    }
+
+    LaunchedEffect(episode.id, episode.clips.size) {
         if (episode.clips.isNotEmpty()) {
             if (playerLocal == null) playerLocal = ExoPlayer.Builder(getAppContext()).build()
         } else {
@@ -495,8 +505,8 @@ fun EpisodeDetails(episode: Episode, fetchWebdata: Boolean = true, fetchChapters
         if (episode.transcriptMetas.isNotEmpty() && isExtFeed(episode.feed)) {
             Logd(TAG) { "resetting transcriptMetas" }
             val url = episode.transcriptMetas[0].url
-            val expireTime = Uri.parse(url).getQueryParameter("expire")?.toLongOrNull()
-            if (expireTime != null && expireTime < nowInMillis()) {
+            val expireTime = url?.let { Uri.parse(it).getQueryParameter("expire")?.toLongOrNull() }
+            if (expireTime != null && expireTime <= nowInMillis() / 1000) {
                 upsert(episode) {
                     it.transcriptMetas = realmListOf()
                     it.transcriptIndex = -1
@@ -506,7 +516,25 @@ fun EpisodeDetails(episode: Episode, fetchWebdata: Boolean = true, fetchChapters
     }
 
     Column {
-        EpisodePlaybackHistory(episode, Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp))
+        ReadEpisodeAloud(episode)
+        if (!webviewData.isNullOrBlank()) {
+            Text(stringResource(R.string.description_label), color = textColor, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp))
+            AndroidView(modifier = Modifier.fillMaxSize(),
+                factory = {
+                    ShownotesWebView(activity).apply {
+                        setTimecodeSelectedListener { time: Int -> theatres[0].mPlayerFlow.value?.seekTo(time) }
+                        setPageFinishedListener { postDelayed({ }, 50) }
+                    } },
+                update = { view ->
+                    val currentTag = view.tag as? String
+                    if (currentTag != webviewData) {
+                        view.tag = webviewData
+                        view.loadDataWithBaseURL("about:blank", webviewData.orEmpty(), "text/html", "utf-8", "about:blank")
+                    }
+            })
+        }
+        if (episode.lastPlayedTime > 0 || (episode.playedPercentage ?: 0) > 0)
+            EpisodePlaybackHistory(episode, Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp))
         if (episode.aiContent == true) Text(stringResource(R.string.is_ai_content), color = textColor, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 4.dp))
         if (episode.transcriptMetas.isNotEmpty()) {
             var showTransOptions by remember { mutableStateOf(false) }
@@ -621,7 +649,7 @@ fun EpisodeDetails(episode: Episode, fetchWebdata: Boolean = true, fetchChapters
                                 playerLocal!!.setMediaItem(MediaItem.fromUri(uri))
                                 playerLocal!!.prepare()
                                 playerLocal!!.play()
-                            } else Loge(TAG, localizedString(R.string.message_clip_file_doesn_t_exist, (file.absPath).toString()))
+                            } else UserError.Share.report(TAG, localizedString(R.string.message_clip_file_doesn_t_exist, (file.absPath).toString()))
                         },
                         trailingIcon = { Icon(imageVector = Icons.Filled.Delete, contentDescription = stringResource(R.string.ui_delete), modifier = Modifier.size(FilterChipDefaults.IconSize).padding(start = 3.dp).clickable { cliptToRemove = clip }) }
                     )
@@ -671,20 +699,6 @@ fun EpisodeDetails(episode: Episode, fetchWebdata: Boolean = true, fetchChapters
             }
         }
 
-        Text(stringResource(R.string.description_label), color = textColor, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp))
-        AndroidView(modifier = Modifier.fillMaxSize(),
-            factory = {
-                ShownotesWebView(activity).apply {
-                    setTimecodeSelectedListener { time: Int -> theatres[0].mPlayerFlow.value?.seekTo(time) }
-                    setPageFinishedListener { postDelayed({ }, 50) }
-                } },
-            update = { view ->
-                val currentTag = view.tag as? String
-                if (currentTag != webviewData) {
-                    view.tag = webviewData
-                    view.loadDataWithBaseURL("about:blank", if (webviewData.isNullOrBlank()) "No notes" else webviewData!!, "text/html", "utf-8", "about:blank")
-                }
-        })
         if (dlLogs.isNotEmpty() || playerLogs.isNotEmpty()) {
             var showLogs by remember { mutableStateOf(false) }
             Text(stringResource(R.string.logs), color = MaterialTheme.colorScheme.primary, style = CustomTextStyles.titleCustom, modifier = Modifier.padding(start = 15.dp, top = 16.dp, bottom = 4.dp).clickable { showLogs = !showLogs})
@@ -732,17 +746,29 @@ fun RelatedEpisodesDialog(episode: Episode, onDismiss: () -> Unit) {
 
 @Composable
 fun ChooseRatingDialog(selected: List<Episode>, onDismiss: () -> Unit) {
+    val items = remember(ReferenceKey(selected)) { if (selected is EpisodeSelection) selected.frozen() else selected }
+    val commonRating by produceState<Int?>(null, ReferenceKey(items)) {
+        value = withContext(Dispatchers.Default) {
+            val first = items.firstOrNull()?.rating
+            var same = true
+            for ((i, item) in items.withIndex()) {
+                if (i % 250 == 0) kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (item.rating != first) { same = false; break }
+            }
+            first?.takeIf { same }
+        }
+    }
     CommonPopupCard(onDismiss = onDismiss) {
         Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.archive_choose_rating), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.archive_rate_help), style = MaterialTheme.typography.bodyMedium)
             for (rating in Rating.entries.reversed()) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)
-                    .selectable(selected = selected.isNotEmpty() && selected.all { it.rating == rating.code }, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = {
-                        runOnIOScope { for (e in selected) upsert(e) { it.setRating(rating) } }
+                    .selectable(selected = commonRating == rating.code, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = {
+                        runOnIOScope { ac.mdiq.podcini.storage.database.updateEpisodeBatches(items, { it.setRating(rating) }) }
                         onDismiss()
                     })) {
-                    RadioButton(selected = selected.isNotEmpty() && selected.all { it.rating == rating.code }, onClick = null)
+                    RadioButton(selected = commonRating == rating.code, onClick = null)
                     Icon(imageVector = ImageVector.vectorResource(id = rating.res), null)
                     Text(stringResource(rating.labelRes), Modifier.padding(start = 4.dp))
                 }
@@ -753,6 +779,7 @@ fun ChooseRatingDialog(selected: List<Episode>, onDismiss: () -> Unit) {
 
 @Composable
 fun PlayStateDialog(selected: List<Episode>, onDismiss: () -> Unit, futureCB: (EpisodeState)->Unit, ignoreCB: ()->Unit) {
+    val items = remember(ReferenceKey(selected)) { if (selected is EpisodeSelection) selected.frozen() else selected }
     CommonPopupCard(onDismiss = onDismiss) {
         val appPrefs by appPrefsFlow!!.collectAsStateWithLifecycle()
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -763,9 +790,15 @@ fun PlayStateDialog(selected: List<Episode>, onDismiss: () -> Unit, futureCB: (E
                             EpisodeState.IGNORED -> ignoreCB()
                             EpisodeState.AGAIN, EpisodeState.LATER -> futureCB(state)
                             else -> runOnIOScope {
-                                for (e in selected) {
-                                    val hasAlmostEnded = e.hasAlmostEnded()
-                                    var item_ = upsert(e) { it.setPlayState(state, hasAlmostEnded) }
+                                val ended = HashMap<Long, Boolean>()
+                                ac.mdiq.podcini.storage.database.updateEpisodeBatches(items, { item ->
+                                    val almost = item.hasAlmostEnded(); ended[item.id] = almost
+                                    item.setPlayState(state, almost)
+                                    if (state == EpisodeState.PLAYED && almost) item.playbackCompletionTime = nowInMillis()
+                                }) { batch -> for (e in batch) {
+                                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                    val hasAlmostEnded = ended.remove(e.id) == true
+                                    var item_ = e
                                     when (state) {
                                         EpisodeState.UNPLAYED -> {
                                             if (isSyncProviderConnected && item_.feed?.isLocal != true) {
@@ -774,7 +807,6 @@ fun PlayStateDialog(selected: List<Episode>, onDismiss: () -> Unit, futureCB: (E
                                             }
                                         }
                                         EpisodeState.PLAYED -> {
-                                            if (hasAlmostEnded) item_ = upsertBlk(item_) { it.playbackCompletionTime = nowInMillis() }
                                             val shouldAutoDelete = if (item_.feed == null) false else allowForAutoDelete(item_.feed!!)
                                             if (hasAlmostEnded && shouldAutoDelete) {
                                                 item_ = deleteMedia(item_)
@@ -799,7 +831,7 @@ fun PlayStateDialog(selected: List<Episode>, onDismiss: () -> Unit, futureCB: (E
                                         }
                                         else -> {}
                                     }
-                                }
+                                } }
                             }
                         }
                         onDismiss()
@@ -815,7 +847,7 @@ fun PlayStateDialog(selected: List<Episode>, onDismiss: () -> Unit, futureCB: (E
 
 @Composable
 fun PutToQueueDialog(selected: List<Episode>, onDismiss: () -> Unit) {
-    LaunchedEffect(selected.map { it.id }) {
+    LaunchedEffect(ReferenceKey(selected)) {
         addToQueue(selected, actQueueFlow.value, ac.mdiq.podcini.storage.specs.EnqueueLocation.BACK)
         onDismiss()
     }
@@ -846,94 +878,97 @@ fun EraseEpisodesDialog(selected: List<Episode>, feed: Feed?, onDismiss: () -> U
 
 @Composable
 fun TodoDialog(episode: Episode, todo: Todo? = null, onDismiss: () -> Unit) {
-    CommonDialogSurface(onDismiss = onDismiss) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            var title by remember { mutableStateOf(TextFieldValue(todo?.title ?: "")) }
-            BasicTextField(value = title, onValueChange = { title = it }, textStyle = TextStyle(fontSize = 16.sp, color = textColor), modifier = Modifier.fillMaxWidth().height(40.dp).padding(start = 10.dp, end = 10.dp, bottom = 10.dp).border(1.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small),
-                decorationBox = { innerTextField -> Box(contentAlignment = Alignment.CenterStart) { innerTextField() } })
-            var note by remember { mutableStateOf(TextFieldValue(todo?.note ?: "")) }
-            var showNote by remember { mutableStateOf(note.text.isNotBlank()) }
-            Text(text = stringResource(R.string.add_notes), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 10.dp).clickable(onClick = { showNote = !showNote}))
-            if (showNote) BasicTextField(value = note, onValueChange = { note = it }, textStyle = TextStyle(fontSize = 14.sp, color = textColor), minLines = 2, maxLines = 8, modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp).border(1.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small))
-            val sysTime = remember { nowInMillis() }
-            var dueTime by remember { mutableLongStateOf(sysTime) }
-            var editDueTime by remember { mutableStateOf((todo?.dueTime ?: 0) > 0) }
-            val epochMillis = if (todo != null) {
-                when {
-                    todo.dueTime > 0 -> todo.dueTime
-                    editDueTime -> sysTime
-                    else -> sysTime
-                }
-            } else sysTime
-            val zdt = Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(TimeZone.currentSystemDefault())
-            var ymdhm by remember { mutableStateOf("${zdt.year}.${zdt.month.number}.${zdt.day}.${zdt.hour}.${zdt.minute}") }
-            var setDueTime by remember { mutableStateOf(editDueTime) }
-            Row {
-                Text(text = stringResource(R.string.set_due_time), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 10.dp).clickable(onClick = {
-                    editDueTime = !editDueTime
-                    //                    if (todo != null) dueTime = if (editDueTime) todo.dueTime else 0
-                }))
-                Text(if (setDueTime) ymdhm else "")
-            }
-            var notify by remember { mutableStateOf(false) }
-            if (editDueTime) {
-                TextField(value = ymdhm,  singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("${stringResource(R.string.year)}.${stringResource(R.string.month)}.${stringResource(R.string.date)}.${stringResource(R.string.hour)}.${stringResource(R.string.minute)}") },
-                    onValueChange = {
-                        ymdhm = it
-                        setDueTime = false
-                    },
-                    trailingIcon = { Icon(imageVector = Icons.Filled.AddCircle, contentDescription = stringResource(R.string.archive_settings), modifier = Modifier.size(30.dp).clickable { setDueTime = !setDueTime }) })
-                if (setDueTime) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = notify, onCheckedChange = { notify = it })
-                    Text(stringResource(R.string.notify))
-                }
-            }
-            Button(onClick = {
-                runOnIOScope {
-                    val priorDueTime = todo?.dueTime ?: 0L
-                    try {
-                        if (setDueTime) {
-                            val format = LocalDateTime.Format {
-                                year()
-                                char('.')
-                                monthNumber(padding = Padding.NONE)
-                                char('.')
-                                day(padding = Padding.NONE)
-                                char('.')
-                                hour(padding = Padding.NONE)
-                                char('.')
-                                minute(padding = Padding.NONE)
-                            }
-                            dueTime = format.parse(ymdhm).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
-                        }
-                        if (todo == null) {
-                            val todo_ = todo ?: Todo()
-                            todo_.id = getEntityId()
-                            todo_.title = title.text
-                            todo_.note = note.text
-                            todo_.dueTime = 0L
-                            if (setDueTime) todo_.dueTime = dueTime
-                            upsert(episode) { it.todos.add(todo_) }
-                        } else upsertBlkEmb(todo) { todo_ ->
-                            Logd(TAG) { "editing todo title: $title note: $note" }
-                            todo_.title = title.text
-                            todo_.note = note.text
-                            todo_.dueTime = 0L
-                            if (setDueTime) todo_.dueTime = dueTime
-                        }
-                        if (notify) {
-                            if (dueTime > sysTime) {
-                                if (priorDueTime > 0L && priorDueTime != dueTime) cancelTimer(priorDueTime)
-                                playEpisodeAtTime(dueTime, episode.id)
-                            }
-                            else Logt(TAG, localizedString(R.string.message_can_not_notify_at_the_due_time_in_the_past))
-                        }
-                    } catch (e: Throwable) { Loge(TAG, e, localizedString(R.string.message_editing_todo_error))}
-                }
-                onDismiss()
-            }) { Text(stringResource(R.string.confirm_label)) }
-        }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var title by rememberSaveable(episode.id, todo?.id) { mutableStateOf(todo?.title.orEmpty()) }
+    var note by rememberSaveable(episode.id, todo?.id) { mutableStateOf(todo?.note.orEmpty()) }
+    var hasDueTime by rememberSaveable { mutableStateOf((todo?.dueTime ?: 0L) > 0L) }
+    var dueTime by rememberSaveable { mutableLongStateOf(todo?.dueTime?.takeIf { it > 0 } ?: nowInMillis()) }
+    var notify by rememberSaveable { mutableStateOf(todo != null && appAttribsFlow!!.value.timetable.any { it.episodeId == episode.id && it.triggerTime == todo.dueTime }) }
+    val newTodoId = remember(episode.id) { getEntityId() }
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
+    val futureReminder = !hasDueTime || !notify || dueTime > nowInMillis()
+    fun chooseDate() {
+        val calendar = java.util.Calendar.getInstance().apply { timeInMillis = dueTime }
+        android.app.DatePickerDialog(context, { _, year, month, day ->
+            calendar.set(year, month, day)
+            dueTime = calendar.timeInMillis
+        }, calendar.get(java.util.Calendar.YEAR), calendar.get(java.util.Calendar.MONTH), calendar.get(java.util.Calendar.DAY_OF_MONTH)).show()
     }
+    fun chooseTime() {
+        val calendar = java.util.Calendar.getInstance().apply { timeInMillis = dueTime }
+        android.app.TimePickerDialog(context, { _, hour, minute ->
+            calendar.set(java.util.Calendar.HOUR_OF_DAY, hour)
+            calendar.set(java.util.Calendar.MINUTE, minute)
+            calendar.set(java.util.Calendar.SECOND, 0)
+            dueTime = calendar.timeInMillis
+        }, calendar.get(java.util.Calendar.HOUR_OF_DAY), calendar.get(java.util.Calendar.MINUTE),
+            android.text.format.DateFormat.is24HourFormat(context)).show()
+    }
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(stringResource(R.string.ux_todo)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(title, { title = it; saveFailed = false }, enabled = !saving,
+                    label = { Text(stringResource(R.string.title)) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(note, { note = it; saveFailed = false }, enabled = !saving,
+                    label = { Text(stringResource(R.string.add_notes)) }, minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth())
+                if (!saving) {
+                    SettingsCheckbox(stringResource(R.string.set_due_time), hasDueTime) { hasDueTime = it }
+                    if (hasDueTime) {
+                        SettingsAction(stringResource(R.string.ux_due_date),
+                            value = android.text.format.DateFormat.getMediumDateFormat(context).format(java.util.Date(dueTime))) { chooseDate() }
+                        SettingsAction(stringResource(R.string.ux_due_time),
+                            value = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(dueTime))) { chooseTime() }
+                        SettingsCheckbox(stringResource(R.string.notify), notify) { notify = it }
+                    }
+                }
+                if (!futureReminder) Text(stringResource(R.string.ux_future_reminder), color = MaterialTheme.colorScheme.error)
+                if (saveFailed) Text(stringResource(R.string.ux_save_failed), color = MaterialTheme.colorScheme.error)
+                if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !saving && title.isNotBlank() && futureReminder, onClick = {
+                saving = true
+                saveFailed = false
+                val priorDueTime = todo?.dueTime ?: 0L
+                val savedTitle = title.trim()
+                val savedNote = note
+                val savedDueTime = if (hasDueTime) dueTime else 0L
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            if (todo == null) {
+                                upsert(episode) { latest ->
+                                    val saved = latest.todos.firstOrNull { it.id == newTodoId }
+                                    if (saved != null) { saved.title = savedTitle; saved.note = savedNote; saved.dueTime = savedDueTime }
+                                    else latest.todos.add(Todo().apply { id = newTodoId; title = savedTitle; note = savedNote; dueTime = savedDueTime })
+                                }
+                            } else upsertBlkEmb(todo) {
+                                it.title = savedTitle
+                                it.note = savedNote
+                                it.dueTime = savedDueTime
+                            }
+                            if (priorDueTime > 0L && (priorDueTime != savedDueTime || !notify)) cancelTimer(priorDueTime)
+                            if (hasDueTime && notify) {
+                                playEpisodeAtTime(savedDueTime, episode.id)
+                            }
+                        }
+                        onDismiss()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        saveFailed = true
+                        UserError.Save.report(TAG, e, localizedString(R.string.message_editing_todo_error))
+                    } finally { saving = false }
+                }
+            }) { Text(stringResource(if (saving) R.string.ux_saving else R.string.settings_save)) }
+        },
+        dismissButton = { TextButton(enabled = !saving, onClick = onDismiss) { Text(stringResource(R.string.cancel_label)) } }
+    )
 }
 
 @Composable
@@ -1038,7 +1073,7 @@ fun IgnoreEpisodesDialog(selected: List<Episode>, onDismiss: () -> Unit) {
                                 if (appPrefsFlow!!.value.deleteRemovesFromQueue) removeFromAllQueues(listOf(e_))
                             } else if (appPrefsFlow!!.value.removeFromQueueMarkPlayed) removeFromAllQueues(listOf(e))
                         }
-                    } catch (e: Throwable) { Logs("IgnoreEpisodesDialog", e) }
+                    } catch (e: Throwable) { UserError.Save.report("IgnoreEpisodesDialog", e) }
                 }
                 onDismiss()
             }) { Text(stringResource(R.string.confirm_label)) }
@@ -1077,7 +1112,7 @@ fun FutureStateDialog(selected: List<Episode>, state: EpisodeState, onDismiss: (
                                 }
                             }
                         }
-                    } catch (e: Throwable) { Logs("AgainEpisodesDialog", e) }
+                    } catch (e: Throwable) { UserError.Save.report("AgainEpisodesDialog", e) }
                 }
                 onDismiss()
             }) { Text(stringResource(R.string.confirm_label)) }
@@ -1095,34 +1130,50 @@ fun EpisodesFilterDialog(filter_: EpisodeFilter, disabledSet: MutableSet<Episode
 
 @Composable
 fun EpisodeSortDialog(initOrder: EpisodeSortOrder, includeConditionals: List<EpisodeSortOrder> = listOf(), feed: Feed? = null, onDismiss: () -> Unit, onSelectionChanged: (EpisodeSortOrder?) -> Unit) {
-    val viewCounts = remember { listOf(EpisodeSortOrder.VIEWS_ASC, EpisodeSortOrder.VIEWS_DESC, EpisodeSortOrder.VIEWS_SPEED_ASC, EpisodeSortOrder.VIEWS_SPEED_DESC) }
-    val viewSpeed = remember { listOf(EpisodeSortOrder.VIEWS_SPEED_ASC, EpisodeSortOrder.VIEWS_SPEED_DESC) }
-    val likeCounts = remember { listOf(EpisodeSortOrder.LIKES_ASC, EpisodeSortOrder.LIKES_DESC) }
-    val client = remember { if (feed != null) clientByFeed(feed) else null }
-    val ordersOnFeed: List<EpisodeSortOrder> = remember { if (feed != null && client != null) { if (client.attributes?.hasViewCount == true) viewCounts else listOf<EpisodeSortOrder>() + if (client.attributes?.hasLikeCount == true) likeCounts else listOf() } else listOf() }
-    val orderList = remember { EpisodeSortOrder.entries.filterIndexed { index, order -> index % 2 != 0 && (!order.conditional || order in includeConditionals || order in ordersOnFeed || (feed == null && order in ((if (clientsHaveViewCounts()) viewCounts else listOf()) + (if (clientsHaveLikeCounts()) likeCounts else listOf())) ) ) } }
-    val buttonAltColor = lerp(MaterialTheme.colorScheme.tertiary, Color.Green, 0.5f)
-    Dialog(properties = DialogProperties(usePlatformDefaultWidth = false), onDismissRequest = { onDismiss() }) {
-        val dialogWindowProvider = LocalView.current.parent as? DialogWindowProvider
-        dialogWindowProvider?.window?.setGravity(Gravity.BOTTOM)
-        Surface(modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp).height(250.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, borderColor)) {
-            var order by remember { mutableStateOf(initOrder) }
-            var sortIndex by remember { mutableIntStateOf(orderList.indexOfFirst { it.code == order.code || it.code == order.code+1 }.takeIf { it >= 0 } ?: 0) }
-            Column(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp).verticalScroll(rememberScrollState())) {
-                ScrollRowGrid(columns = 2, itemCount = orderList.size) { index ->
-                    var dir by remember { mutableStateOf(order.code != orderList[sortIndex].code) }
-                    OutlinedButton(modifier = Modifier.padding(2.dp), elevation = null, border = BorderStroke(2.dp, if (sortIndex != index) borderColor else buttonAltColor),
-                        onClick = {
-                            if (sortIndex == index) dir = !dir
-                            sortIndex = index
-                            order = fromCode(orderList[index].code - if (dir) 1 else 0)
-                            onSelectionChanged(order)
-                        }
-                    ) { Text(text = stringResource(orderList[index].res) + if (dir) "\u00A0▲" else "\u00A0▼", color = textColor, maxLines = 1) }
-                }
+    val client = remember(feed?.id) { feed?.let(::clientByFeed) }
+    val orderList = remember(feed?.id, client, includeConditionals) {
+        val available = buildSet {
+            addAll(includeConditionals)
+            if (client?.attributes?.hasViewCount == true || (feed == null && clientsHaveViewCounts())) {
+                add(EpisodeSortOrder.VIEWS_DESC); add(EpisodeSortOrder.VIEWS_SPEED_DESC)
             }
+            if (client?.attributes?.hasLikeCount == true || (feed == null && clientsHaveLikeCounts())) add(EpisodeSortOrder.LIKES_DESC)
+        }
+        EpisodeSortOrder.entries.filterIndexed { index, order ->
+            index % 2 != 0 && (!order.conditional || order in available || fromCode(order.code - 1) in available)
         }
     }
+    var orderCode by rememberSaveable(initOrder) { mutableIntStateOf(initOrder.code) }
+    val ascending = orderCode % 2 == 1
+    val random = orderCode == EpisodeSortOrder.RANDOM.code || orderCode == EpisodeSortOrder.RANDOM1.code
+    fun apply(code: Int) { orderCode = code; onSelectionChanged(fromCode(code)) }
+    AlertDialog(onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.archive_sort)) },
+        text = {
+            Column {
+                if (!random) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(true to R.string.ux_sort_ascending, false to R.string.ux_sort_descending).forEach { (up, label) ->
+                        FilterChip(selected = ascending == up,
+                            onClick = { if (ascending != up) apply(orderCode + if (up) -1 else 1) },
+                            label = { Text(stringResource(label)) },
+                            leadingIcon = { Icon(ImageVector.vectorResource(if (up) R.drawable.baseline_arrow_upward_24 else R.drawable.baseline_arrow_downward_24), null, Modifier.size(18.dp)) })
+                    }
+                }
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    orderList.forEach { candidate ->
+                        val selected = orderCode == candidate.code || orderCode == candidate.code - 1
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                            .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton,
+                                onClick = { if (!selected) apply(candidate.code - if (ascending) 1 else 0) })
+                            .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = selected, onClick = null)
+                            Text(stringResource(candidate.res), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } })
 }
 
 @Composable
@@ -1182,7 +1233,7 @@ fun DatesFilterDialog(from: Long? = null, to: Long? = null, oldestDate: Long, on
     val timeFrom = remember(timeFilterFrom) { if (timeFilterFrom == 0L) oldestDate else timeFilterFrom }
     val timeTo = remember(timeFilterTo) { if (timeFilterTo == Long.MAX_VALUE) nowInMillis() else timeFilterTo }
     AlertDialog(modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.extraLarge), onDismissRequest = { onDismiss() },
-        title = { Text(stringResource(R.string.share_label), style = CustomTextStyles.titleCustom) },
+        title = { Text(stringResource(R.string.dates_filter), style = CustomTextStyles.titleCustom) },
         text = {
             Column {
                 if (!useAllTime) {

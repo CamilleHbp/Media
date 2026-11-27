@@ -1,5 +1,12 @@
 package ac.mdiq.podcini.ui.screens
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.storage.specs.EpisodeFilter
@@ -250,7 +257,7 @@ fun StatisticsScreen() {
         var expanded by remember { mutableStateOf(false) }
         val buttonAltColor = lerp(MaterialTheme.colorScheme.tertiary, Color.Green, 0.5f)
         Box {
-            TopAppBar(title = { Text("") }, navigationIcon = { Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_chart_box), contentDescription = stringResource(R.string.ui_open_drawer), modifier = Modifier.padding(7.dp).clickable { drawerController?.open() }) },
+            TopAppBar(title = { Text(stringResource(R.string.statistics_label)) }, navigationIcon = { IconButton(onClick = { navBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_back)) } },
                 actions = {
                 if (vm.selectedTabIndex.intValue <= 2 && (hasHistory || hasDateFilter)) {
                     IconButton(onClick = { vm.showFilter = true }) {
@@ -298,15 +305,18 @@ fun StatisticsScreen() {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(statisticsData.feedStats, key = { _, item -> item.feed.id }) { index, feedStats ->
                 Row(Modifier.background(MaterialTheme.colorScheme.surface).fillMaxWidth()) {
-                    AsyncImage(model = ImageRequest.Builder(context).data(feedStats.feed.images.firstOrNull()?.href).memoryCachePolicy(CachePolicy.ENABLED).build(), imageLoader = imageLoader, contentDescription = stringResource(R.string.ui_cover), placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), contentScale = ContentScale.FillBounds,
-                        modifier = Modifier.width(40.dp).height(90.dp).padding(end = 5.dp).clickable { navTo(FeedDetails(feedId=feedStats.feed.id, modeName=FeedScreenMode.Info.name)) })
+                    AsyncImage(model = ImageRequest.Builder(context).data(feedStats.feed.images.firstOrNull()?.href).memoryCachePolicy(CachePolicy.ENABLED).build(), imageLoader = imageLoader, contentDescription = stringResource(R.string.ui_cover), placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(56.dp).padding(end = 5.dp).clickable { navTo(FeedDetails(feedId=feedStats.feed.id, modeName=FeedScreenMode.Info.name)) })
                     Column(modifier = Modifier.clickable {
                         feedId = feedStats.feed.id
-                        feedTitle = feedStats.feed.title ?: "No title"
+                        feedTitle = feedStats.feed.title ?: context.getString(R.string.archive_no_title)
                         showFeedStats = true
                     }) {
                         val chipColor = lineChartData.getComposeColorOfItem(index)
-                        Text("⬤" + (feedStats.feed.title ?: stringResource(R.string.archive_no_title)), maxLines = 1, color = chipColor, style = MaterialTheme.typography.bodyMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(8.dp).background(chipColor, androidx.compose.foundation.shape.CircleShape))
+                            Text(feedStats.feed.title ?: stringResource(R.string.archive_no_title), maxLines = 2, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
+                        }
                         infoCB(feedStats)
                     }
                 }
@@ -315,7 +325,7 @@ fun StatisticsScreen() {
     }
 
     if (vm.showTodayStats)
-        AlertDialog(properties = DialogProperties(usePlatformDefaultWidth = false), modifier = Modifier.fillMaxWidth().padding(10.dp).border(1.dp, MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.extraLarge), onDismissRequest = { vm.showTodayStats = false }, confirmButton = {}, text = { EpisodeLazyColumn(vm.statsOfDay.episodes, showCoverImage = false, showActionButtons = false) }, dismissButton = { TextButton(onClick = { vm.showTodayStats = false }) { Text(stringResource(R.string.cancel_label)) } })
+        AlertDialog(properties = DialogProperties(usePlatformDefaultWidth = false), modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp), onDismissRequest = { vm.showTodayStats = false }, confirmButton = {}, text = { EpisodeLazyColumn(vm.statsOfDay.episodes, showCoverImage = false, showActionButtons = false) }, dismissButton = { TextButton(onClick = { vm.showTodayStats = false }) { Text(stringResource(R.string.cancel_label)) } })
 
     @Composable
     fun OverviewNumbers(stats: StatisticsItem, nd: Int = 1, center: Boolean = true) {
@@ -381,41 +391,19 @@ fun StatisticsScreen() {
         LaunchedEffect(vm.statisticsState) { if (vm.chartData == null) vm.loadStatistics() }
         
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Row {
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = {
-                    vm.date = vm.date.minus(7, DateTimeUnit.DAY)
-                    vm.loadDailyStats()
-                }) { Text("-7", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
-                Spacer(Modifier.weight(0.2f))
-                IconButton(onClick = {
-                    vm.date = vm.date.minus(1, DateTimeUnit.DAY)
-                    vm.loadDailyStats()
-                }) { Text("-", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
-                Spacer(Modifier.weight(0.2f))
-                TextButton(onClick = { vm.showTodayStats = true }) {
-                    val dateText = remember(vm.date) { if (vm.date == Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date) context.getString(R.string.statistics_today) else vm.date.formatMMDDYY() }
-                    Text(dateText, style = MaterialTheme.typography.headlineSmall)
-                }
-                Spacer(Modifier.weight(0.2f))
-                IconButton(onClick = {
-                    if (vm.date < Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date) {
-                        vm.date = vm.date.plus(1, DateTimeUnit.DAY)
-                        vm.loadDailyStats()
-                    } }) {
-                    val plusText = remember(vm.date) { if (vm.date >= Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date) "" else "+" }
-                    Text(plusText, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.weight(0.2f))
-                IconButton(onClick = {
-                    if (vm.date.plus(6, DateTimeUnit.DAY) < Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date) {
-                        vm.date = vm.date.plus(7, DateTimeUnit.DAY)
-                        vm.loadDailyStats()
-                    } }) {
-                    val plusText = remember(vm.date) { if (vm.date.plus(6, DateTimeUnit.DAY) >= Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date) "" else "+7" }
-                    Text(plusText, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.weight(1f))
+            val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val previousWeek = stringResource(R.string.ux_previous_week)
+            val previousDay = stringResource(R.string.ux_previous_day)
+            val nextDay = stringResource(R.string.ux_next_day)
+            val nextWeek = stringResource(R.string.ux_next_week)
+            TextButton(onClick = { vm.showTodayStats = true }) {
+                Text(if (vm.date == today) stringResource(R.string.statistics_today) else vm.date.formatMMDDYY(), style = MaterialTheme.typography.titleLarge)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                TextButton(onClick = { vm.date = vm.date.minus(7, DateTimeUnit.DAY); vm.loadDailyStats() }, modifier = Modifier.semantics { contentDescription = previousWeek }) { Text("−7") }
+                TextButton(onClick = { vm.date = vm.date.minus(1, DateTimeUnit.DAY); vm.loadDailyStats() }, modifier = Modifier.semantics { contentDescription = previousDay }) { Text("−1") }
+                TextButton(enabled = vm.date < today, onClick = { vm.date = vm.date.plus(1, DateTimeUnit.DAY); vm.loadDailyStats() }, modifier = Modifier.semantics { contentDescription = nextDay }) { Text("+1") }
+                TextButton(enabled = vm.date.plus(7, DateTimeUnit.DAY) <= today, onClick = { vm.date = vm.date.plus(7, DateTimeUnit.DAY); vm.loadDailyStats() }, modifier = Modifier.semantics { contentDescription = nextWeek }) { Text("+7") }
             }
             OverviewNumbers(vm.statsOfDay.statTotal)
             TextButton(onClick = { vm.showFilter = true }, modifier = Modifier.padding(top = 20.dp)) { Text(vm.periodText, style = MaterialTheme.typography.headlineSmall) }
@@ -471,6 +459,7 @@ fun StatisticsScreen() {
             val totalContentWidth = remember { bars.size * (barWidth + spaceBetweenBars).toInt() }
             val screenWidth = with(LocalDensity.current) { getAppContext().resources.displayMetrics.widthPixels.toDp() }
             val barColor = MaterialTheme.colorScheme.tertiary
+            val chartTextColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
             Canvas(modifier = Modifier.horizontalScroll(rememberScrollState()).width(if (totalContentWidth.dp > screenWidth) totalContentWidth.dp else screenWidth).height(150.dp).padding(start = 10.dp, end = 10.dp).border(1.dp, barColor)
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
@@ -486,7 +475,7 @@ fun StatisticsScreen() {
                 val textOffsetY = maxHeight.toInt() + 20.dp.toPx()
                 barRects.clear()
                 val textPaint = android.graphics.Paint().apply {
-                    color = android.graphics.Color.CYAN
+                    color = chartTextColor
                     textSize = 16.sp.toPx()
                     textAlign = android.graphics.Paint.Align.CENTER
                 }
@@ -519,7 +508,7 @@ fun StatisticsScreen() {
             episodes = data.episodes
         }
 
-        if (episodes.isNotEmpty()) AlertDialog(properties = DialogProperties(usePlatformDefaultWidth = false), modifier = Modifier.fillMaxWidth().padding(10.dp).border(1.dp, MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.extraLarge), onDismissRequest = { episodes = listOf() },  confirmButton = {},
+        if (episodes.isNotEmpty()) AlertDialog(properties = DialogProperties(usePlatformDefaultWidth = false), modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp), onDismissRequest = { episodes = listOf() },  confirmButton = {},
             text = { EpisodeLazyColumn(episodes, showCoverImage = false, showActionButtons = false) },
             dismissButton = { TextButton(onClick = { episodes = listOf() }) { Text(stringResource(R.string.cancel_label)) } } )
 
@@ -837,7 +826,7 @@ fun FeedStatisticsDialog(title: String, feedId: Long, timeFrom: Long, timeTo: Lo
         } catch (error: Throwable) { Logs(TAG, error, "loadStatistics failed") }
     }
     LaunchedEffect(Unit) { loadStatistics() }
-    AlertDialog(properties = DialogProperties(usePlatformDefaultWidth = false), modifier = Modifier.fillMaxWidth().padding(10.dp).border(1.dp, MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.extraLarge), onDismissRequest = { onDismiss() },
+    AlertDialog(properties = DialogProperties(usePlatformDefaultWidth = false), modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp), onDismissRequest = { onDismiss() },
         text = {
             
             val context = LocalContext.current

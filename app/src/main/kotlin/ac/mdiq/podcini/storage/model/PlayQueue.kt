@@ -51,11 +51,26 @@ class PlayQueue : RealmObject {
     var ruleFeedIds: RealmList<Long> = realmListOf()
     var tags: RealmSet<String> = realmSetOf()
     var originName: String = ""
+    var linkedPlaylistId: Long = -1L
+    var playlistSourceIds: RealmList<Long> = realmListOf()
+    var playlistExcludedIds: RealmSet<Long> = realmSetOf()
+    var playlistOrderOverridden: Boolean = false
+    var sessionGeneration: Long = 0L
+    var previousLinkedPlaylistId: Long = -1L
+    var previousPlaylistSourceIds: RealmList<Long> = realmListOf()
+    var previousPlaylistExcludedIds: RealmSet<Long> = realmSetOf()
+    var previousPlaylistOrderOverridden: Boolean = false
+    // Undo recreates entry IDs, so store shuffle's underlying order by occurrence index.
+    var previousUnshuffledIndices: RealmList<Int> = realmListOf()
     var undoAvailable: Boolean = false
     var previousIds: RealmList<Long> = realmListOf()
     var previousOrigins: RealmList<Long> = realmListOf()
     var previousName: String = ""
     var previousCurrentId: Long = -1
+    var previousEntryIndex: Int = -1
+    var currentEntryId: Long = 0
+    var currentEntryPosition: Long = 0
+    var unshuffledEntryIds: RealmList<Long> = realmListOf()
     var previousPosition: Int = 0
     var previousRepeat: Boolean = false
     var previousContinuous: Boolean = true
@@ -147,11 +162,12 @@ class PlayQueue : RealmObject {
         val queueEntries = entries
         val episodes = realm.query(Episode::class).query("id IN $0", queueEntries.map { it.episodeId }).find().toMutableList()
         episodes.reorderWith(sortOrder)
-        persistOrdered(episodes, queueEntries)
+        val byEpisode = queueEntries.groupBy { it.episodeId }
+        ac.mdiq.podcini.storage.database.persistEntryOrder(episodes.flatMap { byEpisode[it.id].orEmpty() }.map { it.id })
     }
 
     fun checkAndFill() {
-        // A session is a snapshot. Reaching its end never adds unexpected media.
+        // Live playlist membership is handled by PlaylistQueueSync, never autofill.
     }
 
     override fun equals(other: Any?): Boolean {
@@ -161,12 +177,15 @@ class PlayQueue : RealmObject {
         other as PlayQueue
 
         if (id != other.id) return false
+        if (linkedPlaylistId != other.linkedPlaylistId || sessionGeneration != other.sessionGeneration ||
+            playlistSourceIds != other.playlistSourceIds || playlistExcludedIds != other.playlistExcludedIds ||
+            playlistOrderOverridden != other.playlistOrderOverridden) return false
         if (removeWhenFinished != other.removeWhenFinished || smart != other.smart ||
             ruleKind != other.ruleKind || ruleUnfinished != other.ruleUnfinished ||
             ruleFavourite != other.ruleFavourite || ruleDownloaded != other.ruleDownloaded ||
             ruleTag != other.ruleTag || ruleArtist != other.ruleArtist || ruleText != other.ruleText || ruleTagDescendants != other.ruleTagDescendants ||
             ruleBrowseFilter != other.ruleBrowseFilter || ruleFeedIds != other.ruleFeedIds || tags != other.tags || originName != other.originName ||
-            undoAvailable != other.undoAvailable || unshuffledIds != other.unshuffledIds) return false
+            undoAvailable != other.undoAvailable || unshuffledIds != other.unshuffledIds || unshuffledEntryIds != other.unshuffledEntryIds || currentEntryId != other.currentEntryId || currentEntryPosition != other.currentEntryPosition) return false
         if (playInSequence != other.playInSequence) return false
         if (repeatQueue != other.repeatQueue) return false
         if (updated != other.updated) return false

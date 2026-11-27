@@ -12,7 +12,7 @@
     <string name="archive_saved">Highlights</string>
     <string name="archive_now_playing">Now playing</string>
     <string name="archive_open_player">Open player</string>
-    <string name="archive_close_player">Collapse player</string>
+    <string name="archive_close_player">Close full player</string>
     <string name="archive_next">Next</string>
     <string name="archive_play">Play</string>
     <string name="archive_pause">Pause</string>
@@ -95,7 +95,7 @@
     <string name="archive_save_episode">Rate episode…</string>
     <string name="archive_unsave_episode">Rate episode…</string>
     <string name="archive_play_next">Play next</string>
-    <string name="archive_add_queue">Add to queue</string>
+    <string name="archive_add_queue">Add to end of queue</string>
     <string name="archive_select">Select episodes</string>
     <string name="archive_selected_count">%1$d selected</string>
     <string name="archive_select_above">Select above</string>
@@ -106,7 +106,7 @@
     <string name="archive_repeat_queue">Repeat queue</string>
     <string name="archive_repeat_queue_summary">Start again when this queue finishes.</string>
     <string name="archive_appearance">Appearance &amp; accessibility</string>
-    <string name="archive_library_automation">Library &amp; automation</string>
+    <string name="archive_library_automation">Automation</string>
     <string name="archive_providers">External media apps</string>
     <string name="archive_sync_backup">Sync &amp; device transfer</string>
     <string name="archive_help_diagnostics">Report a problem</string>
@@ -138,8 +138,8 @@
     <string name="archive_episode_count">%1$d episodes</string>
     <string name="archive_storage">Downloads and storage</string>
     <string name="archive_search_settings">Search settings</string>
-    <string name="archive_automation_summary">Source updates, automatic downloads and cleanup</string>
-    <string name="archive_storage_summary">Media folders, storage space and mobile data</string>
+    <string name="archive_automation_summary">Source updates, saved playlists, automatic downloads and download limits</string>
+    <string name="archive_storage_summary">Media folders, deletion after playback, protected favourites and network access</string>
     <string name="archive_appearance_summary">Language, theme, display and navigation</string>
     <string name="archive_provider_summary">Connect apps that supply other audio and video</string>
     <string name="archive_choose_episode">Choose an episode</string>

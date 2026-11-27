@@ -1,6 +1,9 @@
 package ac.mdiq.podcini.ui.compose
 
+import ac.mdiq.podcini.ui.screens.prefscreens.SettingsCheckbox
+
 import ac.mdiq.podcini.utils.localizedString
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.playback.PlaybackStarter
 import ac.mdiq.podcini.playback.SleepManager.Companion.autoEnableFrom
@@ -265,17 +268,11 @@ fun PlaybackSpeedFullDialog(playerId: Int, indexDefault: Int, maxSpeed: Float, o
                 var forCurrent by remember { mutableStateOf(indexDefault == 0) }
                 var forPodcast by remember { mutableStateOf(indexDefault == 1) }
                 var forGlobal by remember { mutableStateOf(indexDefault == 2) }
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.weight(1f))
-                    Checkbox(checked = forCurrent, onCheckedChange = { isChecked -> forCurrent = isChecked })
-                    Text(stringResource(R.string.current_episode))
-                    Spacer(Modifier.weight(1f))
-                    Checkbox(checked = forPodcast, onCheckedChange = { isChecked -> forPodcast = isChecked })
-                    Text(stringResource(R.string.current_podcast))
-                    Spacer(Modifier.weight(1f))
-                    Checkbox(checked = forGlobal, onCheckedChange = { isChecked -> forGlobal = isChecked })
-                    Text(stringResource(R.string.global))
-                    Spacer(Modifier.weight(1f))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    Text(stringResource(R.string.ux_current_scope), style = MaterialTheme.typography.labelLarge)
+                    SettingsCheckbox(stringResource(R.string.current_episode), forCurrent) { forCurrent = it }
+                    SettingsCheckbox(stringResource(R.string.current_podcast), forPodcast) { forPodcast = it }
+                    SettingsCheckbox(stringResource(R.string.global), forGlobal) { forGlobal = it }
                 }
                 FlowRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(15.dp)) {
                     speeds.forEach { chipSpeed ->
@@ -306,18 +303,12 @@ fun PlaybackSpeedFullDialog(playerId: Int, indexDefault: Int, maxSpeed: Float, o
                     var tmpPitch by remember(curMedia?.id) { mutableStateOf(true) }
                     var feedPitch by remember(curMedia?.id) { mutableStateOf(false) }
                     var glPitch by remember { mutableStateOf(false) }
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.weight(1f))
-                        Checkbox(checked = tmpPitch, onCheckedChange = { isChecked -> tmpPitch = isChecked })
-                        Text(stringResource(R.string.current_episode))
-                        Spacer(Modifier.weight(1f))
-                        Checkbox(checked = feedPitch, onCheckedChange = { isChecked -> feedPitch = isChecked })
-                        Text(stringResource(R.string.current_podcast))
-                        Spacer(Modifier.weight(1f))
-                        Checkbox(checked = glPitch, onCheckedChange = { isChecked -> glPitch = isChecked })
-                        Text(stringResource(R.string.global))
-                        Spacer(Modifier.weight(1f))
-                    }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    Text(stringResource(R.string.ux_current_scope), style = MaterialTheme.typography.labelLarge)
+                    SettingsCheckbox(stringResource(R.string.current_episode), tmpPitch) { tmpPitch = it }
+                    SettingsCheckbox(stringResource(R.string.current_podcast), feedPitch) { feedPitch = it }
+                    SettingsCheckbox(stringResource(R.string.global), glPitch) { glPitch = it }
+                }
                     var pitchStr by remember { mutableStateOf((player.curPitch).toString()) }
                     var showSet by remember { mutableStateOf(false) }
                     var unit by remember { mutableStateOf("Ratio") }
@@ -346,36 +337,29 @@ fun PlaybackSpeedFullDialog(playerId: Int, indexDefault: Int, maxSpeed: Float, o
                         Checkbox(checked = unit == "Ratio", onCheckedChange = { unit = "Ratio" })
                         Text(stringResource(R.string.ratio))
                     }
-                    HorizontalDivider(thickness = 5.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp))
+                    HorizontalDivider(thickness = 1.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp))
 
                     Text(stringResource(R.string.pref_skip_silence_title), fontSize = MaterialTheme.typography.headlineSmall.fontSize, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.weight(1f))
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         var tmpChecked by remember(curMedia?.id) { mutableStateOf(player.skipSilence) }
-                        Checkbox(checked = tmpChecked?: false, onCheckedChange = { isChecked ->
+                        SettingsCheckbox(label = stringResource(R.string.current_episode), checked = tmpChecked?: false, onCheckedChange = { isChecked ->
                             tmpChecked = isChecked
                             player.skipSilence = isChecked
                             player.setSkipSilence()
                         })
-                        Text(stringResource(R.string.current_episode))
                         var feedChecked by remember(curMedia?.id) { mutableStateOf(curMedia!!.feed?.skipSilence?: false) }
-                        Spacer(Modifier.weight(1f))
-                        Checkbox(checked = feedChecked, onCheckedChange = { isChecked ->
+                        SettingsCheckbox(label = stringResource(R.string.current_podcast), checked = feedChecked, onCheckedChange = { isChecked ->
                             feedChecked = isChecked
                             if (player.curMediaFlow.value?.feed != null) upsertBlk(player.curMediaFlow.value!!.feed!!) { it.skipSilence = isChecked }
                         })
-                        Text(stringResource(R.string.current_podcast))
-                        Spacer(Modifier.weight(1f))
                         var glChecked by remember { mutableStateOf(isSkipSilence) }
-                        Checkbox(checked = glChecked, onCheckedChange = { isChecked ->
+                        SettingsCheckbox(label = stringResource(R.string.global), checked = glChecked, onCheckedChange = { isChecked ->
                             glChecked = isChecked
                             isSkipSilence = isChecked
                         })
-                        Text(stringResource(R.string.global))
-                        Spacer(Modifier.weight(1f))
                     }
                     Text(stringResource(R.string.pref_skip_silence_sum), color = textColor, style = MaterialTheme.typography.bodySmall)
-                    HorizontalDivider(thickness = 5.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp))
+                    HorizontalDivider(thickness = 1.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp))
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.pref_rewind), style = CustomTextStyles.titleCustom, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         NumberEditor(rewindSecs, modifier = Modifier.weight(0.6f)) { rewindSecs = it }
@@ -470,7 +454,7 @@ fun SleepTimerDialog(onDismiss: () -> Unit) {
                         onValueChange = { if (it.isEmpty() || it.toIntOrNull() != null) etxtTime = it })
                     if (curMedia0 != null) Button(modifier = Modifier.fillMaxWidth(), onClick = {
                         if (!PlaybackService.isRunning) {
-                            Logt(TAG, localizedString(R.string.message_can_t_set_sleep_timer_service_has_not_started))
+                            UserError.SleepTimer.report(TAG, localizedString(R.string.message_can_t_set_sleep_timer_service_has_not_started))
                             return@Button
                         }
                         val time = if (!toEnd) etxtTime.toLong() else (max(((player0!!.curMediaFlow.value!!.duration) - (player0!!.curMediaFlow.value!!.position)), 0) / player0!!.curPlayerSpeedFlow.value).toLong().milliseconds.inWholeMinutes // ms to minutes
@@ -480,7 +464,7 @@ fun SleepTimerDialog(onDismiss: () -> Unit) {
                             sleepManager?.setTimer(time.minutes.inWholeMilliseconds)
                             showTimeSetup = false
                             showTimeDisplay = true
-                        } else Logt(TAG, localizedString(R.string.message_timer_must_not_be_zero) + context.getString(R.string.time_dialog_invalid_input))
+                        } else UserError.SleepTimer.report(TAG, localizedString(R.string.message_timer_must_not_be_zero) + context.getString(R.string.time_dialog_invalid_input))
                     }) { Text(stringResource(R.string.set_sleeptimer_label)) }
                 }
                 if (showTimeDisplay || timeLeft > 0) {
@@ -546,7 +530,7 @@ fun PlayRandom(episodes: List<Episode>, playNext: Boolean = false) {
     if (episodes.isNotEmpty()) Icon(imageVector = ImageVector.vectorResource(R.drawable.random_svgrepo_com), tint = MaterialTheme.colorScheme.tertiary, contentDescription = stringResource(R.string.ui_shuffle), modifier = Modifier.clickable {
         val item = episodes.random()
         ac.mdiq.podcini.storage.database.runOnIOScope {
-            if (!playNext) ac.mdiq.podcini.storage.database.replaceListeningQueue(listOf(item), item.id, item.title.orEmpty(), continuous = false)
+            if (!playNext) ac.mdiq.podcini.storage.database.replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(listOf(item)), item.id, item.title.orEmpty(), continuous = false)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 ac.mdiq.podcini.ui.screens.playLibraryItem(item)
                 playVideoIfNeeded(item)

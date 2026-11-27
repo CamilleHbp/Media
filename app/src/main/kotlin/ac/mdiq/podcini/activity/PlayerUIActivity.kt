@@ -1,13 +1,18 @@
 package ac.mdiq.podcini.activity
 
-import ac.mdiq.podcini.config.AppConfig.initialize
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.viewmodel.initializer
+import androidx.compose.runtime.DisposableEffect
 import ac.mdiq.podcini.playback.theatres
 import ac.mdiq.podcini.ui.compose.AppThemes
 import ac.mdiq.podcini.ui.compose.PodciniTheme
-import ac.mdiq.podcini.ui.compose.textColor
 import ac.mdiq.podcini.ui.screens.AVPlayerVM
-import ac.mdiq.podcini.ui.screens.ControlUI
-import ac.mdiq.podcini.ui.screens.ProgressBar
+import ac.mdiq.podcini.ui.compose.CurrentItemPlayer
+import ac.mdiq.podcini.ui.compose.ArchivePlayerTools
+import ac.mdiq.podcini.ui.screens.PSState
+import ac.mdiq.podcini.ui.screens.psState
+import ac.mdiq.podcini.ui.compose.ErrorSnackbarHost
+import android.content.Intent
 import ac.mdiq.podcini.utils.Logd
 import android.os.Bundle
 import android.view.Gravity
@@ -15,18 +20,13 @@ import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -39,7 +39,10 @@ class PlayerUIActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawableResource(android.R.color.transparent)
 
-        initialize()
+        ac.mdiq.podcini.config.AppConfig.whenInitialized(this) { onInitialized(savedInstanceState) }
+    }
+
+    private fun onInitialized(savedInstanceState: Bundle?) {
 
         Logd(TAG) { "in onCreate" }
 
@@ -52,16 +55,22 @@ class PlayerUIActivity : AppCompatActivity() {
         setContent {
             PodciniTheme(AppThemes.BLACK) {
                 Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
-                    val vm: AVPlayerVM = viewModel()
+                    val vm: AVPlayerVM = viewModel(key = "0", factory = viewModelFactory { initializer { AVPlayerVM(playerId = 0) } })
+                    DisposableEffect(vm) {
+                        vm.start()
+                        onDispose { vm.stop() }
+                    }
                     val player_ by theatres[0].mPlayerFlow.collectAsStateWithLifecycle()
-                    val player = player_ ?: return@Surface
-                    val curMedia by player.curMediaFlow.collectAsStateWithLifecycle()
-                    Box(modifier = Modifier.fillMaxWidth().height(100.dp).border(1.dp, MaterialTheme.colorScheme.tertiary).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))) {
-                        Column {
-                            Text(curMedia?.title ?: "No title", maxLines = 1, color = textColor, style = MaterialTheme.typography.bodyMedium)
-                            ProgressBar(vm)
-                            ControlUI(vm)
-                        }
+                    if (player_ == null) return@Surface
+                    Column(Modifier.fillMaxWidth()) {
+                    ErrorSnackbarHost {
+                        startActivity(Intent(this@PlayerUIActivity, MainActivity::class.java).putExtra("shortcut_route", "Notifications"))
+                    }
+                    CurrentItemPlayer(playerId = vm.playerId, onOpenPlayer = {
+                        psState = PSState.Expanded
+                        startActivity(Intent(this@PlayerUIActivity, MainActivity::class.java))
+                    })
+                    ArchivePlayerTools(vm)
                     }
                 }
             }

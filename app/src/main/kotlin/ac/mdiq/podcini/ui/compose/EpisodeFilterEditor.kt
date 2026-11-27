@@ -157,18 +157,18 @@ fun EpisodeFilterEditor(
             }
         }
         val organization = listOf(EpisodesFilterGroup.RATING, EpisodesFilterGroup.TAGGED).filter { it !in disabled }
-        val tags = attributes.episodeTagSet.toList().sorted()
+        val tags = ac.mdiq.podcini.storage.model.visibleTags(attributes.episodeTagSet)
         val selectedTags = draft.properties.filter { it.startsWith("${States.tags.name} ") }.map { it.removePrefix("${States.tags.name} ") }.toSet()
         val organizationSummary = if (selectedTags.isEmpty()) summary(organization) else listOfNotNull(
             summary(organization).takeIf { organization.any { group -> group.properties.any { it.filterId in draft.properties } } },
-            stringResource(R.string.filter_tag_summary, filterSelectionSummary(selectedTags.toList()))).joinToString(" · ")
+            stringResource(R.string.filter_tag_summary, filterSelectionSummary(tagLabels(selectedTags)))).joinToString(" · ")
         FilterExpansion(stringResource(R.string.filter_organization), organizationSummary) {
             group(EpisodesFilterGroup.RATING)
             FilterSection(stringResource(R.string.tags_label)) {
                 if (tags.isEmpty()) Text(stringResource(R.string.filter_no_tags), style = MaterialTheme.typography.bodyMedium)
-                else FilterMultiChoice(tags.map { it to it }, selectedTags, { selected ->
+                else FilterMultiChoice(tags.map { it to tagLabel(it) }, selectedTags, { selected ->
                     draft = draft.copy(properties = draft.properties.filterNot { it.startsWith("${States.tags.name} ") }.toSet() + selected.map { "${States.tags.name} $it" })
-                }, stringResource(R.string.filter_any), bulk = true)
+                }, stringResource(R.string.filter_any), bulk = true, tagPicker = true)
             }
             group(EpisodesFilterGroup.TAGGED)
         }

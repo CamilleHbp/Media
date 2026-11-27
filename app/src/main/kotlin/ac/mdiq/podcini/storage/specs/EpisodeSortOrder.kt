@@ -155,6 +155,8 @@ enum class EpisodeSortOrder(val code: Int, val res: Int, val conditional: Boolea
                 LIKES_DESC -> Pair("likeCount", Sort.DESCENDING)
                 COMMENT_DATE_ASC -> Pair("commentTime", Sort.ASCENDING)
                 COMMENT_DATE_DESC -> Pair("commentTime", Sort.DESCENDING)
+                TRACK_NUMBER_ASC -> Pair("trackNumber", Sort.ASCENDING)
+                TRACK_NUMBER_DESC -> Pair("trackNumber", Sort.DESCENDING)
                 // TODO
 //                FEED_TITLE_ASC -> Pair("feed.title", Sort.ASCENDING)
 //                FEED_TITLE_DESC -> Pair("feed.title", Sort.DESCENDING)
@@ -289,19 +291,14 @@ enum class EpisodeSortOrder(val code: Int, val res: Int, val conditional: Boolea
                 val c1 = this[i]
                 val c2 = other[j]
                 if (c1.isDigit() && c2.isDigit()) {
-                    var num1Str = ""
-                    while (i < this.length && this[i].isDigit()) {
-                        num1Str += this[i]
-                        i++
-                    }
-                    var num2Str = ""
-                    while (j < other.length && other[j].isDigit()) {
-                        num2Str += other[j]
-                        j++
-                    }
-                    val n1 = num1Str.toLong()
-                    val n2 = num2Str.toLong()
-                    if (n1 != n2) return n1.compareTo(n2)
+                    val start1 = i
+                    val start2 = j
+                    while (i < this.length && this[i].isDigit()) i++
+                    while (j < other.length && other[j].isDigit()) j++
+                    val first = substring(start1, i).trimStart('0')
+                    val second = other.substring(start2, j).trimStart('0')
+                    val result = first.length.compareTo(second.length).takeIf { it != 0 } ?: first.compareTo(second)
+                    if (result != 0) return result
                 } else {
                     if (c1 != c2) return c1.compareTo(c2)
                     i++

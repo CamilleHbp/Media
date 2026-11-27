@@ -5,6 +5,7 @@ import android.webkit.MimeTypeMap
 private const val OCTET_STREAM: String = "application/octet-stream"
 
 fun getMimeType(type: String?, filename: String?): String? {
+    if (type == "application/ogg") return if (filename?.endsWith(".ogv", ignoreCase = true) == true) "video/ogg" else "audio/ogg"
     if (isMediaFile(type) && OCTET_STREAM != type) return type
     val filenameType = getMimeTypeFromUrl(filename)
     if (isMediaFile(filenameType)) return filenameType
@@ -27,13 +28,13 @@ fun isImageFile(type: String?): Boolean {
 private fun getMimeTypeFromUrl(url: String?): String? {
     if (url == null) return null
 
-    val extension = url.substringAfterLast('.', "")
+    val extension = url.substringAfterLast('.', "").lowercase()
     val mapResult = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
     if (mapResult != null) return mapResult
 
     // based on https://developer.android.com/guide/topics/media/media-formats
     val AUDIO_FILE_EXTENSIONS: Set<String> = HashSet(mutableListOf(
-        "3gp", "aac", "amr", "flac", "imy", "m4a", "m4b", "mid", "mkv", "mp3", "mp4", "mxmf", "oga",
+        "3gp", "aac", "aif", "aiff", "aifc", "amr", "flac", "imy", "m4a", "m4b", "mid", "mkv", "mp3", "mp4", "mxmf", "oga",
         "ogg", "ogx", "opus", "ota", "rtttl", "rtx", "wav", "xmf"
     ))
 

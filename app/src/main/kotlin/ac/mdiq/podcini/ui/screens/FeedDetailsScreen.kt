@@ -164,6 +164,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import coil3.compose.AsyncImage
 import io.github.xilinjia.krdb.query.Sort
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -226,15 +227,8 @@ class FeedDetailsVM(feedId: Long = 0L, modeName: String = FeedScreenMode.List.na
                     listIdentity += "..${feed.episodeSortOrder.name}"
                     getEpisodesAsListFlow(EpisodeFilter(""), feed.episodeSortOrder, feed.id)
                 }
-            }.map {
-                when (feed.episodeSortOrder) {
-                    EpisodeSortOrder.EPISODE_TITLE_ASC -> it.sortedWith { episode, episode1 -> episode.title?.compareToNatural(episode1.title?:"") ?: -1 }
-                    EpisodeSortOrder.EPISODE_TITLE_DESC -> it.sortedWith { episode, episode1 -> episode1.title?.compareToNatural(episode.title?:"") ?: -1 }
-                    else -> it
-                }
-
             }
-        }.distinctUntilChanged().stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5_000), initialValue = emptyList())
+        }.flowOn(Dispatchers.Default).stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5_000), initialValue = emptyList())
 
     var listIdentity by  mutableStateOf("")
     var showHeader by mutableStateOf(true)
@@ -416,69 +410,75 @@ fun FeedDetailsScreen(feedId: Long = 0L, modeName: String = FeedScreenMode.List.
 
     @Composable
     fun TopHeader() {
+        var maintenance by remember { mutableStateOf(false) }
         var expanded by remember { mutableStateOf(false) }
         Column {
             ArchiveTopBar(feed?.title ?: stringResource(R.string.archive_no_title), back = true) {
                 IconButton(onClick = { navTo(Search) }) { Icon(ImageVector.vectorResource(R.drawable.ic_search), stringResource(R.string.archive_search)) }
                     if (feed != null) {
                         Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                            IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.archive_more)) }
+                            IconButton(onClick = { maintenance = false; expanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.archive_more)) }
                             DropdownMenu(expanded = expanded, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, borderColor), onDismissRequest = { expanded = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.settings_label)) }, onClick = {
-                                    feedsToSet = listOf(feed!!)
-                                    navTo(FeedsSettings)
-                                    expanded = false
-                                })
-                                if (!feed?.downloadUrl.isNullOrBlank()) DropdownMenuItem(text = { Text(stringResource(R.string.share_label)) }, onClick = {
-                                    context.shareText(feed?.downloadUrl!!, R.string.share_url_label)
-                                    expanded = false
-                                })
-                                if (!feed?.link.isNullOrBlank()) DropdownMenuItem(text = { Text(stringResource(R.string.visit_website_label)) }, onClick = {
-                                    val isCallable = if (!feed?.link.isNullOrEmpty()) isCallable(Intent(Intent.ACTION_VIEW, feed!!.link!!.toSafeUri())) else false
-                                    if (isCallable) openInSystemDefault(feed!!.link!!)
-                                    else Loge(TAG, localizedString(R.string.message_feed_link_is_not_valid, (feed?.link).toString()))
-                                    expanded = false
-                                })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.transfer_to_device)) }, onClick = {
-                                    showToDeviceDialog = true
-                                    expanded = false
-                                })
-                                if (feed?.isLocal == true) DropdownMenuItem(text = { Text(stringResource(R.string.reconnect_local_folder)) }, onClick = {
-                                    showConnectLocalFolderConfirm.value = true
-                                    expanded = false
-                                })
-                                val isExtFeed = remember(feed?.id) { isExtFeed(feed) }
-                                if (vm.feedEpisodesSize > 0 && !isExtFeed) DropdownMenuItem(text = { Text(stringResource(R.string.fetch_size)) }, onClick = {
-                                    feedOperationText = context.getString(R.string.fetch_size)
-                                    scope.launch(Dispatchers.IO) {
-                                        val feedEpisodes = getEpisodes(null, null, feedId, copy = false)
-                                        for (e in feedEpisodes) e.fetchMediaSize(force = true)
-                                        withContext(Dispatchers.Main) { feedOperationText = "" }
-                                    }
-                                    expanded = false
-                                })
-                                if (vm.feedEpisodesSize > 0) DropdownMenuItem(text = { Text(stringResource(R.string.clean_up)) }, onClick = {
-                                    feedOperationText = context.getString(R.string.clean_up)
-                                    runOnIOScope {
-                                        val f = realm.copyFromRealm(feed!!)
-                                        FeedAssistant(f).clear()
-                                        upsert(f) {}
-                                        withContext(Dispatchers.Main) { feedOperationText = "" }
-                                    }
-                                    expanded = false
-                                })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.refresh_label)) }, onClick = {
-                                    runOnIOScope { FeedUpdater(listOf(feed!!), doItAnyway = true).start() }
-                                    expanded = false
-                                })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.refresh_complete_feed)) }, onClick = {
-                                    runOnIOScope { FeedUpdater(listOf(feed!!), fullUpdate = true, doItAnyway = true, removeUnlisted = true).start() }
-                                    expanded = false
-                                })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.remove_feed_label)) }, onClick = {
-                                    showRemoveFeedDialog = true
-                                    expanded = false
-                                })
+                                if (maintenance) {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.archive_back)) }, onClick = { maintenance = false })
+                                    if (feed?.isLocal == true) DropdownMenuItem(text = { Text(stringResource(R.string.reconnect_local_folder)) }, onClick = {
+                                        showConnectLocalFolderConfirm.value = true
+                                        expanded = false
+                                    })
+                                    val isExtFeed = remember(feed?.id) { isExtFeed(feed) }
+                                    if (vm.feedEpisodesSize > 0 && !isExtFeed) DropdownMenuItem(text = { Text(stringResource(R.string.fetch_size)) }, onClick = {
+                                        feedOperationText = context.getString(R.string.fetch_size)
+                                        scope.launch(Dispatchers.IO) {
+                                            val feedEpisodes = getEpisodes(null, null, feedId, copy = false)
+                                            for (e in feedEpisodes) e.fetchMediaSize(force = true)
+                                            withContext(Dispatchers.Main) { feedOperationText = "" }
+                                        }
+                                        expanded = false
+                                    })
+                                    if (vm.feedEpisodesSize > 0) DropdownMenuItem(text = { Text(stringResource(R.string.clean_up)) }, onClick = {
+                                        feedOperationText = context.getString(R.string.clean_up)
+                                        runOnIOScope {
+                                            val f = realm.copyFromRealm(feed!!)
+                                            FeedAssistant(f).clear()
+                                            upsert(f) {}
+                                            withContext(Dispatchers.Main) { feedOperationText = "" }
+                                        }
+                                        expanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.refresh_complete_feed)) }, onClick = {
+                                        runOnIOScope { FeedUpdater(listOf(feed!!), fullUpdate = true, doItAnyway = true, removeUnlisted = true).start() }
+                                        expanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.remove_feed_label)) }, onClick = {
+                                        showRemoveFeedDialog = true
+                                        expanded = false
+                                    })
+                                } else {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.feed_settings_label)) }, onClick = {
+                                        feedsToSet = listOf(feed!!)
+                                        navTo(FeedsSettings)
+                                        expanded = false
+                                    })
+                                    if (!feed?.downloadUrl.isNullOrBlank()) DropdownMenuItem(text = { Text(stringResource(R.string.share_label)) }, onClick = {
+                                        context.shareText(feed?.downloadUrl!!, R.string.share_url_label)
+                                        expanded = false
+                                    })
+                                    if (!feed?.link.isNullOrBlank()) DropdownMenuItem(text = { Text(stringResource(R.string.visit_website_label)) }, onClick = {
+                                        val isCallable = if (!feed?.link.isNullOrEmpty()) isCallable(Intent(Intent.ACTION_VIEW, feed!!.link!!.toSafeUri())) else false
+                                        if (isCallable) openInSystemDefault(feed!!.link!!)
+                                        else Loge(TAG, localizedString(R.string.message_feed_link_is_not_valid, (feed?.link).toString()))
+                                        expanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.transfer_to_device)) }, onClick = {
+                                        showToDeviceDialog = true
+                                        expanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.refresh_label)) }, onClick = {
+                                        runOnIOScope { FeedUpdater(listOf(feed!!), doItAnyway = true).start() }
+                                        expanded = false
+                                    })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.settings_manage_podcast)) }, onClick = { maintenance = true })
+                                }
                             }
                         }
                     }
@@ -555,8 +555,8 @@ fun FeedDetailsScreen(feedId: Long = 0L, modeName: String = FeedScreenMode.List.
 
             Text(stringResource(R.string.archive_default_queue_value, feed?.queue?.displayName ?: stringResource(R.string.archive_no_queue)), color = textColor, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp, bottom = 5.dp))
 
-            Text(stringResource(R.string.filter_tag_summary, feed?.tagsAsString.orEmpty()), color = MaterialTheme.colorScheme.primary, style = CustomTextStyles.titleCustom, modifier = Modifier.padding(top = 10.dp, bottom = 5.dp).clickable { showTagsSettingDialog = true })
-            Text(stringResource(R.string.comments) + if (feed?.comment.isNullOrBlank()) " (Add)" else "", color = MaterialTheme.colorScheme.primary, style = CustomTextStyles.titleCustom,
+            Text(stringResource(R.string.filter_tag_summary, ac.mdiq.podcini.ui.compose.tagLabels(feed?.tags.orEmpty()).joinToString()), color = MaterialTheme.colorScheme.primary, style = CustomTextStyles.titleCustom, modifier = Modifier.padding(top = 10.dp, bottom = 5.dp).clickable { showTagsSettingDialog = true })
+            Text(stringResource(if (feed?.comment.isNullOrBlank()) R.string.ux_comments_add else R.string.comments), color = MaterialTheme.colorScheme.primary, style = CustomTextStyles.titleCustom,
                 modifier = Modifier.padding(top = 10.dp, bottom = 5.dp).clickable {
                     editCommentText = TextFieldValue((if (feed?.comment.isNullOrBlank()) "" else feed!!.comment + "\n") + fullDateTimeString(localTime) + ":\n")
                     showEditComment = true

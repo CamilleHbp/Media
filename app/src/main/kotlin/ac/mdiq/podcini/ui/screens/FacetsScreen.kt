@@ -1,5 +1,10 @@
 package ac.mdiq.podcini.ui.screens
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.TextButton
+
+import ac.mdiq.podcini.ui.compose.ArchiveChoiceDialog
+
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.ui.compose.ArchiveEmpty
@@ -581,22 +586,23 @@ fun FacetsScreen(modeName: String = "") {
     fun TopBar() {
         var expanded by remember { mutableStateOf(false) }
         Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(imageVector = ImageVector.vectorResource(R.drawable.baseline_view_in_ar_24), contentDescription = stringResource(R.string.ui_open_drawer), modifier = Modifier.padding(end = 10.dp).clickable { drawerController?.open() })
-            Text(stringResource(facetsMode.labelRes), maxLines=1, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.scale(scaleX = 1f, scaleY = 1.8f).clickable { showChooseMode = true })
-            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { navBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_back)) }
+            TextButton(onClick = { showChooseMode = true }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(facetsMode.labelRes), style = MaterialTheme.typography.titleLarge, maxLines = 2)
+            }
             val feedsIconRes = remember(vm.showFeeds) { if (vm.showFeeds) R.drawable.baseline_list_alt_24 else R.drawable.baseline_dynamic_feed_24 }
             if (episodes.isNotEmpty() || vm.showFeeds) IconButton(onClick = { vm.showFeeds = !vm.showFeeds }) { Icon(imageVector = ImageVector.vectorResource(feedsIconRes), contentDescription = stringResource(R.string.archive_sources)) }
-            if (episodes.isNotEmpty() && facetsMode != QuickAccess.History && !vm.showFeeds) IconButton(onClick = { showSortDialog = true }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.arrows_sort), contentDescription = stringResource(R.string.archive_sort)) }
             if ((episodes.isNotEmpty() || hasFilters) && !vm.showFeeds && facetsMode !in listOf(QuickAccess.Recorded, QuickAccess.Captions, QuickAccess.Transcript, QuickAccess.Due, QuickAccess.Timers, QuickAccess.Archived, QuickAccess.Frozen)) IconButton(onClick = { showFilterDialog = true }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_filter), tint = if (vm.filterButtonColor.value == Color.White) textColor else vm.filterButtonColor.value, contentDescription = stringResource(R.string.filter)) }
             if (vm.showFeeds && feedsAssociated.isNotEmpty()) IconButton(onClick = {
                 feedIdsToUse = feedsAssociated.map { it.id }
                 navTo(Library)
             }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_subscriptions), contentDescription = stringResource(R.string.library)) }
-            IconButton(onClick = { navTo(Search) }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_search), contentDescription = stringResource(R.string.archive_search)) }
-            if (facetsMode == QuickAccess.Downloaded || (facetsMode == QuickAccess.History && historyCount > 0L) || (facetsMode == QuickAccess.New && episodes.isNotEmpty())) {
+            run {
                 Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
                     IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.archive_more)) }
                     DropdownMenu(expanded = expanded, border = BorderStroke(1.dp, borderColor), onDismissRequest = { expanded = false }) {
+                        if (episodes.isNotEmpty() && facetsMode != QuickAccess.History && !vm.showFeeds) DropdownMenuItem(text = { Text(stringResource(R.string.archive_sort)) }, onClick = { expanded = false; showSortDialog = true })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.archive_search)) }, onClick = { expanded = false; navTo(Search) })
                         if (facetsMode == QuickAccess.History) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.between_dates)) }, onClick = {
                                 showDatesFilterDialog = true
@@ -655,28 +661,17 @@ fun FacetsScreen(modeName: String = "") {
 
         @Composable
         fun ChooseMode() {
-            Popup(onDismissRequest = { showChooseMode = false }, alignment = Alignment.TopStart, offset = IntOffset(100, 100), properties = PopupProperties(focusable = true)) {
-                Card(modifier = Modifier.width(300.dp), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, borderColor), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface)) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(10.dp)) {
-                        for (index in vm.spinnerTexts.indices) {
-                            FilterChip(label = { Text(stringResource(QuickAccess.valueOf(vm.spinnerTexts[index]).labelRes)) }, selected = vm.curIndex == index, border = filterChipBorder(vm.curIndex == index),
-                                onClick = {
-                                    vm.curIndex = index
-                                    facetsMode = QuickAccess.valueOf(vm.spinnerTexts[vm.curIndex])
-                                    vm.tag = TAG + QuickAccess.entries[vm.curIndex]
-                                    upsertBlk(vm.facetsPrefs) {
-                                        it.prefFacetsCurIndex = index
-                                        it.screenMode = facetsMode.name
-                                    }
-                                    actionButtonType = if (facetsMode == QuickAccess.Downloaded) ButtonTypes.DELETE else null
-                                    resetSwipes()
-                                    showChooseMode = false
-                                })
-                        }
-                    }
-                }
+        ArchiveChoiceDialog(stringResource(R.string.ux_choose_view), vm.spinnerTexts.map { stringResource(QuickAccess.valueOf(it).labelRes) }, vm.curIndex,
+            onDismiss = { showChooseMode = false }) { index ->
+                vm.curIndex = index
+                facetsMode = QuickAccess.valueOf(vm.spinnerTexts[index])
+                vm.tag = TAG + facetsMode
+                upsertBlk(vm.facetsPrefs) { it.prefFacetsCurIndex = index; it.screenMode = facetsMode.name }
+                actionButtonType = if (facetsMode == QuickAccess.Downloaded) ButtonTypes.DELETE else null
+                resetSwipes()
+                showChooseMode = false
             }
-        }
+    }
         if (showChooseMode) ChooseMode()
     }
 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bulk_select_items">Sélectionner des éléments</string>
+    <string name="bulk_select_none">Tout désélectionner</string>
+    <string name="bulk_edit_metadata">Modifier les métadonnées</string>
+    <string name="bulk_title">Titre</string>
+    <string name="bulk_artist">Artiste</string>
+    <string name="bulk_album">Album</string>
+    <string name="bulk_album_artist">Artiste de l’album</string>
+    <string name="bulk_track">Numéro de piste</string>
+    <string name="bulk_disc">Numéro de disque</string>
+    <string name="bulk_metadata_hint">Choisissez les champs à modifier. Les autres valeurs sont conservées.</string>
+    <string name="bulk_mixed">Plusieurs valeurs</string>
+    <string name="bulk_empty">Vide</string>
+    <string name="bulk_number_error">Saisissez un nombre entier positif, ou laissez vide pour effacer.</string>
+    <string name="bulk_file_hint">Enregistre dans la bibliothèque et les fichiers audio originaux. État des fichiers dans Modifier les étiquettes → Détails du fichier.</string>
+    <string name="bulk_apply">Appliquer à la sélection</string>
+    <string name="bulk_change">Modifier</string>
+    <string name="bulk_new_value">Nouvelle valeur pour la sélection</string>
+    <string name="bulk_clear_hint">Laissez vide pour supprimer cette valeur.</string>
+    <string name="bulk_selection_options">Options de sélection</string>
+</resources>

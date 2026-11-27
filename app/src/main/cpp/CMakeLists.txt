@@ -6,14 +6,15 @@ set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(BUILD_BINDINGS OFF CACHE BOOL "" FORCE)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-foreach(feature APE ASF DSF MATROSKA MOD RIFF SHORTEN TRUEAUDIO)
+foreach(feature APE ASF DSF MATROSKA MOD SHORTEN TRUEAUDIO)
     set(WITH_${feature} OFF CACHE BOOL "" FORCE)
 endforeach()
+set(WITH_RIFF ON CACHE BOOL "" FORCE)
 add_subdirectory(../../../../third_party/taglib-2.3.2 taglib)
 set(TAGLIB_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/taglib-2.3.2/taglib)
 include_directories(${TAGLIB_ROOT} ${TAGLIB_ROOT}/toolkit ${TAGLIB_ROOT}/mpeg
     ${TAGLIB_ROOT}/mpeg/id3v2 ${TAGLIB_ROOT}/mpeg/id3v2/frames ${TAGLIB_ROOT}/flac
-    ${TAGLIB_ROOT}/ogg ${TAGLIB_ROOT}/ogg/vorbis ${TAGLIB_ROOT}/ogg/opus ${TAGLIB_ROOT}/mp4
+    ${TAGLIB_ROOT}/ogg ${TAGLIB_ROOT}/ogg/vorbis ${TAGLIB_ROOT}/ogg/opus ${TAGLIB_ROOT}/mp4 ${TAGLIB_ROOT}/riff ${TAGLIB_ROOT}/riff/aiff
     ${CMAKE_CURRENT_BINARY_DIR}/taglib)
 if(ANDROID)
     add_library(podcini_tags SHARED metadata_jni.cpp)
@@ -22,4 +23,23 @@ if(ANDROID)
 else()
     add_executable(tag_fixture metadata_fixture.cpp)
     target_link_libraries(tag_fixture PRIVATE tag)
+endif()
+
+if(ANDROID)
+    include(FetchContent)
+    foreach(option WHISPER_BUILD_EXAMPLES WHISPER_BUILD_SERVER WHISPER_BUILD_TESTS GGML_NATIVE GGML_OPENMP GGML_BUILD_TESTS GGML_BUILD_EXAMPLES GGML_BACKEND_DL GGML_LLAMAFILE)
+        set(${option} OFF CACHE BOOL "" FORCE)
+    endforeach()
+    FetchContent_Declare(whisper
+        URL "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/whisper.cpp/podcini-whisper-1.8.2.tar.gz"
+        URL_HASH SHA256=bcee25589bb8052d9e155369f6759a05729a2022d2a8085c1aa4345108523077
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(whisper)
+    # Inference kernels need optimization even in debug builds.
+    foreach(target whisper ggml ggml-base ggml-cpu)
+        target_compile_options(${target} PRIVATE "$<$<CONFIG:Debug>:-O2>")
+    endforeach()
+    add_library(podcini_alignment SHARED alignment_jni.cpp)
+    target_link_libraries(podcini_alignment PRIVATE whisper log)
+    target_link_options(podcini_alignment PRIVATE "-Wl,-z,max-page-size=16384")
 endif()

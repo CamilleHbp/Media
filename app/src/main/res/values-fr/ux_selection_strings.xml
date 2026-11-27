@@ -1,0 +1,6 @@
+<resources>
+    <string name="ux_selection_actions">Actions sur la sélection</string>
+    <string name="ux_selection_range">Sélectionner une plage</string>
+    <string name="ux_sort_ascending">Croissant</string>
+    <string name="ux_sort_descending">Décroissant</string>
+</resources>

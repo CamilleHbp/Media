@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="file_tags_save_new_in">Save new tags in</string>
+    <string name="file_tags_tag_field">Tag</string>
     <string name="file_tags_genre">Genre</string>
     <string name="file_tags_mood">Mood</string>
     <string name="file_tags_saved">Saved in file</string>
@@ -33,8 +35,8 @@
     <string name="file_tags_restore_warning">Replace the current file with its verified original backup? Any changes made to the file after the interrupted save will be replaced.</string>
     <string name="file_tags_file_values">Current file tags</string>
     <string name="file_tags_pending_values">Pending Podcini tags</string>
-    <string name="file_tags_use_file">Use file tags</string>
-    <string name="file_tags_use_pending">Use pending tags</string>
+    <string name="file_tags_use_file">Use file values</string>
+    <string name="file_tags_use_pending">Use pending changes</string>
     <string name="file_tags_merge">Review merged tags</string>
     <string name="file_tags_split_legacy">Split legacy commas and semicolons</string>
     <string name="file_tags_nested_legacy">Interpret slashes in custom tags as hierarchy</string>

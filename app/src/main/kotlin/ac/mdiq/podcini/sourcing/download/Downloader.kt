@@ -101,7 +101,7 @@ abstract class Downloader(val request: DownloadRequest) {
     }
 
     protected fun onFail(reason: DownloadError, reasonDetailed: String?) {
-        android.util.Log.e(TAG, "Download failed: $reason; $reasonDetailed")
+        ac.mdiq.podcini.utils.Loge(TAG, "Download failed: $reason; $reasonDetailed")
         result.isSuccessful = false
         result.reason = reason
         result.addDetail(reasonDetailed?:"")

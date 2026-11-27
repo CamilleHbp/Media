@@ -7,7 +7,6 @@ import ac.mdiq.podcini.shared.nowInMillis
 import ac.mdiq.podcini.storage.database.appAttribsFlow
 import ac.mdiq.podcini.storage.database.upsertBlk
 import ac.mdiq.podcini.utils.Logd
-import ac.mdiq.podcini.utils.toastMessagesFlow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,7 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -96,7 +94,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun CommonDialogSurface(onDismiss: () -> Unit, content: @Composable (() -> Unit)) {
@@ -268,50 +265,7 @@ fun TitleSummarySwitchRow(titleRes: Int, summaryRes: Int, initVal: Boolean, cb: 
     }
 }
 
-@Composable
-fun CommonToast(onDismiss: () -> Unit) {
-    val toasts by toastMessagesFlow.collectAsStateWithLifecycle()
-    if (toasts.isEmpty()) return
-    var isForeground by remember { mutableStateOf(false) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            isForeground = when (event) {
-                Lifecycle.Event.ON_RESUME -> true
-                Lifecycle.Event.ON_PAUSE -> false
-                else -> isForeground
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    if (isForeground && commonConfirms.isEmpty()) {
-        Popup(alignment = Alignment.Center, onDismissRequest = { onDismiss() }, properties = PopupProperties(focusable = false, clippingEnabled = false)) {
-            Column(modifier = Modifier.background(MaterialTheme.colorScheme.secondary, RoundedCornerShape(8.dp)).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                var onHold by remember { mutableStateOf(false) }
-                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.ui_close), modifier = Modifier.padding(start = 8.dp).clickable {
-//                        toastMessagesFlow.update { it.filterNot { t-> t in toasts.take(3) } }
-                        toastMessagesFlow.update { emptyList() }
-                    })
-                    Spacer(Modifier.weight(1f))
-                    Icon(Icons.Filled.Lock, tint = if (onHold) Color.Red else Color.Green, contentDescription = stringResource(R.string.ui_lock), modifier = Modifier.padding(end = 8.dp).clickable { onHold = !onHold })
-                }
-                for (toast in toasts.take(3)) {
-                    LaunchedEffect(toast, isForeground, onHold) {
-                        if (toast.m.isNotBlank() && isForeground) {
-                            val durationMillis = if (onHold) 60 else 3
-                            delay(durationMillis.seconds)
-                            toastMessagesFlow.update { it - toast }
-                        }
-                    }
-                    val color = if (toast.m.contains("Error:")) Color.Red else MaterialTheme.colorScheme.onSecondary
-                    Text(text = toast.m, color = color, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
-}
+
 
 var commonConfirms = mutableStateListOf<CommonConfirmAttrib>()
 data class CommonConfirmAttrib(

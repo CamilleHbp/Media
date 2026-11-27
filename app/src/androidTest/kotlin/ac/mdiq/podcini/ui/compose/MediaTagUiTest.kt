@@ -24,7 +24,20 @@ import java.io.File
 class MediaTagUiTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
-    private fun nodes(node: AccessibilityNodeInfo? = instrumentation.uiAutomation.rootInActiveWindow): List<AccessibilityNodeInfo> =
+    private var searchingPopup = false
+    private fun nodes(): List<AccessibilityNodeInfo> {
+        val automation = instrumentation.uiAutomation
+        if (!searchingPopup) return nodes(automation.rootInActiveWindow)
+        val info = automation.serviceInfo
+        val windowsFlag = android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        if (info.flags and windowsFlag == 0) {
+            info.flags = info.flags or windowsFlag
+            automation.serviceInfo = info
+        }
+        return automation.windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+            .flatMap { nodes(it.root) }
+    }
+    private fun nodes(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> =
         if (node == null) emptyList() else listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
     private fun waitFor(label: String): AccessibilityNodeInfo {
         repeat(150) {
@@ -52,6 +65,50 @@ class MediaTagUiTest {
     @Test fun manyTagsStaySearchableWithColorPersistence() = checkPicker("en", true)
     @Test fun manyFrenchTagsInDarkTheme() = checkPicker("fr", true, true)
 
+    @Test fun addedSongTagsUseTheChosenFileField() {
+        val context = instrumentation.targetContext
+        val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val id = 8_730_102L
+        fun label(res: Int) = activity.getString(res)
+        try {
+            kotlinx.coroutines.runBlocking { AppConfig.awaitInitialized() }
+            realm.writeBlocking {
+                copyToRealm(Episode().apply {
+                    this.id = id
+                    tags.addAll(listOf("Tags/Jazz", "Genre/Jazz", "Genre/Soul"))
+                })
+            }
+            for ((name, genre) in listOf("Late night" to false, "Bebop" to true)) {
+                var closed = false
+                main { activity.setContent {
+                    PodciniTheme(AppThemes.LIGHT) { MediaTagsDialog(listOf(id)) { closed = true } }
+                } }
+                waitFor(label(ac.mdiq.podcini.R.string.browse_new_tag))
+                val field = nodes().last { it.isEditable && it.isVisibleToUser }
+                val input = android.os.Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, name) }
+                check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
+                click(label(ac.mdiq.podcini.R.string.archive_add))
+                waitFor(label(ac.mdiq.podcini.R.string.file_tags_save_new_in))
+                if (genre) click(label(ac.mdiq.podcini.R.string.file_tags_genre))
+                screenshot(if (genre) "song-genre-field" else "song-default-field")
+                click(label(ac.mdiq.podcini.R.string.confirm_label))
+                val end = android.os.SystemClock.elapsedRealtime() + 10000
+                while (!closed && android.os.SystemClock.elapsedRealtime() < end) Thread.sleep(100)
+                assertTrue(closed)
+                assertTrue(realm.query(Episode::class, "id == $0", id).first().find()!!.tags.contains(
+                    TagPath(if (genre) TagKind.GENRE else TagKind.CUSTOM, listOf(name)).path))
+            }
+            assertTrue(realm.query(Episode::class, "id == $0", id).first().find()!!.tags.containsAll(listOf("Genre/Jazz", "Tags/Jazz", "Genre/Soul")))
+        } finally {
+            realm.writeBlocking {
+                delete(query(MediaTagState::class, "episodeId == $0", id).find())
+                delete(query(Episode::class, "id == $0", id).find())
+            }
+            main { activity.finish() }
+        }
+    }
+
     private fun checkPicker(language: String, dense: Boolean = false, dark: Boolean = false) {
         val context = instrumentation.targetContext
         instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
@@ -69,7 +126,7 @@ class MediaTagUiTest {
         val capture = "$language-${if (dense) "dense" else "basic"}-${if (dark) "dark" else "light"}"
         try {
             assertEquals(language, activity.resources.configuration.locales[0].language)
-            AppConfig.initialize()
+            kotlinx.coroutines.runBlocking { AppConfig.awaitInitialized() }
             previousPreferences = realm.query(AppPrefs::class).first().find()!!.libraryBrowsePreferences
             realm.writeBlocking {
                 val item = copyToRealm(Episode().apply { this.id = id; title = "Tag fixture"; tags.addAll(listOf("Genre/Rock/Alternative", "Mood/Calm", "Tags/Activity/Focus")) })
@@ -81,7 +138,7 @@ class MediaTagUiTest {
             }
             waitFor(activity.getString(ac.mdiq.podcini.R.string.file_tags_search))
             screenshot("picker-$capture")
-            click(activity.getString(ac.mdiq.podcini.R.string.tag_color_choose_for, "Genre"))
+            click(activity.getString(ac.mdiq.podcini.R.string.tag_color_choose_for, "Rock"))
             waitFor(activity.getString(ac.mdiq.podcini.R.string.tag_color_title))
             val wheel = waitFor(activity.getString(ac.mdiq.podcini.R.string.tag_color_wheel))
             val bounds = android.graphics.Rect().also(wheel::getBoundsInScreen)
@@ -104,38 +161,50 @@ class MediaTagUiTest {
             screenshot("colour-$capture")
             click(activity.getString(ac.mdiq.podcini.R.string.library_save))
             waitFor(activity.getString(ac.mdiq.podcini.R.string.file_tags_search))
-            assertEquals(0xFF96745B.toInt(), decodeBrowsePreferences(realm.query(AppPrefs::class).first().find()!!.libraryBrowsePreferences).tagColors["genre"])
-            click(activity.getString(ac.mdiq.podcini.R.string.tag_color_choose_for, "Genre"))
+            assertEquals(0xFF96745B.toInt(), decodeBrowsePreferences(realm.query(AppPrefs::class).first().find()!!.libraryBrowsePreferences).tagColors["tags/rock"])
+            click(activity.getString(ac.mdiq.podcini.R.string.tag_color_choose_for, "Rock"))
             waitFor(activity.getString(ac.mdiq.podcini.R.string.tag_color_title))
             assertEquals("96745B", nodes().first { it.isEditable }.text.toString())
-            click(activity.getString(ac.mdiq.podcini.R.string.tag_color_default))
+            click(activity.getString(ac.mdiq.podcini.R.string.tag_color_automatic))
             click(activity.getString(ac.mdiq.podcini.R.string.cancel_label))
             waitFor(activity.getString(ac.mdiq.podcini.R.string.file_tags_search))
-            assertEquals(0xFF96745B.toInt(), decodeBrowsePreferences(realm.query(AppPrefs::class).first().find()!!.libraryBrowsePreferences).tagColors["genre"])
+            assertEquals(0xFF96745B.toInt(), decodeBrowsePreferences(realm.query(AppPrefs::class).first().find()!!.libraryBrowsePreferences).tagColors["tags/rock"])
             if (dense) {
                 click(activity.getString(ac.mdiq.podcini.R.string.tag_selected_count, selected.size))
-                waitFor(activity.getString(ac.mdiq.podcini.R.string.tags_label) + " › Activity › Focus")
+                waitFor("Activity › Focus")
                 screenshot("selected-$capture")
                 val filter = android.os.Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Topic 40") }
                 check(nodes().first { it.isEditable }.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, filter))
-                waitFor(activity.getString(ac.mdiq.podcini.R.string.tags_label) + " › Activity › Topic 40")
-                click(activity.getString(ac.mdiq.podcini.R.string.tag_clear_search))
+                searchingPopup = true
+                waitFor("Activity › Topic 40")
+                click("Activity › Topic 40")
+                searchingPopup = false
                 click(activity.getString(ac.mdiq.podcini.R.string.tag_browse))
             }
-            click("Genre"); click("Rock")
-            waitFor("Alternative"); waitFor("Genre › Rock")
+            val row = android.graphics.Rect()
+            waitFor(activity.getString(ac.mdiq.podcini.R.string.tag_color_choose_for, "Rock")).getBoundsInScreen(row)
+            val openBranch = activity.getString(ac.mdiq.podcini.R.string.file_tags_open_branch)
+            var arrow: AccessibilityNodeInfo? = nodes().first { node ->
+                val bounds = android.graphics.Rect().also(node::getBoundsInScreen)
+                node.contentDescription?.toString() == openBranch && row.centerY() in bounds.top..bounds.bottom
+            }
+            while (arrow != null && !arrow.isClickable) arrow = arrow.parent
+            check(arrow?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+            waitFor("Alternative"); waitFor("Rock")
             screenshot("hierarchy-$capture")
-            click(activity.getString(ac.mdiq.podcini.R.string.file_tags_parent)); click(activity.getString(ac.mdiq.podcini.R.string.file_tags_parent))
+            click(activity.getString(ac.mdiq.podcini.R.string.file_tags_parent))
             val query = android.os.Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Alternative") }
             check(nodes().first { it.isEditable }.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, query))
-            waitFor("Genre › Rock › Alternative")
-            query.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
-            check(nodes().first { it.isEditable }.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, query))
+            searchingPopup = true
+            waitFor("Rock › Alternative")
+            screenshot("suggestions-$capture")
+            click("Rock › Alternative")
+            searchingPopup = false
             click(activity.getString(ac.mdiq.podcini.R.string.confirm_label))
             waitFor(activity.getString(ac.mdiq.podcini.R.string.file_tags_keep_inherited)); waitFor(activity.getString(ac.mdiq.podcini.R.string.file_tags_embed))
             screenshot("inheritance-$capture")
             click(activity.getString(ac.mdiq.podcini.R.string.file_tags_keep_inherited))
-            assertEquals(canonicalTags(selected), chosen)
+            assertEquals(canonicalTags((if (dense) selected - "Tags/Activity/Topic 40" else selected) + "Tags/Rock/Alternative"), chosen)
             assertEquals(false, embed)
             if (dense) {
                 var overflowOpened = false

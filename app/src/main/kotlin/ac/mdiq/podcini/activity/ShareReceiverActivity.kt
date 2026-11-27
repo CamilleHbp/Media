@@ -1,12 +1,12 @@
 package ac.mdiq.podcini.activity
 
+import kotlinx.coroutines.delay
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.activity.MainActivity.Extras
-import ac.mdiq.podcini.config.AppConfig.initialize
 import ac.mdiq.podcini.sourcing.AppGatewayRegistry
-import ac.mdiq.podcini.sourcing.SourceGatewayClient
 import ac.mdiq.podcini.sourcing.sourceClients
 import ac.mdiq.podcini.storage.database.addToFeed
 import ac.mdiq.podcini.storage.database.appPrefsFlow
@@ -60,7 +60,10 @@ class ShareReceiverActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        initialize()
+        ac.mdiq.podcini.config.AppConfig.whenInitialized(this) { onInitialized(savedInstanceState) }
+    }
+
+    private fun onInitialized(savedInstanceState: Bundle?) {
 
         Logd(TAG) { "intent: $intent" }
         when (intent.action) {
@@ -68,7 +71,7 @@ class ShareReceiverActivity : AppCompatActivity() {
             Intent.ACTION_VIEW -> sharedText = intent.dataString
         }
         if (sharedText.isNullOrBlank()) {
-            Loge(TAG, localizedString(R.string.message_feedurl_is_empty_or_null_n) + getString(R.string.null_value_podcast_error))
+            UserError.AddPodcast.report(TAG, localizedString(R.string.message_feedurl_is_empty_or_null_n) + getString(R.string.null_value_podcast_error))
             return
         }
         val regex = Regex("""https?://[^\s'"<>]+""")
@@ -78,17 +81,17 @@ class ShareReceiverActivity : AppCompatActivity() {
 
         var addAsNew by mutableStateOf(false)
         var failed by mutableStateOf(false)
-        var client by mutableStateOf<SourceGatewayClient?>(null)
+        var sharedEpisode by mutableStateOf<Episode?>(null)
         var existing by mutableStateOf<List<Episode>?>(null)
         setContent { PodciniTheme {
             when {
                 failed -> AlertDialog(modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.small), onDismissRequest = {  },
                     title = { Text(stringResource(R.string.failed_processing_shared), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.Red) },
                     confirmButton = { Button(onClick = { finish() }) { Text(stringResource(R.string.OK)) } })
-                addAsNew -> ConfirmAddToFeed(onDismiss = { finish() }) { toFeed -> addEpisode(client!!, text, toFeed) }
+                addAsNew -> ConfirmAddToFeed(onDismiss = { finish() }) { toFeed -> sharedEpisode?.let { addEpisode(it, text, toFeed) } }
                 existing == null -> AlertDialog(modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.small), onDismissRequest = {  },
                     title = { Text(stringResource(R.string.search_existing_media), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }, confirmButton = {})
-                existing!!.isEmpty() -> ConfirmAddToFeed(onDismiss = { finish() }) { toFeed -> addEpisode(client!!, text, toFeed) }
+                existing!!.isEmpty() -> ConfirmAddToFeed(onDismiss = { finish() }) { toFeed -> sharedEpisode?.let { addEpisode(it, text, toFeed) } }
                 existing!!.size > 1 -> {
                     Surface(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
                         Box(modifier = Modifier.fillMaxWidth()) {
@@ -113,7 +116,7 @@ class ShareReceiverActivity : AppCompatActivity() {
             var log = ShareLog(text)
             log = upsertBlk(log) {}
             handleShared(text, this, true, log) { c, ex ->
-                client = c
+                sharedEpisode = c
                 existing = ex
             }
         }
@@ -122,22 +125,13 @@ class ShareReceiverActivity : AppCompatActivity() {
     companion object {
         private val TAG: String = ShareReceiverActivity::class.simpleName ?: "Anonymous"
 
-        suspend fun addEpisode(client:  SourceGatewayClient, url: String, toFeed: Feed, onSuccess: ()->Unit = {}) {
+        suspend fun addEpisode(episode: Episode, url: String, toFeed: Feed, onSuccess: ()->Unit = {}) {
             val log = realm.query(ShareLog::class).query("url == $0", url).first().find()
-            val episode = client.withProvider { it.buildEpisode(url)?.toEpisode() }
-            if (episode != null) {
-                addToFeed(episode, toFeed, log)
-                onSuccess()
-            } else {
-                Loge(TAG, localizedString(R.string.message_failed_adding_episode_client_can_t_handle_url, (url).toString()))
-                if (log != null) upsert(log) {
-                    it.details = "Can not build episode"
-                    it.status = ShareLog.Status.ERROR.code
-                }
-            }
+            addToFeed(episode, toFeed, log)
+            onSuccess()
         }
 
-        suspend fun handleShared(sharedText: String, activity: ComponentActivity, finish: Boolean, log: ShareLog? = null, extMediaCB: (SourceGatewayClient, List<Episode>)->Unit) {
+        suspend fun handleShared(sharedText: String, activity: ComponentActivity, finish: Boolean, log: ShareLog? = null, extMediaCB: (Episode, List<Episode>)->Unit) {
             Logd(TAG) { "receiveShared sharedText: $sharedText" }
             when {
 //            plain text
@@ -165,25 +159,29 @@ class ShareReceiverActivity : AppCompatActivity() {
                         if (finish) activity.finish()
                     }
                     if (appPrefsFlow!!.value.loadExternalApp) AppGatewayRegistry.awaitReady()
-                    val client = sourceClients.find { it.withProviderBlocking { p-> p.canHandleUrl(sharedText) == 1 } == true }
+                    var client = sourceClients.find { it.withProvider { p-> p.canHandleUrl(sharedText) == 1 } == true }
+                    if (client == null && appPrefsFlow!!.value.loadExternalApp) {
+                        delay(2_000)
+                        client = sourceClients.find { it.withProvider { p-> p.canHandleUrl(sharedText) == 1 } == true }
+                    }
                     Logd(TAG) { "receiveShared canHandleUrl==1 client: ${client!= null}" }
                     if (client != null) {
-                        val episode = client.withProviderBlocking { it.buildEpisode(sharedText)?.toEpisode() }
+                        val episode = client.withProvider { it.buildEpisode(sharedText)?.toEpisode() }
                         if (episode == null) openAsFeed(client.feedSearcher?.name)
                         else {
                             val existing = realm.query(Episode::class).query("title == $0", episode.title).find()
                             if (log != null) upsertBlk(log) { it.type = ShareLog.ShareType.Media.name }
-                            extMediaCB(client, existing)
+                            extMediaCB(episode, existing)
                         }
                         return
                     }
-                    val clients = sourceClients.filter { it.withProviderBlocking { p-> p.canHandleUrl(sharedText) == 0 } == true }
+                    val clients = sourceClients.filter { it.withProvider { p-> p.canHandleUrl(sharedText) == 0 } == true }
                     Logd(TAG) { "receiveShared canHandleUrl==0 clients: ${clients.size}" }
                     for (client in clients) {
-                        val episode = client.withProviderBlocking { it.buildEpisode(sharedText)?.toEpisode() } ?: continue
+                        val episode = client.withProvider { it.buildEpisode(sharedText)?.toEpisode() } ?: continue
                         val existing = realm.query(Episode::class).query("title == $0", episode.title).find()
                         if (log != null) upsertBlk(log) { it.type = ShareLog.ShareType.Media.name }
-                        extMediaCB(client, existing)
+                        extMediaCB(episode, existing)
                         return
                     }
                     openAsFeed(null)

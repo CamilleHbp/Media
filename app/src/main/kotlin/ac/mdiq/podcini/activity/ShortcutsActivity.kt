@@ -1,7 +1,10 @@
 package ac.mdiq.podcini.activity
 
+import ac.mdiq.podcini.storage.model.displayName
+
+import ac.mdiq.podcini.ui.screens.prefscreens.SettingsChoice
+
 import ac.mdiq.podcini.R
-import ac.mdiq.podcini.config.AppConfig.initialize
 import ac.mdiq.podcini.storage.database.getFeedList
 import ac.mdiq.podcini.storage.database.queuesLive
 import ac.mdiq.podcini.storage.model.Feed
@@ -58,7 +61,10 @@ class ShortcutsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        initialize()
+        ac.mdiq.podcini.config.AppConfig.whenInitialized(this) { onInitialized(savedInstanceState) }
+    }
+
+    private fun onInitialized(savedInstanceState: Bundle?) {
 
         val componentName = intent.component?.className ?: ""
         val addFeed = componentName.endsWith("FeedAlias")
@@ -69,7 +75,7 @@ class ShortcutsActivity : AppCompatActivity() {
             PodciniTheme {
                 Card(modifier = Modifier.padding(vertical = 30.dp, horizontal = 16.dp), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, borderColor)) {
                     
-                    Column {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         val lazyListState = rememberLazyListState()
                         when {
                             addFeed -> {
@@ -77,51 +83,30 @@ class ShortcutsActivity : AppCompatActivity() {
                                 var checkedIndex by remember { mutableIntStateOf(-1) }
                                 LazyColumn(state = lazyListState, modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     itemsIndexed(feedItems) { index, item ->
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { checkedIndex = index }) {
-                                            var checked by remember { mutableStateOf(false) }
-                                            Checkbox(checked = checkedIndex == index, onCheckedChange = {
-                                                checkedIndex = index
-                                                checked = it
-                                            })
-                                            Text(item.title ?: "No title", color = textColor, style = MaterialTheme.typography.titleSmall)
-                                        }
+                                        SettingsChoice(item.title ?: stringResource(R.string.archive_no_title), checkedIndex == index) { checkedIndex = index }
                                     }
                                 }
-                                Button(onClick = { if (checkedIndex >= 0) createFeedShortcut(feedItems[checkedIndex]) }) { Text(stringResource(R.string.add_shortcut)) }
+                                Button(enabled = checkedIndex >= 0, onClick = { if (checkedIndex >= 0) createFeedShortcut(feedItems[checkedIndex]) }) { Text(stringResource(R.string.add_shortcut)) }
                             }
                             addQueue -> {
                                 Text(stringResource(R.string.select_queue), color = textColor, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 5.dp))
                                 var checkedIndex by remember { mutableIntStateOf(-1) }
                                 LazyColumn(state = lazyListState, modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     itemsIndexed(queueList) { index, item ->
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { checkedIndex = index }) {
-                                            var checked by remember { mutableStateOf(false) }
-                                            Checkbox(checked = checkedIndex == index, onCheckedChange = {
-                                                checkedIndex = index
-                                                checked = it
-                                            })
-                                            Text(item.name, color = textColor, style = MaterialTheme.typography.titleSmall)
-                                        }
+                                        SettingsChoice(item.displayName, checkedIndex == index) { checkedIndex = index }
                                     }
                                 }
-                                Button(onClick = { if (checkedIndex >= 0) createQueueShortcut(queueList[checkedIndex]) }) { Text(stringResource(R.string.add_shortcut)) }
+                                Button(enabled = checkedIndex >= 0, onClick = { if (checkedIndex >= 0) createQueueShortcut(queueList[checkedIndex]) }) { Text(stringResource(R.string.add_shortcut)) }
                             }
                             addFacet -> {
                                 Text(stringResource(R.string.select_facet), color = textColor, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 5.dp))
                                 var checkedName by remember { mutableStateOf("") }
                                 LazyColumn(state = lazyListState, modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     itemsIndexed(QuickAccess.entries) { index, item ->
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { checkedName = item.name }) {
-                                            var checked by remember { mutableStateOf(false) }
-                                            Checkbox(checked = checkedName == item.name, onCheckedChange = {
-                                                checkedName = item.name
-                                                checked = it
-                                            })
-                                            Text(item.name, color = textColor, style = MaterialTheme.typography.titleSmall)
-                                        }
+                                        SettingsChoice(stringResource(item.labelRes), checkedName == item.name) { checkedName = item.name }
                                     }
                                 }
-                                Button(onClick = { if (checkedName.isNotEmpty()) createFacetShortcut(checkedName) }) { Text(stringResource(R.string.add_shortcut)) }
+                                Button(enabled = checkedName.isNotEmpty(), onClick = { if (checkedName.isNotEmpty()) createFacetShortcut(checkedName) }) { Text(stringResource(R.string.add_shortcut)) }
 
                             }
                         }
@@ -145,7 +130,7 @@ class ShortcutsActivity : AppCompatActivity() {
                 val result = (ImageLoader(context).execute(request) as? SuccessResult)
                 val bitmap = (result?.image as? BitmapDrawable)?.bitmap
                 val pinShortcutInfo = ShortcutInfoCompat.Builder(context, "id_${feed.id}")
-                    .setShortLabel(feed.title ?: "No title")
+                    .setShortLabel(feed.title ?: getString(R.string.archive_no_title))
                     .setIcon(if (bitmap != null) IconCompat.createWithBitmap(bitmap) else IconCompat.createWithResource(this@ShortcutsActivity, R.drawable.ic_subscriptions_shortcut))
                     .setIntent(detailIntent)
                     .build()
@@ -162,7 +147,7 @@ class ShortcutsActivity : AppCompatActivity() {
                 putExtra(MainActivity.Extras.queue_id.name, queue.id)
             }
             val pinShortcutInfo = ShortcutInfoCompat.Builder(context, "id_${queue.id}")
-                .setShortLabel(queue.name)
+                .setShortLabel(queue.displayName)
                 .setIcon(IconCompat.createWithResource(this, R.drawable.ic_playlist_shortcut))
                 .setIntent(detailIntent)
                 .build()
@@ -178,7 +163,7 @@ class ShortcutsActivity : AppCompatActivity() {
                 putExtra(MainActivity.Extras.facet_name.name, name)
             }
             val pinShortcutInfo = ShortcutInfoCompat.Builder(context, "id_$name")
-                .setShortLabel(name)
+                .setShortLabel(getString(QuickAccess.valueOf(name).labelRes))
                 .setIcon(IconCompat.createWithResource(this, R.drawable.baseline_view_in_ar_24))
                 .setIntent(detailIntent)
                 .build()

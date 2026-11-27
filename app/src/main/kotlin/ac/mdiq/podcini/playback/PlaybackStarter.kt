@@ -20,13 +20,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
 
-class PlaybackStarter(private val media: Episode) {
+class PlaybackStarter(private val media: Episode, private val queueEntryId: Long? = null) {
     private val TAG = "PlaybackStarter"
 
     private var startImmediately = true
     private var shouldStreamThisTime = false
     private var audioOnly = false
-    private var repeat = false
+    private var repeat: Boolean? = null
 
     private var widgetId: String = ""
 
@@ -58,7 +58,7 @@ class PlaybackStarter(private val media: Episode) {
     fun start(playerId: Int = 0) {
         if (!actQueueFlow.value.contains(media)) {
             runOnIOScope {
-                replaceListeningQueue(listOf(media), media.id, media.title.orEmpty())
+                replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(listOf(media)), media.id, media.title.orEmpty())
                 withContext(Dispatchers.Main) { start(0) }
             }
             return
@@ -80,18 +80,22 @@ class PlaybackStarter(private val media: Episode) {
 
         fun processTask() {
             val player = theatres[playerId].mPlayerFlow.value
-            sameMedia = !forcePlaybackReset && player?.curMediaFlow?.value?.id == media_.id
+            sameMedia = !forcePlaybackReset && player?.curMediaFlow?.value?.id == media_.id &&
+                (queueEntryId == null || queueEntryId == player.currentQueueEntryId.value)
             if (player == null) {
                 Loge(TAG, localizedString(R.string.message_processtask_mplayerflow_value_null))
                 return
             }
+            val newOccurrence = queueEntryId != null && queueEntryId != player.currentQueueEntryId.value
+            if (newOccurrence) media_ = upsertBlk(media_) { it.position = 0 }
             if (shouldStreamThisTime && !isStreamingCapable(media_)) {
                 player.playbackErrorFlow.value = true
                 player.loadingFlow.value = false
                 return
             }
             Logd(TAG) { "aCtrlFuture: ${aCtrlFuture != null} player status: ${player.status}" }
-            player.shouldRepeatFlow.value = repeat
+            val repeatItem = repeat ?: (sameMedia && player.shouldRepeatFlow.value)
+            player.setRepeat(repeatItem)
             Logd(TAG) { "start: statusFlow: ${player.status} sameMedia: $sameMedia" }
             if (sameMedia) player.refreshPlaylistOrigin()
             player.isStreaming = shouldStreamThisTime
@@ -101,7 +105,7 @@ class PlaybackStarter(private val media: Episode) {
                     if (!sameMedia) {
                         player.pause(false)
                         player.isSkipping = true
-                        player.prepareMedia(media_, shouldStreamThisTime, startWhenPrepared = startImmediately, prepareImmediately = true, audioOnly = audioOnly, forceReset = forcePlaybackReset, repeatItem = repeat)
+                        player.prepareMedia(media_, shouldStreamThisTime, startWhenPrepared = startImmediately, prepareImmediately = true, audioOnly = audioOnly, forceReset = forcePlaybackReset || newOccurrence, repeatItem = repeatItem, queueEntryId = queueEntryId)
                         sleepManager?.restart()
                     }
                 }
@@ -109,21 +113,22 @@ class PlaybackStarter(private val media: Episode) {
                     if (sameMedia) { if (startImmediately) player.play() }
                     else {
                         player.isSkipping = true
-                        player.prepareMedia(media_, shouldStreamThisTime, startWhenPrepared = startImmediately, prepareImmediately = true, audioOnly = audioOnly, forceReset = forcePlaybackReset, repeatItem = repeat)
+                        player.prepareMedia(media_, shouldStreamThisTime, startWhenPrepared = startImmediately, prepareImmediately = true, audioOnly = audioOnly, forceReset = forcePlaybackReset || newOccurrence, repeatItem = repeatItem, queueEntryId = queueEntryId)
                     }
                     sleepManager?.restart()
                 }
                 player.isStopped -> {
 //                    ContextCompat.startForegroundService(getAppContext(), Intent(getAppContext(), PlaybackService::class.java))
-                    player.prepareMedia(media_, shouldStreamThisTime, startWhenPrepared = startImmediately, prepareImmediately = true, audioOnly = audioOnly, forceReset = forcePlaybackReset, repeatItem = repeat)
+                    player.prepareMedia(media_, shouldStreamThisTime, startWhenPrepared = startImmediately, prepareImmediately = true, audioOnly = audioOnly, forceReset = forcePlaybackReset || newOccurrence, repeatItem = repeatItem, queueEntryId = queueEntryId)
                     sleepManager?.restart()
                 }
                 // TODO: test
                 player.isInitialized -> {
-                    player.prepareMedia(media_, shouldStreamThisTime, startWhenPrepared = startImmediately, prepareImmediately = true, audioOnly = audioOnly, forceReset = forcePlaybackReset, repeatItem = repeat)
+                    player.prepareMedia(media_, shouldStreamThisTime, startWhenPrepared = startImmediately, prepareImmediately = true, audioOnly = audioOnly, forceReset = forcePlaybackReset || newOccurrence, repeatItem = repeatItem, queueEntryId = queueEntryId)
                     sleepManager?.restart()
                 }
                 else -> {
+                    queueEntryId?.let { player.selectQueueEntry(it) }
                     player.setAsCurMedia(media_)
                     player.reinit()
                     sleepManager?.restart()

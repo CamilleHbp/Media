@@ -39,7 +39,7 @@
     <string name="playlist_cleanup_hint">Finishing an item removes it only from this playlist when played from here. Files, notes, and other playlists are kept.</string>
     <string name="playlist_keep_hint">Items stay in this playlist after playback. The listening queue can be edited independently.</string>
     <string name="playlist_tags_hint">Separate tags with commas. Tags describe this playlist, not its items.</string>
-    <string name="playlist_empty_library">Plan your next listen</string>
+    <string name="playlist_empty_library">No playlists here yet</string>
     <string name="playlist_empty_library_hint">Save an ordered playlist or create a smart playlist from rules.</string>
     <string name="playlist_save_filter">Save as playlist</string>
     <string name="playlist_save_queue">Save queue as playlist</string>
@@ -55,13 +55,15 @@
     <string name="playlist_remove_item">Remove %1$s from this list</string>
     <string name="play_only_item">Play only this item</string>
     <string name="media_available_from">Available from…</string>
-    <string name="media_locations_hint">A valid local file is preferred. Remote playback follows your network settings. Locations refer to the same recording.</string>
     <string name="media_remove_location">Remove this location</string>
     <string name="media_add_url">Add a media URL</string>
     <string name="media_title">Title</string>
     <string name="media_url">Media URL</string>
     <string name="listening_queue">Listening queue</string>
-    <string name="listening_from">Playing from: %1$s</string>
+    <string name="listening_hide_player">Collapse player</string>
+    <string name="listening_show_player">Expand player</string>
+    <string name="listening_player_time">%1$s / %2$s</string>
+    <string name="listening_from">Playlist: %1$s</string>
     <string name="listening_resume">Resume listening</string>
     <string name="listening_repeat">Repeat</string>
     <string name="listening_continue">Continue to the next item</string>
@@ -74,4 +76,15 @@
     <string name="media_attach_file">Attach a local file</string>
     <string name="media_album">Album</string>
     <string name="playlist_completion_summary">Finished items are removed</string>
+    <string name="listening_now_playing">Now playing</string>
+    <string name="listening_repeat_off">Repeat off</string>
+    <string name="listening_repeat_all">Repeat playlist</string>
+    <string name="listening_repeat_one">Repeat current item</string>
+    <string name="listening_repeat_disable">Turn repeat off</string>
+    <string name="listening_shuffle_on">Shuffle on</string>
+    <string name="listening_shuffle_off">Shuffle off</string>
+    <string name="playlist_remove">Remove from playlist</string>
+    <string name="playlist_remove_named">Remove from %1$s</string>
+    <string name="playlist_remove_choose">Remove from playlist…</string>
+    <string name="browse_search_episodes">Search episodes</string>
 </resources>

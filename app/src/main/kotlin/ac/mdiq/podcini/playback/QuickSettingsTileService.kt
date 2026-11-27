@@ -27,7 +27,6 @@ class QuickSettingsTileService : TileService() {
     // Update the tile status when TileService.requestListeningState() is called elsewhere
     override fun onStartListening() {
         super.onStartListening()
-        AppConfig.initialize()
         updateTile()
     }
 

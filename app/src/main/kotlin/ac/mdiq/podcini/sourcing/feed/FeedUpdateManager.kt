@@ -4,7 +4,6 @@ import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.BuildConfig
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
 import ac.mdiq.podcini.R
-import ac.mdiq.podcini.config.AppConfig.initialize
 import ac.mdiq.podcini.config.NotificationIds
 import ac.mdiq.podcini.sourcing.feed.FeedUpdater.Companion.createNotification
 import ac.mdiq.podcini.utils.NetworkUtils.isFeedRefreshAllowed
@@ -117,7 +116,7 @@ object FeedUpdateManager {
         when {
             !networkMonitor.isConnected -> {
                 Logt(TAG, localizedString(R.string.message_checkandscheduleupdatetaskonce_network_not_available))
-                EventFlow.postEvent(FlowEvent.MessageEvent(context.getString(R.string.download_error_no_connection)))
+                ac.mdiq.podcini.utils.UserError.Offline.report(TAG, "Feed refresh requested while offline")
             }
             !isFeedRefreshAllowed -> {
                 commonConfirms.add(CommonConfirmAttrib(
@@ -162,7 +161,7 @@ object FeedUpdateManager {
         Logd(TAG) { "Run auto update immediately in background." }
         when {
 //            feeds.isNotEmpty() && feed.isLocal -> runOnce(context, feeds, fullUpdate = fullUpdate)    // TODO
-            !networkMonitor.isConnected -> EventFlow.postEvent(FlowEvent.MessageEvent(context.getString(R.string.download_error_no_connection)))
+            !networkMonitor.isConnected -> ac.mdiq.podcini.utils.UserError.Offline.report(TAG, "Feed refresh requested while offline")
             isFeedRefreshAllowed -> runOnce(feeds, fullUpdate = fullUpdate, doItWanyway = doItWanyway)
             else -> {
                 commonConfirms.add(CommonConfirmAttrib(
@@ -186,7 +185,7 @@ object FeedUpdateManager {
 
         @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
         override suspend fun doWork(): Result {
-            initialize()
+            ac.mdiq.podcini.config.AppConfig.awaitInitialized()
             setForegroundAsync(getForegroundInfo())
 
             if (appPrefsFlow!!.value.loadExternalApp) {
@@ -217,7 +216,7 @@ object FeedUpdateManager {
             if (isPeriodic) upsertBlk(appAttribsFlow!!.value) { it.prefLastFullUpdateTime = nowInMillis() }
             when {
                 !networkMonitor.isConnected -> {
-                    EventFlow.postEvent(FlowEvent.MessageEvent(applicationContext.getString(R.string.download_error_no_connection)))
+                    ac.mdiq.podcini.utils.UserError.Offline.report(TAG, "Feed refresh has no connection", background = isPeriodic)
                     return if (isPeriodic) Result.retry() else Result.success()
                 }
                 else -> {}
@@ -235,7 +234,7 @@ object FeedUpdateManager {
                     if (isPeriodic) rescheduleUpdateTaskOnce()
                     return Result.success()
                 }
-                val updater = FeedUpdater(feeds, fullUpdate = fullUpdate, doItAnyway = doItAnyway, removeUnlisted = eraseUnlisted)
+                val updater = FeedUpdater(feeds, fullUpdate = fullUpdate, doItAnyway = doItAnyway, removeUnlisted = eraseUnlisted, background = isPeriodic)
                 updater.prepare()
                 if (!networkMonitor.isConnected) {
                     Loge(TAG, localizedString(R.string.message_refresh_not_performed_network_unavailable_will_retry))

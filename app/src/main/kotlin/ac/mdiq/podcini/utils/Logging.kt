@@ -2,147 +2,43 @@
 
 package ac.mdiq.podcini.utils
 
-import ac.mdiq.podcini.R
-import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.BuildConfig
-import ac.mdiq.podcini.PodciniApp.Companion.appMainScope
-import ac.mdiq.podcini.shared.nowInMillis
 import ac.mdiq.podcini.sourcing.download.DownloadError
-import ac.mdiq.podcini.storage.database.appPrefsFlow
 import ac.mdiq.podcini.storage.database.runOnIOScope
 import ac.mdiq.podcini.storage.model.DownloadResult
 import ac.mdiq.podcini.storage.model.DownloadResult.Companion.logDownloadResult
 import ac.mdiq.podcini.storage.model.Feed
-import android.util.Log
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
-val toastMessagesFlow = MutableStateFlow<List<ToastMessage>>(emptyList())
-data class ToastMessage(
-    val id: Long = nowInMillis(),
-    val t: String,
-    val m: String
-)
-
-enum class LogLevel(val code: Int) { Debug(-5), Info(0), Error(5), None(10) }
-
-val sessionLogsFlow = MutableStateFlow<List<String>>(emptyList())
-
-private suspend fun trimSessionLogs() {
-    val size = sessionLogsFlow.value.size
-    if (size > 120) sessionLogsFlow.update { it - sessionLogsFlow.value.subList(20, size).toSet() }
-}
+val sessionLogsFlow = AppDiagnostics.entries
 
 inline fun Logd(t: String, crossinline m: () -> String) {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) Log.d(t, m())
+    if (AppDiagnostics.debugEnabled) AppDiagnostics.record("Debug", t, m())
 }
 
-fun Loge(t: String, m: String) {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) Log.e(t, m)
-    appMainScope.launch {
-        trimSessionLogs()
-        if ((appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Error.code) toastMessagesFlow.update { it + (ToastMessage(t = t, m = localizedString(R.string.ui_error_message, m))) }
-        sessionLogsFlow.update { it + "${fullDateTimeString()} $t: Error: $m" }
-    }
-}
+fun Loge(t: String, m: String) = AppDiagnostics.record("Error", t, m)
+fun Loge(t: String, e: Throwable, m: String) = AppDiagnostics.record("Error", t, m, e)
+fun LogeFor(t: String, episodeId: Long?, m: String) = Loge(t, "$episodeId $m")
+fun Logs(t: String, m: String) = AppDiagnostics.record("Error", t, m, Throwable("Call site"))
+fun LogsFor(t: String, episodeId: Long?, m: String) = Logs(t, "$episodeId $m")
+fun Logs(t: String, e: Throwable, m: String = "") = Loge(t, e, m)
+fun LogsFor(t: String, episodeId: Long?, e: Throwable, m: String = "") = Loge(t, e, "$episodeId $m")
 
-fun Loge(t: String, e: Throwable, m: String) {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) Log.e(t, m + ": "+ e.message)
-    val me = e.message
-    appMainScope.launch {
-        trimSessionLogs()
-        if ((appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Error.code) toastMessagesFlow.update { it + (ToastMessage(t = t, m = localizedString(R.string.ui_error_message, "$m: $me"))) }
-        sessionLogsFlow.update { it + "${fullDateTimeString()} $t: Error: $m: $me" }
-    }
-}
+// Kept as a source-compatible info logger; this no longer displays a toast.
+fun Logt(t: String, m: String) = AppDiagnostics.record("Info", t, m)
+fun LogtFor(t: String, episodeId: Long?, m: String) = Logt(t, "$episodeId $m")
 
-fun LogeFor(t: String, episodeId: Long?, m: String) {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) Log.e(t, m)
-    appMainScope.launch {
-        trimSessionLogs()
-        if ((appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Error.code) toastMessagesFlow.update { it + (ToastMessage(t = t, m = localizedString(R.string.ui_error_message, m))) }
-        sessionLogsFlow.update { it + "${fullDateTimeString()} $t: $episodeId Error: $m" }
-    }
-}
-
-fun Logs(t: String, m: String) {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) Log.e(t, m)
-    showStackTrace()
-    appMainScope.launch {
-        trimSessionLogs()
-        if ((appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Error.code) toastMessagesFlow.update { it + (ToastMessage(t = t, m = "Error: $m ")) }
-        sessionLogsFlow.update { it + "${fullDateTimeString()} $t: Error: $m " }
-    }
-}
-
-fun LogsFor(t: String, episodeId: Long?, m: String) {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) Log.e(t, m)
-    showStackTrace()
-    appMainScope.launch {
-        trimSessionLogs()
-        if ((appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Error.code) toastMessagesFlow.update { it + (ToastMessage(t = t, m = "Error: $m ")) }
-        sessionLogsFlow.update { it + "${fullDateTimeString()} $t: $episodeId Error: $m " }
-    }
-}
-
-fun Logs(t: String, e: Throwable, m: String = "") {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) Log.e(t, m + ": "+ e.message + "\n" + Log.getStackTraceString(e))
-    val me = e.message
-    appMainScope.launch {
-        trimSessionLogs()
-        if ((appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Error.code) toastMessagesFlow.update { it + (ToastMessage(t = t, m = "$m Error: $me")) }
-        sessionLogsFlow.update { it + "${fullDateTimeString()} $t: $m Error: $me" }
-    }
-}
-
-fun LogsFor(t: String, episodeId: Long?, e: Throwable, m: String = "") {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) Log.e(t, m + ": "+ e.message + "\n" + Log.getStackTraceString(e))
-    val me = e.message
-    appMainScope.launch {
-        trimSessionLogs()
-        if ((appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Error.code) toastMessagesFlow.update { it + (ToastMessage(t = t, m = "$m Error: $me")) }
-        sessionLogsFlow.update { it + "${fullDateTimeString()} $t: $episodeId $m Error: $me" }
-    }
-}
-
-fun Logt(t: String, m: String) {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) Log.d(t, m)
-    appMainScope.launch {
-        trimSessionLogs()
-        if ((appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Info.code) toastMessagesFlow.update { it + (ToastMessage(t = t, m = m)) }
-        sessionLogsFlow.update { it + "${fullDateTimeString()} $t: $m" }
-    }
-}
-
-fun LogtFor(t: String, episodeId: Long?, m: String) {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) Log.d(t, m)
-    appMainScope.launch {
-        trimSessionLogs()
-        if ((appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Info.code) toastMessagesFlow.update { it + (ToastMessage(t = t, m = m)) }
-        sessionLogsFlow.update { it + "${fullDateTimeString()} $t: $episodeId $m" }
-    }
-}
-
-fun LogFor(t: String, feed: Feed, success: Boolean, message: String, reason:  DownloadError? = null, toastAnyway: Boolean = false) {
+fun LogFor(t: String, feed: Feed, success: Boolean, message: String, reason: DownloadError? = null, toastAnyway: Boolean = false, background: Boolean = true) {
     runOnIOScope { logDownloadResult(DownloadResult(feed, reason, success, message)) }
-    if (toastAnyway && success) Logt(t, localizedString(R.string.message_feed_operation_success, (success).toString(), (message).toString(), (feed.title).toString()))
-    if (!success) Loge(t, localizedString(R.string.message_feed_operation_success, (success).toString(), (message).toString(), (feed.title).toString()))
+    if (success) Logt(t, "Feed ${feed.id}: $message")
+    else UserError.FeedRefresh.report(t, "Feed ${feed.id}: $message", feedId = feed.id, background = background)
 }
 
 fun showStackTrace() {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) {
-        val stackTraceElements = Thread.currentThread().stackTrace
-        stackTraceElements.forEach { element -> Log.w("showStackTrace", element.toString()) }
-    }
+    if (AppDiagnostics.debugEnabled) AppDiagnostics.record("Debug", "CallSite", Throwable().stackTraceToString())
 }
 
 fun stackTraceShort() {
-    if (BuildConfig.DEBUG || (appPrefsFlow?.value?.showLogLevel ?: LogLevel.Info.code) <= LogLevel.Debug.code) {
-        val stackTrace = Thread.currentThread().stackTrace
-        val caller = if (stackTrace.size > 4) stackTrace[4] else null
-        Log.d("stackTraceShort", "${caller?.className}.${caller?.methodName}")
-    }
+    if (AppDiagnostics.debugEnabled) AppDiagnostics.record("Debug", "CallSite", Thread.currentThread().stackTrace.getOrNull(3).toString())
 }
 
 var startTime: Long = 0

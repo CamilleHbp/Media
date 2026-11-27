@@ -68,17 +68,17 @@ class ListeningLibraryPersistenceTest {
         assertEquals(-1L, db.query(QueueEntry::class, "queueId == $0", LISTENING_QUEUE_ID).first().find()!!.originPlaylistId)
     }
 
-    @Test fun sessionSnapshotsMoreThan50ItemsAndDoesNotFollowPlaylistEdits() = databaseTest { db ->
+    @Test fun legacySessionSnapshotsMoreThan50ItemsAndDoesNotInferALiveLink() = databaseTest { db ->
         migrateListeningLibrary(db)
         val media = db.writeBlocking { (1L..120L).map { copyToRealm(Episode().apply { id = it; title = "Item $it" }) } }
         db.writeBlocking {
-            snapshotListeningSession(media, "First list", 0L, true, -1, 0)
+            snapshotListeningSession(media.map { it.id }, "First list", 0L, true, -1, 0)
             copyToRealm(QueueEntry().apply { id = 9000; queueId = 0; episodeId = 1; position = 10000 })
         }
         assertEquals(120L, db.query(QueueEntry::class, "queueId == $0", LISTENING_QUEUE_ID).count().find())
         db.writeBlocking {
             delete(query(QueueEntry::class, "queueId == 0").find())
-            snapshotListeningSession(media.reversed().take(3), "Second list", 55, true, 1, 34000)
+            snapshotListeningSession(media.reversed().take(3).map { it.id }, "Second list", 55, true, 1, 34000)
         }
         val session = db.query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()!!
         assertEquals(120, session.previousIds.size)

@@ -49,6 +49,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import ac.mdiq.podcini.sourcing.download.EpisodeAdrDLManager
+import ac.mdiq.podcini.ui.compose.EpisodeActionGroup
+import ac.mdiq.podcini.ui.compose.EpisodeDisclosure
+import ac.mdiq.podcini.ui.compose.EpisodeActionTabs
+import ac.mdiq.podcini.ui.compose.EpisodeActionRow
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -142,21 +151,64 @@ class Combo : EpisodeAction() {
         showDialog = true
     }
     @Composable
-    override fun ActionOptions() {
+    override fun ActionOptions() = ActionOptions(onTimer = null)
+
+    @Composable
+    fun ActionOptions(onTimer: (() -> Unit)?) {
         useAction?.ActionOptions()
         if (showDialog && onEpisode != null) CommonPopupCard(onDismiss = { showDialog = false }) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            val episode = onEpisode!!
+            val fromDetails = onTimer != null
+            var group by rememberSaveable(episode.id) { mutableStateOf(if (fromDetails) EpisodeActionGroup.Library else EpisodeActionGroup.Listen) }
+            @Composable fun actions(section: EpisodeActionGroup) {
                 for (action in episodeActions) {
-                    if (action is NoAction || action is Combo) continue
-                    if (!action.enabled()) continue
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)
-                        .clickable {
+                    if (action is NoAction || action is Combo || !action.enabled()) continue
+                    val category = when (action) {
+                        is AddToQueue, is AddToActiveQueue, is RemoveFromAllQueues -> {
+                            if (fromDetails) continue
+                            EpisodeActionGroup.Listen
+                        }
+                        is AddToAssociatedQueue -> {
+                            if (fromDetails && episode.feed?.queue?.id == actQueueFlow.value.id) continue
+                            if (fromDetails) EpisodeActionGroup.Library else EpisodeActionGroup.Listen
+                        }
+                        is RemoveFromCurQueue -> {
+                            if (fromDetails && appAttribsFlow!!.value.curQueueId == actQueueFlow.value.id) continue
+                            if (fromDetails) EpisodeActionGroup.Library else EpisodeActionGroup.Listen
+                        }
+                        is Timer, is SetPlaybackState, is SetDueDate -> EpisodeActionGroup.Listen
+                        is SetRating, is AddComment, is AddTodo, is AddTag, is Shelve, is SearchSelected -> EpisodeActionGroup.Library
+                        else -> EpisodeActionGroup.Files
+                    }
+                    if (category != section) continue
+                    val timerOverride = onTimer.takeIf { action is Timer }
+                    val label = if (timerOverride != null) stringResource(R.string.browse_timers) else action.title
+                    EpisodeActionRow(label, action.iconRes, destructive = action is Delete || action is Erase) {
+                        showDialog = false
+                        if (timerOverride != null) timerOverride() else {
                             useAction = action
-                            action.performAction(onEpisode!!)
-                            showDialog = false
-                        }) {
-                        Icon(imageVector = ImageVector.vectorResource(id = action.iconRes),  tint = action.color, contentDescription = action.title)
-                        Text(action.title, Modifier.padding(start = 4.dp))
+                            action.performAction(episode)
+                        }
+                    }
+                }
+                if (section == EpisodeActionGroup.Files && episode.hasReadableText) {
+                    EpisodeActionRow(stringResource(R.string.TTS_label), R.drawable.text_to_speech_svgrepo_com) {
+                        showDialog = false
+                        ActionButton(episode, typeInit = ButtonTypes.TTS).onClick()
+                    }
+                }
+            }
+            Column {
+                if (fromDetails) Text(stringResource(R.string.episode_library_actions), Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp),
+                    style = MaterialTheme.typography.titleMedium)
+                else EpisodeActionTabs(group) { group = it }
+                key(group) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        actions(group)
+                        if (group == EpisodeActionGroup.Library) {
+                            if (fromDetails) EpisodeDisclosure(R.string.archive_schedule) { actions(EpisodeActionGroup.Listen) }
+                            EpisodeDisclosure(R.string.episode_files_history) { actions(EpisodeActionGroup.Files) }
+                        }
                     }
                 }
             }
@@ -447,18 +499,22 @@ class SearchSelected : EpisodeAction() {
 class Download : EpisodeAction() {
     override val id: String
         get() = "START_DOWNLOAD"
+    private fun downloading(episode: Episode?) = episode?.downloadUrl?.let { EpisodeAdrDLManager.manager.isDownloading(it) } == true
+
     override val title: String
-        get() = getAppContext().getString(R.string.download_label)
+        get() = getAppContext().getString(if (downloading(onEpisode)) R.string.archive_cancel_download else R.string.download_label)
 
     override val iconRes:  Int = R.drawable.ic_download
     override val color: Color = Color(0xFF55FF00)
 
-    override fun enabled(): Boolean = onEpisode?.let { !it.downloaded && it.feed?.isLocal != true && !it.downloadUrl.isNullOrBlank() && ac.mdiq.podcini.storage.database.isMediaDownloadable(it) } == true
+    override fun enabled(): Boolean = downloading(onEpisode) || onEpisode?.let { !it.downloaded && it.feed?.isLocal != true && !it.downloadUrl.isNullOrBlank() && ac.mdiq.podcini.storage.database.isMediaDownloadable(it) } == true
 
 
     override fun performAction(e: Episode) {
         super.performAction(e)
-        if (!e.downloaded && e.feed != null && !e.feed!!.isLocal) ActionButton(e, typeInit = ButtonTypes.DOWNLOAD).onClick()
+        if (downloading(e)) {
+            ActionButton(e, typeInit = ButtonTypes.CANCEL).apply { typeToCancel = ButtonTypes.DOWNLOAD }.onClick()
+        } else if (!e.downloaded && e.feed?.isLocal != true && !e.downloadUrl.isNullOrBlank()) ActionButton(e, typeInit = ButtonTypes.DOWNLOAD).onClick()
     }
 }
 

@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.PodciniApp.Companion.forceRestart
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.config.settings.ComboRestore
 import ac.mdiq.podcini.config.settings.ClipsTransporter
@@ -140,7 +141,7 @@ fun ImportExportScreen() {
             cancelRes = R.string.no,
             onConfirm = {
                 if (uri != null) context.shareFile(uri, mimeType?:"", R.string.share_file_label)
-                else Loge(TAG, localizedString(R.string.message_share_file_failed_uri_is_null))
+                else UserError.Share.report(TAG, localizedString(R.string.message_share_file_failed_uri_is_null))
             }))
     }
     val showImporSuccessDialog = remember { mutableStateOf(false) }
@@ -159,7 +160,7 @@ fun ImportExportScreen() {
                     withContext(Dispatchers.Main) { showExportSuccess(output.toAndroidUri(), exportType.contentType) }
                 } catch (e: Exception) {
                     processingText = ""
-                    Logs(TAG, e, "export error")
+                    UserError.Export.report(TAG, e, "export error")
                     importErrorMessage = e.message ?: context.getString(R.string.settings_transfer_error)
                     showImporErrortDialog.value = true
                 } finally { processingText = "" }
@@ -172,7 +173,7 @@ fun ImportExportScreen() {
                     withContext(Dispatchers.Main) { showExportSuccess(output.toAndroidUri(), exportType.contentType) }
                 } catch (e: Exception) {
                     processingText = ""
-                    Logs(TAG, e, "export error")
+                    UserError.Export.report(TAG, e, "export error")
                     importErrorMessage = e.message ?: context.getString(R.string.settings_transfer_error)
                     showImporErrortDialog.value = true
                 } finally { processingText = "" }
@@ -215,7 +216,7 @@ fun ImportExportScreen() {
                         }
                     } catch (e: Throwable) {
                         processingText = ""
-                        Logs(TAG, e, "export error")
+                        UserError.Export.report(TAG, e, "export error")
                         importErrorMessage = e.message ?: context.getString(R.string.settings_transfer_error)
                         showImporErrortDialog.value = true
                     }
@@ -223,7 +224,7 @@ fun ImportExportScreen() {
             } else {
                 val message = context.getString(R.string.import_file_type_toast) + ".json"
                 processingText = ""
-                Loge(TAG, localizedString(R.string.message_export_error, (message).toString()))
+                UserError.Export.report(TAG, localizedString(R.string.message_export_error, (message).toString()))
                 importErrorMessage = message
                 showImporErrortDialog.value = true
             }
@@ -258,7 +259,7 @@ fun ImportExportScreen() {
                 TextButton(onClick = {
                     val uri = tempRoottree
                     if (uri == null) {
-                        Loge(TAG, localizedString(R.string.message_import_uri_is_null))
+                        UserError.Import.report(TAG, localizedString(R.string.message_import_uri_is_null))
                         return@TextButton
                     }
                     val selection = comboDic.toMap()
@@ -282,7 +283,7 @@ fun ImportExportScreen() {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            Logs(TAG, e, "Restore failed")
+                            UserError.Import.report(TAG, e, "Restore failed")
                             importErrorMessage = e.message ?: context.getString(R.string.restore_backup_failed)
                             showImporErrortDialog.value = true
                         } finally {
@@ -310,20 +311,36 @@ fun ImportExportScreen() {
                 TextButton(onClick = {
                     val uri = tempRoottree
                     if (uri == null) {
-                        Loge(TAG, localizedString(R.string.message_export_uri_is_null))
+                        UserError.Export.report(TAG, localizedString(R.string.message_export_uri_is_null))
                         return@TextButton
                     }
                     processingText = context.getString(R.string.settings_exporting)
+                    val options = comboDic.toMap()
                     CoroutineScope(Dispatchers.IO).launch {
-                        val chosenDir = uri.toUF()
-                        val exportSubDir = chosenDir.createDirectory(dateStampFilename("$backupDirName-%s"))
-                        if (comboDic[ComboIEOptions.MeidaFiles.name] == true) MediaFilesTransporter(mediaFilesDirName).fromMediaDirToUF(exportSubDir)
-                        if (comboDic[ComboIEOptions.Clips.name] == true) ClipsTransporter(clipsDirName).fromMediaDirToUF(exportSubDir)
-                        if (comboDic[ComboIEOptions.Database.name] == true) {
-                            val realmFile = exportSubDir.createFile("application/octet-stream", "backup.realm")
-                            DatabaseTransporter().exportToUri(realmFile)
-                        }
-                        withContext(Dispatchers.Main) { processingText = "" }
+                        try {
+                            val chosenDir = uri.toUF()
+                            val exportSubDir = chosenDir.createDirectory(dateStampFilename("$backupDirName-%s"))
+                            if (options[ComboIEOptions.MeidaFiles.name] == true) MediaFilesTransporter(mediaFilesDirName).fromMediaDirToUF(exportSubDir)
+                            if (options[ComboIEOptions.Clips.name] == true) ClipsTransporter(clipsDirName).fromMediaDirToUF(exportSubDir)
+                            if (options[ComboIEOptions.Database.name] == true) {
+                                val realmFile = exportSubDir.createFile("application/octet-stream", "backup.realm")
+                                DatabaseTransporter().exportToUri(realmFile)
+                            }
+                            withContext(Dispatchers.Main) {
+                                commonConfirms.add(CommonConfirmAttrib(
+                                    title = context.getString(R.string.ux_backup_saved),
+                                    message = context.getString(R.string.ux_backup_location, "${chosenDir.name}/${exportSubDir.name}"),
+                                    confirmRes = R.string.ux_open_folder, cancelRes = R.string.close,
+                                    onConfirm = {
+                                        try {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(exportSubDir.toAndroidUri(), "vnd.android.document/directory")
+                                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                                        } catch (e: Exception) { UserError.Storage.report(TAG, e, localizedString(R.string.message_can_t_select_custom_dir)) }
+                                    }))
+                            }
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { withContext(Dispatchers.Main) { UserError.Export.report(TAG, e, localizedString(R.string.ux_backup_failed)) } }
+                        finally { withContext(Dispatchers.Main) { processingText = "" } }
                     }
                     showComboExportDialog = false
                 }, enabled = comboDic.values.any { it }) { Text(stringResource(R.string.combo_export_label)) }
@@ -363,7 +380,7 @@ fun ImportExportScreen() {
         } else {
             val message = context.getString(R.string.import_directory_toast) + backupDirName + " or " + autoBackupDirName
             processingText = ""
-            Loge(TAG, localizedString(R.string.message_export_error, (message).toString()))
+            UserError.Export.report(TAG, localizedString(R.string.message_export_error, (message).toString()))
             importErrorMessage = message
             showImporErrortDialog.value = true
         }
@@ -411,7 +428,7 @@ fun ImportExportScreen() {
         try {
             result.launch(intentPickAction)
             return
-        } catch (e: ActivityNotFoundException) { Logs(TAG, e, "No activity found. Should never happen...") }
+        } catch (e: ActivityNotFoundException) { UserError.ExternalApp.report(TAG, e, "No activity found. Should never happen...") }
         // If we are using an SDK lower than API 21 or the implicit intent failed fallback to the legacy export process
         exportWithWriter(writer, null, exportType)
     }
@@ -429,7 +446,7 @@ fun ImportExportScreen() {
     }
 
     if (processingText.isNotBlank()) {
-        CommonPopupCard(onDismiss = { processingText = "" }) {
+        CommonPopupCard(onDismiss = {}) {
             Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator()
                 Text(processingText, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 16.dp))
@@ -457,7 +474,6 @@ fun ImportExportScreen() {
     SettingsPage {
         var showFileTags by remember { mutableStateOf(false) }
         if (showFileTags) ac.mdiq.podcini.ui.compose.FileTagManagerDialog { showFileTags = false }
-        SettingsAction(R.string.file_tags_settings, R.string.file_tags_retro_import) { showFileTags = true }
         SettingsSection(R.string.settings_backup_restore)
         SettingsAction(R.string.combo_export_label, R.string.combo_export_summary) {
             val uri = "content://com.android.externalstorage.documents/tree/primary:".toUri()
@@ -467,7 +483,7 @@ fun ImportExportScreen() {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                 }
                 backupComboLauncher.launch(intent)
-            } catch (e: Exception) { Loge(TAG, e, localizedString(R.string.message_export_failed))}
+            } catch (e: Exception) { UserError.Export.report(TAG, e, localizedString(R.string.message_export_failed))}
         }
         val showComboImportDialog = remember { mutableStateOf(false) }
         ConfirmDialog(titleRes = R.string.combo_import_label, message = stringResource(R.string.combo_import_warning), showDialog = showComboImportDialog, confirmRes = R.string.combo_import_label) {
@@ -476,7 +492,7 @@ fun ImportExportScreen() {
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 intent.addCategory(Intent.CATEGORY_DEFAULT)
                 restoreComboLauncher.launch(intent)
-            } catch (e: Exception) { Loge(TAG, e, localizedString(R.string.message_import_failed))}
+            } catch (e: Exception) { UserError.Import.report(TAG, e, localizedString(R.string.message_import_failed))}
         }
         SettingsAction(R.string.combo_import_label, R.string.combo_import_summary) { showComboImportDialog.value = true }
         SettingsSection(R.string.settings_automatic_backups)
@@ -506,7 +522,7 @@ fun ImportExportScreen() {
         SettingsSection(R.string.settings_import_other_apps)
         val showAPImportDialog = remember { mutableStateOf(false) }
         ConfirmDialog(titleRes = R.string.import_AP_label, message = stringResource(R.string.import_SQLite_message), showDialog = showAPImportDialog) {
-            try { chooseAPImportPathLauncher.launch("*/*") } catch (e: ActivityNotFoundException) { Logs(TAG, e, "No activity found. Should never happen...") }
+            try { chooseAPImportPathLauncher.launch("*/*") } catch (e: ActivityNotFoundException) { UserError.ExternalApp.report(TAG, e, "No activity found. Should never happen...") }
         }
         SettingsAction(R.string.import_AP_label, R.string.settings_import_ap_summary) { showAPImportDialog.value = true }
         val showPAImportDialog = remember { mutableStateOf(false) }
@@ -524,7 +540,7 @@ fun ImportExportScreen() {
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        try { choosePAImportPathLauncher.launch("*/*") } catch (e: ActivityNotFoundException) { Logs(TAG, e, "No activity found. Should never happen...") }
+                        try { choosePAImportPathLauncher.launch("*/*") } catch (e: ActivityNotFoundException) { UserError.ExternalApp.report(TAG, e, "No activity found. Should never happen...") }
                         showPAImportDialog.value = false
                     }, enabled = importPADB || importPADirectory) { Text(stringResource(R.string.settings_choose_file)) }
                 },
@@ -536,7 +552,7 @@ fun ImportExportScreen() {
         SettingsAction(R.string.opml_export_label, R.string.opml_export_summary) { openExportPathPicker(ExportTypes.OPML, chooseOpmlExportPathLauncher, OpmlWriter()) }
         if (showOpmlImportSelectionDialog) OpmlImportSelectionDialog(readElements) { showOpmlImportSelectionDialog = false }
         SettingsAction(R.string.opml_import_label, R.string.opml_import_summary) {
-            try { chooseOpmlImportPathLauncher.launch("*/*") } catch (e: ActivityNotFoundException) { Logs(TAG, e, "No activity found. Should never happen...") } }
+            try { chooseOpmlImportPathLauncher.launch("*/*") } catch (e: ActivityNotFoundException) { UserError.ExternalApp.report(TAG, e, "No activity found. Should never happen...") } }
         SettingsSection(R.string.settings_listening_progress)
         SettingsAction(R.string.progress_export_label, R.string.progress_export_summary) { openExportPathPicker(ExportTypes.PROGRESS, chooseProgressExportPathLauncher, EpisodesProgressWriter()) }
         val showProgressImportDialog = remember { mutableStateOf(false) }
@@ -551,6 +567,8 @@ fun ImportExportScreen() {
         SettingsSection(R.string.settings_readable_exports)
         SettingsAction(R.string.html_export_label, R.string.html_export_summary) { openExportPathPicker(ExportTypes.HTML, chooseHtmlExportPathLauncher, HtmlWriter()) }
         SettingsAction(R.string.favorites_export_label, R.string.favorites_export_summary) { openExportPathPicker(ExportTypes.FAVORITES, chooseFavoritesExportPathLauncher, FavoritesWriter()) }
+        SettingsSection(R.string.file_tags_settings)
+        SettingsAction(R.string.file_tags_settings, R.string.file_tags_retro_import) { showFileTags = true }
     }
 }
 

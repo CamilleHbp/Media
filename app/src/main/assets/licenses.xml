@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <libraries>
     <library name="ColorPicker Compose 1.3.0" author="Jaewoong Eum (skydoves)" license="Apache 2.0" website="https://github.com/skydoves/colorpicker-compose" licenseText="LICENSE_APACHE-2.0.txt" />
+    <library name="Accompanist Lyrics Core and Lyrics UI" author="Accompanist contributors" license="Apache 2.0" website="https://accompanist.docs.mocharealm.com/" licenseText="LICENSE_APACHE-2.0.txt" />
+    <library name="whisper.cpp" author="Georgi Gerganov and contributors" license="MIT" website="https://github.com/ggml-org/whisper.cpp" licenseText="whisper-license.txt" />
+    <library name="SnakeYAML" author="SnakeYAML contributors" license="Apache 2.0" website="https://bitbucket.org/snakeyaml/snakeyaml" licenseText="LICENSE_APACHE-2.0.txt" />
     <library name="TagLib 2.3.2" author="TagLib contributors" license="MPL 1.1" website="https://github.com/taglib/taglib/releases/tag/v2.3.2" licenseText="taglib-MPL.txt" />
     <library name="utf8cpp" author="Nemanja Trifunovic and contributors" license="Boost Software License 1.0" website="https://github.com/nemtrif/utfcpp" licenseText="utf8cpp-license.txt" />
 </libraries>

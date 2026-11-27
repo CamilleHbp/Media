@@ -1,5 +1,6 @@
 package ac.mdiq.podcini.storage.database
 
+import ac.mdiq.podcini.storage.library.orderedFlow
 import ac.mdiq.podcini.storage.utils.toUF
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.playback.actQueueFlow
@@ -15,8 +16,13 @@ import io.github.xilinjia.krdb.MutableRealm
 import io.github.xilinjia.krdb.Realm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.withContext
 
 // Retain table names and IDs for imports/backups. Only this row is ever a playback session.
@@ -53,26 +59,63 @@ fun PlayQueue.matches(item: Episode, completionPercent: Int): Boolean =
         (ruleArtist.isBlank() || item.artist == ruleArtist) &&
         (ruleText.isBlank() || listOf(item.title.orEmpty(), item.artist, item.album).any { it.contains(ruleText, true) })
 
-fun playlistItems(playlist: PlayQueue): List<Episode> = if (!playlist.smart) playlist.episodesSorted else
-    realm.query(Episode::class).find().filter { playlist.matches(it, appPrefsFlow?.value?.completionPercent ?: 97) }.toMutableList().apply { if (playlist.sortOrder == ac.mdiq.podcini.storage.specs.EpisodeSortOrder.TRACK_NUMBER_ASC && decodeLibraryFilter(playlist.ruleBrowseFilter)?.scopeAlbum?.isNotBlank() == true) sortWith(compareBy({ it.discNumber }, { it.trackNumber }, { it.title })) else reorderWith(playlist.sortOrder) }
-
-fun playlistItemsFlow(id: Long) = combine(
-    realm.query(PlayQueue::class, "id == $0", id).asFlow(),
-    realm.query(QueueEntry::class, "queueId == $0 SORT(position ASC)", id).asFlow(),
-    realm.query(Episode::class).asFlow(),
-    realm.query(Feed::class).asFlow()
-) { lists, entries, media, _ ->
-    val playlist = lists.list.firstOrNull()
-    when {
-        playlist == null -> emptyList()
-        playlist.smart -> media.list.filter { playlist.matches(it, appPrefsFlow?.value?.completionPercent ?: 97) }.toMutableList().apply { if (playlist.sortOrder == ac.mdiq.podcini.storage.specs.EpisodeSortOrder.TRACK_NUMBER_ASC && decodeLibraryFilter(playlist.ruleBrowseFilter)?.scopeAlbum?.isNotBlank() == true) sortWith(compareBy({ it.discNumber }, { it.trackNumber }, { it.title })) else reorderWith(playlist.sortOrder) }
-        else -> { val indexed = media.list.associateBy { it.id }; entries.list.mapNotNull { indexed[it.episodeId] } }
+suspend fun playlistItems(playlist: PlayQueue): List<Episode> = kotlinx.coroutines.withContext(Dispatchers.Default) {
+    if (playlist.smart) ac.mdiq.podcini.storage.library.orderedEpisodes(realm.query(Episode::class).find(),
+        playlist.sortOrder, decodeLibraryFilter(playlist.ruleBrowseFilter)?.scopeAlbum?.isNotBlank() == true) {
+        playlist.matches(it, appPrefsFlow?.value?.completionPercent ?: 97)
+    } else {
+        val ids = realm.query(QueueEntry::class, "queueId == $0 SORT(position ASC)", playlist.id).find().map { it.episodeId }
+        val source = realm.query(Episode::class, "id IN $0", ids).find()
+        val existing = source.map { it.id }.toSet()
+        ac.mdiq.podcini.storage.library.OrderedEpisodes(source, ids.filter { it in existing }.toLongArray())
     }
 }
+
+internal fun PlayQueue.matchesLibraryMedia(item: LibraryMedia, browseRule: LibraryFilter?): Boolean =
+    (browseRule?.matches(item) != false) &&
+        (ruleKind == "all" || item.kind == ruleKind) &&
+        (!ruleUnfinished || item.unfinished) && (!ruleFavourite || item.favourite) &&
+        (!ruleDownloaded || item.downloaded) && (ruleFeedIds.isEmpty() || item.feedId in ruleFeedIds) &&
+        (ruleTag.isBlank() || item.tags.any { tagMatches(it, ruleTag, ruleTagDescendants) }) &&
+        (ruleArtist.isBlank() || item.artist == ruleArtist) &&
+        (ruleText.isBlank() || listOf(item.title, item.artist, item.albumTitle).any { it.contains(ruleText, true) })
+
+@OptIn(ExperimentalCoroutinesApi::class)
+fun playlistItemsFlow(id: Long, database: Realm = realm, catalogue: kotlinx.coroutines.flow.Flow<LibraryCatalogue>? = null) = database.query(PlayQueue::class, "id == $0", id).asFlow().flatMapLatest { lists ->
+    val playlist = lists.list.firstOrNull()
+    val browseRule = playlist?.let { decodeLibraryFilter(it.ruleBrowseFilter) }
+    var membership = kotlinx.collections.immutable.persistentSetOf<Long>()
+    var membershipReady = false
+    when {
+        playlist == null -> flowOf(emptyList())
+        playlist.smart -> (catalogue ?: libraryCatalogueFlow()).filter { it.loaded && !it.failed }.map { catalogue ->
+            val candidates = if (membershipReady && !catalogue.reset) catalogue.changedIds else catalogue.facets.keys + membership
+            for (id in candidates) {
+                val item = catalogue.facets[id]
+                val matches = item != null && playlist.matchesLibraryMedia(item, browseRule)
+                membership = if (matches) membership.add(id) else membership.remove(id)
+            }
+            membershipReady = true
+            membership
+        }.distinctUntilChanged().flatMapLatest { ids ->
+            database.query(Episode::class, "id IN $0", ids.toList()).orderedFlow(playlist.sortOrder,
+                decodeLibraryFilter(playlist.ruleBrowseFilter)?.scopeAlbum?.isNotBlank() == true)
+        }
+        else -> database.query(QueueEntry::class, "queueId == $0 SORT(position ASC)", id).asFlow()
+            .map { entries -> entries.list.map { it.episodeId } }.distinctUntilChanged().flatMapLatest { ids ->
+                if (ids.isEmpty()) flowOf(emptyList())
+                else database.query(Episode::class, "id IN $0", ids).asFlow(ac.mdiq.podcini.storage.library.episodeObservationKeys(playlist.sortOrder)).map { media ->
+                    val existing = media.list.map { it.id }.toSet()
+                    ac.mdiq.podcini.storage.library.OrderedEpisodes(media.list, ids.filter { it in existing }.toLongArray())
+                }
+            }
+    }
+}.flowOn(Dispatchers.Default)
 
 /** One atomic, repeatable migration. No files, media records, notes, or old connections are deleted. */
 fun migrateListeningLibrary(database: Realm = realm) {
     database.writeBlocking {
+        delete(query(QueueEntry::class, "queueId < $0", STAGED_QUEUE_BOUNDARY).find())
         val existingSession = query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()
         if (existingSession?.libraryModelVersion == 1) return@writeBlocking
         val queues = query(PlayQueue::class).find().toList()
@@ -134,7 +177,7 @@ fun migrateListeningLibrary(database: Realm = realm) {
 }
 
 internal fun MutableRealm.writeSessionEntries(ids: List<Long>, origins: List<Long> = emptyList()) {
-    ids.distinct().forEachIndexed { index, itemId ->
+    ids.forEachIndexed { index, itemId ->
         if (query(Episode::class, "id == $0", itemId).first().find() != null) copyToRealm(QueueEntry().apply {
             id = getEntityId(); queueId = LISTENING_QUEUE_ID; episodeId = itemId
             position = (index + 1L) * QUEUE_POSITION_DELTA; originPlaylistId = origins.getOrElse(index) { -1L }
@@ -142,55 +185,75 @@ internal fun MutableRealm.writeSessionEntries(ids: List<Long>, origins: List<Lon
     }
 }
 
-/** Snapshot visible order; browsing and editing saved playlists cannot mutate this sequence. */
-suspend fun replaceListeningQueue(items: List<Episode>, startId: Long, origin: String, playlistId: Long = -1L, continuous: Boolean = true) {
-    val index = items.indexOfFirst { it.id == startId }
-    if (index < 0) return
-    val chosen = items.drop(index).distinctBy { it.id }
-    // Player access must stay on the main thread, outside Realm's writer dispatcher.
-    val (currentId, currentPosition) = withContext(Dispatchers.Main.immediate) {
-        val player = theatres[0].mPlayerFlow.value
-        (player?.curMediaFlow?.value?.id ?: -1L) to (player?.getPosition()?.coerceAtLeast(0) ?: 0)
+/** Install visible order; a saved source playlist remains linked for subsequent edits. */
+suspend fun replaceListeningQueue(snapshot: PlaybackSnapshot, startId: Long, origin: String, playlistId: Long = -1L, continuous: Boolean = true) {
+    val installed = installPlaybackSnapshot(realm, snapshot, startId, origin, playlistId, continuous, chooseSave = ::askBeforeQueueSwitch) {
+        // Player APIs require main; queue construction and persistence do not.
+        withContext(Dispatchers.Main.immediate) {
+            val player = theatres[0].mPlayerFlow.value
+            (player?.curMediaFlow?.value?.id ?: -1L) to (player?.getPosition()?.coerceAtLeast(0) ?: 0)
+        }
     }
-    realm.write { snapshotListeningSession(chosen, origin, playlistId, continuous, currentId, currentPosition) }
-    curIndexInActQueue = -1
-    refreshListeningQueue()
+    if (!installed) throw kotlinx.coroutines.CancellationException("Playback selection unavailable")
+    withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main.immediate) {
+        curIndexInActQueue = -1
+        refreshListeningQueue()
+        val queue = actQueueFlow.value
+        if (queue.undoAvailable) queueSwitchNotices.tryEmit(queue.sessionGeneration)
+    }
 }
 
-internal fun MutableRealm.snapshotListeningSession(chosen: List<Episode>, origin: String, playlistId: Long, continuous: Boolean, currentId: Long, currentPosition: Int) {
-        val session = query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find() ?: return
-        val entries = query(QueueEntry::class, "queueId == $0 SORT(position ASC)", LISTENING_QUEUE_ID).find()
-        session.previousIds.clear(); session.previousIds.addAll(entries.map { it.episodeId })
-        session.previousOrigins.clear(); session.previousOrigins.addAll(entries.map { it.originPlaylistId })
-        session.previousName = session.originName
-        session.previousCurrentId = currentId
-        session.previousPosition = currentPosition
-        session.previousRepeat = session.repeatQueue; session.previousContinuous = session.playInSequence
-        session.undoAvailable = entries.isNotEmpty()
-        delete(entries)
-        // Remote previews join the same library identity without following their podcast.
-        chosen.forEach { item -> if (query(Episode::class, "id == $0", item.id).first().find() == null) copyToRealm(item) }
-        writeSessionEntries(chosen.map { it.id }, chosen.map { playlistId })
-        session.originName = origin; session.identity = "session"; session.playInSequence = continuous
-        session.repeatQueue = false; session.unshuffledIds.clear(); session.update()
-    }
 
 fun refreshListeningQueue() { realm.query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()?.let { actQueueFlow.value = it } }
 
-suspend fun undoListeningQueue(): Episode? {
-    var restoreId = -1L
-    realm.write {
-        val session = query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find() ?: return@write
-        if (!session.undoAvailable) return@write
-        delete(query(QueueEntry::class, "queueId == $0", LISTENING_QUEUE_ID).find())
-        writeSessionEntries(session.previousIds.toList(), session.previousOrigins.toList())
-        restoreId = session.previousCurrentId.takeIf { it in session.previousIds } ?: session.previousIds.firstOrNull() ?: -1
-        query(Episode::class, "id == $0", restoreId).first().find()?.let { if (restoreId == session.previousCurrentId) it.position = session.previousPosition }
-        session.originName = session.previousName; session.repeatQueue = session.previousRepeat; session.playInSequence = session.previousContinuous
-        session.undoAvailable = false; session.unshuffledIds.clear(); session.update()
+internal val queueSwitchNotices = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 1)
+
+suspend fun undoListeningQueue(expectedGeneration: Long? = null): Episode? = withContext(Dispatchers.IO) {
+    val session = realm.query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find() ?: return@withContext null
+    if (!session.undoAvailable || (expectedGeneration != null && expectedGeneration != session.sessionGeneration)) return@withContext null
+    val snapshot = PlaybackSnapshot.fromIds(session.previousIds)
+    val first = snapshot.ids.firstOrNull() ?: return@withContext null
+    val restoreId = session.previousCurrentId.takeIf { it in snapshot.ids } ?: first
+    val restore = ListeningRestore(session.previousOrigins.toList(), session.previousName, session.previousCurrentId,
+        session.previousPosition, session.previousRepeat, session.previousContinuous, session.updated, session.previousEntryIndex,
+        session.previousLinkedPlaylistId, session.previousPlaylistSourceIds.toList(), session.previousPlaylistExcludedIds.toSet(),
+        session.previousPlaylistOrderOverridden, session.previousUnshuffledIndices.toList())
+    if (!installPlaybackSnapshot(realm, snapshot, first, restore.name, -1L, restore.continuous, restore)) return@withContext null
+    withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main.immediate) { refreshListeningQueue() }
+    episodeById(restoreId)
+}
+
+internal suspend fun saveListeningPlaylist(name: String, temporary: Boolean, expectedGeneration: Long): PlayQueue = realm.write {
+    val session = query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()
+    check(session != null && session.sessionGeneration == expectedGeneration)
+    val entries = query(QueueEntry::class, "queueId == $0 SORT(position ASC)", LISTENING_QUEUE_ID).find().toList()
+    check(entries.isNotEmpty())
+    val playlist = copyToRealm(PlayQueue().apply {
+        id = getEntityId()
+        this.name = name
+        removeWhenFinished = temporary
+    })
+    val link = session.linkedPlaylistId == -1L
+    entries.forEach { source ->
+        copyToRealm(QueueEntry().apply {
+            id = getEntityId()
+            queueId = playlist.id
+            episodeId = source.episodeId
+            position = source.position
+            originPlaylistId = playlist.id
+        })
+        if (link) source.originPlaylistId = playlist.id
     }
-    refreshListeningQueue()
-    return episodeById(restoreId)
+    if (link) {
+        session.linkedPlaylistId = playlist.id
+        session.originName = name
+        session.playlistSourceIds.clear()
+        session.playlistSourceIds.addAll(entries.map { it.episodeId }.distinct())
+        session.playlistExcludedIds.clear()
+        session.playlistOrderOverridden = false
+        session.update()
+    }
+    playlist
 }
 
 suspend fun createPlaylist(name: String, items: List<Episode> = emptyList(), rules: PlayQueue? = null): PlayQueue {
@@ -216,18 +279,24 @@ suspend fun completePlaylistItem(itemId: Long, originPlaylistId: Long, database:
 }
 
 suspend fun shuffleListeningQueue() {
-    val current = theatres[0].mPlayerFlow.value?.curMediaFlow?.value?.id
+    val current = theatres[0].mPlayerFlow.value?.currentQueueEntryId?.value
     realm.write {
         val session = query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find() ?: return@write
         val entries = query(QueueEntry::class, "queueId == $0 SORT(position ASC)", LISTENING_QUEUE_ID).find()
-        val ids = entries.map { it.episodeId }
-        val order = if (session.unshuffledIds.isEmpty()) {
-            session.unshuffledIds.addAll(ids)
+        val ids = entries.map { it.id }
+        val order = if (session.unshuffledEntryIds.isEmpty()) {
+            session.unshuffledEntryIds.addAll(ids)
             val split = (ids.indexOf(current) + 1).coerceAtLeast(0)
             ids.take(split) + ids.drop(split).shuffled()
-        } else { val saved = session.unshuffledIds.toList(); session.unshuffledIds.clear(); saved.filter { it in ids } + ids.filter { it !in saved } }
-        val map = entries.associateBy { it.episodeId }
+        } else {
+            val saved = session.unshuffledEntryIds.toList(); session.unshuffledEntryIds.clear()
+            val prefix = ids.take((ids.indexOf(current) + 1).coerceAtLeast(0))
+            val past = prefix.toSet()
+            prefix + saved.filter { it in ids && it !in past } + ids.filter { it !in saved && it !in past }
+        }
+        val map = entries.associateBy { it.id }
         order.forEachIndexed { i, id -> map[id]?.position = (i + 1L) * QUEUE_POSITION_DELTA }
+        map[session.currentEntryId]?.let { session.currentEntryPosition = it.position }
         session.update()
     }
     refreshListeningQueue()

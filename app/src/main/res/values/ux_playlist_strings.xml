@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_playlist_manual">Manual</string>
+    <string name="ux_playlist_manual_hint">Choose the media yourself and arrange it in any order.</string>
+    <string name="ux_playlist_match">Text and creator</string>
+    <string name="ux_playlist_sources">Podcasts and sources</string>
+    <string name="ux_playlist_all_sources">All sources</string>
+    <string name="ux_playlist_selected_sources">Selected sources: %1$d</string>
+    <string name="ux_playlist_more_rules">Filter by creator or duration</string>
+    <string name="ux_playlist_tags_hint">Organize this playlist with tags</string>
+    <string name="ux_playlist_save_error">Could not save your playlist. Your changes are still here. Try again.</string>
+    <string name="ux_playlist_create">Create playlist</string>
+    <string name="ux_playlist_no_sources">No sources match your search.</string>
+    <string name="ux_playlist_smart_hint">Automatically include media matching all your rules.</string>
+    <string name="playlist_labels">Labels for this playlist</string>
+    <string name="playlist_no_rule_matches">No items match these rules</string>
+    <string name="playlist_change_rules_hint">Edit the playlist rules to include more of your library.</string>
+    <string name="playlist_add_items_hint">Open an item’s menu in your library and choose Add to playlist.</string>
+    <string name="playlist_queue_added">Added to the end of the listening queue.</string>
+</resources>

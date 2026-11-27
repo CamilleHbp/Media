@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="file_tags_save_new_in">Enregistrer les nouvelles étiquettes dans</string>
+    <string name="file_tags_tag_field">Étiquette</string>
     <string name="file_tags_genre">Genre</string>
     <string name="file_tags_mood">Humeur</string>
     <string name="file_tags_saved">Enregistré dans le fichier</string>
@@ -33,8 +35,8 @@
     <string name="file_tags_restore_warning">Remplacer le fichier actuel par sa sauvegarde originale vérifiée ? Les modifications effectuées après l’enregistrement interrompu seront remplacées.</string>
     <string name="file_tags_file_values">Tags actuels du fichier</string>
     <string name="file_tags_pending_values">Tags Podcini en attente</string>
-    <string name="file_tags_use_file">Utiliser les tags du fichier</string>
-    <string name="file_tags_use_pending">Utiliser les tags en attente</string>
+    <string name="file_tags_use_file">Utiliser les valeurs du fichier</string>
+    <string name="file_tags_use_pending">Utiliser les modifications en attente</string>
     <string name="file_tags_merge">Examiner les tags fusionnés</string>
     <string name="file_tags_split_legacy">Séparer les anciennes valeurs par virgules et points-virgules</string>
     <string name="file_tags_nested_legacy">Interpréter les barres obliques des tags personnalisés comme une hiérarchie</string>

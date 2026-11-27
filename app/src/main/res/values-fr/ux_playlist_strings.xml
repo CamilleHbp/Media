@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_playlist_manual">Manuelle</string>
+    <string name="ux_playlist_manual_hint">Choisissez les médias et organisez-les dans l’ordre de votre choix.</string>
+    <string name="ux_playlist_match">Texte et créateur</string>
+    <string name="ux_playlist_sources">Podcasts et sources</string>
+    <string name="ux_playlist_all_sources">Toutes les sources</string>
+    <string name="ux_playlist_selected_sources">Sources sélectionnées : %1$d</string>
+    <string name="ux_playlist_more_rules">Filtrer par créateur ou durée</string>
+    <string name="ux_playlist_tags_hint">Organiser cette liste avec des étiquettes</string>
+    <string name="ux_playlist_save_error">Impossible d’enregistrer la liste. Vos modifications sont conservées. Réessayez.</string>
+    <string name="ux_playlist_create">Créer la liste</string>
+    <string name="ux_playlist_no_sources">Aucune source ne correspond à votre recherche.</string>
+    <string name="ux_playlist_smart_hint">Inclure automatiquement les médias qui correspondent à toutes vos règles.</string>
+    <string name="playlist_labels">Étiquettes de cette playlist</string>
+    <string name="playlist_no_rule_matches">Aucun élément ne correspond à ces règles</string>
+    <string name="playlist_change_rules_hint">Modifiez les règles pour inclure d’autres éléments de votre bibliothèque.</string>
+    <string name="playlist_add_items_hint">Dans la bibliothèque, ouvrez le menu d’un élément et choisissez « Ajouter à une liste… ».</string>
+    <string name="playlist_queue_added">Ajout à la fin de la file d’écoute effectué.</string>
+</resources>

@@ -33,3 +33,5 @@ dependencyResolutionManagement {
 }
 
 include(":app")
+
+include(":macrobenchmark")

@@ -1,6 +1,6 @@
 # Android APK completion check
 
-After the last edit, run:
+After the final Android runtime input change, or an explicit rebuild request, run:
 
 ```sh
 sh scripts/rebuild-apks
@@ -31,21 +31,31 @@ Install or update the shared check and persistent instructions with
 and does not change their trust decisions.
 
 The installed copy at `~/.codex/scripts/android_build_gate.py` works across
-Android repositories. Optional `scripts/android-build.json` configures tasks,
+Android repositories. `scripts/android-build.json` configures tasks,
 required variants, extra Gradle arguments, and paths to signing property files.
 The default tasks are `assembleDebug` and `assembleRelease`.
 Root-level Gradle projects and an `android/` subproject are detected from either
-the repository root or a native source subdirectory. For nested projects such
-as Groceries, the source fingerprint also covers the surrounding web sources.
+the repository root or a native source subdirectory. Automatic enforcement
+requires explicit `source_globs` covering that application's Android inputs and
+shared runtime dependencies. Unrelated platforms, tests, documentation, and
+completion-tooling changes do not require application rebuilds.
 
-`UserPromptSubmit` records the source state and rebuild requests. `Stop` asks
-Codex to continue when edits or a rebuild request lack verified current APKs.
+`UserPromptSubmit` establishes a fresh source baseline for each real user task.
+Pre-existing edits do not carry a build requirement into a new task. Hook
+continuations, including tags with attributes, preserve the original baseline.
+Prompt wording alone never arms enforcement; explicit rebuild requests are
+performed using the build command above.
+
+`Stop` asks Codex to continue once when scoped input changes lack verified APKs.
+If verification is still unresolved on the next stop, it stops automatic retries
+with a visible warning. The pending requirement remains; this does not create a
+successful receipt or make stale APKs valid. Plan-mode hooks never request builds,
+including when another task edits the shared checkout.
 A genuine failed build can be reported only with `Android build blocked:` and
 the full path to that attempt's log. A read-only task with unchanged sources
-does not require a build. Explicit stop/pause requests and instructions not to
-build are respected. Interrupting the agent remains available normally.
+does not require a build. Interrupting the agent remains available normally.
 
-New hooks require one-time review and trust through Codex `/hooks` before they
+New or changed hooks require review and trust through Codex `/hooks` before they
 run. Do not modify trust hashes or bypass hook trust. Existing hook definitions
 are preserved when installing this check. Hook configuration is documented at
 <https://learn.chatgpt.com/docs/hooks>.
@@ -53,5 +63,5 @@ are preserved when installing this check. Hook configuration is documented at
 Run the regression checks with:
 
 ```sh
-python3 -m unittest discover -s scripts -p 'test_android_build_gate.py'
+python3 -m unittest discover -s scripts -p 'test_android_build_gate*.py'
 ```

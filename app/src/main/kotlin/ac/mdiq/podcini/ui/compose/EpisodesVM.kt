@@ -1,5 +1,14 @@
 package ac.mdiq.podcini.ui.compose
 
+import ac.mdiq.podcini.storage.library.episodeIdAt
+import ac.mdiq.podcini.storage.library.displayRow
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.compose.collectAsLazyPagingItems
+import ac.mdiq.podcini.storage.library.EpisodeSnapshotPagingSource
+import ac.mdiq.podcini.storage.database.appPrefsFlow
+
+import ac.mdiq.podcini.storage.database.LISTENING_QUEUE_ID
 import ac.mdiq.podcini.storage.model.displayName
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
@@ -21,6 +30,7 @@ import ac.mdiq.podcini.storage.database.addRemoteToMiscSyndicate
 import ac.mdiq.podcini.storage.database.addToAssQueue
 import ac.mdiq.podcini.storage.database.addToQueue
 import ac.mdiq.podcini.storage.database.deleteEpisodesWarnLocalRepeat
+import kotlinx.coroutines.flow.map
 import ac.mdiq.podcini.storage.database.realm
 import ac.mdiq.podcini.storage.database.runOnIOScope
 import ac.mdiq.podcini.storage.database.smartRemoveFromQueues
@@ -51,12 +61,9 @@ import ac.mdiq.podcini.utils.formatLargeInteger
 import ac.mdiq.podcini.utils.formatShortFileSize
 import ac.mdiq.podcini.utils.stripDateTimeLines
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +84,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.CircularProgressIndicator
@@ -86,6 +97,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -99,10 +111,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -174,36 +187,48 @@ enum class StatusRowMode {
     Normal, Comment, Tags, Todos;
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: Boolean = false, curQueue: PlayQueue? = null,
                       lazyListState: LazyListState = rememberLazyListState(), scrollToOnStart: Int = -1,
                       layoutMode: Int = LayoutMode.Normal.code,
-                      showCoverImage: Boolean = true, forceFeedImage: Boolean = false,
+                      showCoverImage: Boolean = true, forceFeedImage: Boolean = false, showSource: Boolean = true,
                       statusRowMode: StatusRowMode = StatusRowMode.Normal,
                       swipeActions: SwipeActions? = null,
                       refreshCB: (()->Unit)? = null, selectModeCB: ((Boolean)->Unit)? = null,
                       showActionButtons: Boolean = true, preferSingleAction: Boolean = false, showHighlights: Boolean = false,
                       actionButtonType: ButtonTypes? = null, actionButtonCB: (suspend (Episode, ButtonTypes)->Unit)? = null,
-                      headerContent: (@Composable () -> Unit)? = null) {
+                      fileManagementAllowed: Boolean = true,
+                      librarySelection: Boolean = false, selectionScope: Any? = null,
+                      selectionRequest: Int = 0, showSelectionControl: Boolean = true, onSelectionRequestHandled: () -> Unit = {},
+                      queueEntryIds: List<Long>? = null,
+                      headerContent: (@Composable () -> Unit)? = null, onFirstPage: (() -> Unit)? = null) {
 
-    var selectMode by remember { mutableStateOf(false) }
-    val selected = remember { mutableStateListOf<Episode>() }
+    val pageFlow = remember(ReferenceKey(episodes)) {
+        Pager(PagingConfig(pageSize = 50, initialLoadSize = 100, prefetchDistance = 25,
+            maxSize = 300, enablePlaceholders = true)) { EpisodeSnapshotPagingSource(realm, episodes) }.flow
+    }
+    val pagedRows = pageFlow.collectAsLazyPagingItems()
+    androidx.activity.compose.ReportDrawnWhen { pagedRows.loadState.refresh is androidx.paging.LoadState.NotLoading }
+    LaunchedEffect(pagedRows.loadState.refresh, onFirstPage) {
+        if (pagedRows.loadState.refresh is androidx.paging.LoadState.NotLoading) {
+            androidx.compose.runtime.withFrameNanos { }
+            onFirstPage?.invoke()
+        }
+    }
+    var selectionHeight by remember { mutableStateOf(56.dp) }
+    val selectionDensity = androidx.compose.ui.platform.LocalDensity.current
+    var selectMode by remember(selectionScope) { mutableStateOf(false) }
+    val selected = remember(selectionScope) { EpisodeSelection() }
     val scope = rememberCoroutineScope()
-    var longPressIndex by remember { mutableIntStateOf(-1) }
+    var longPressIndex by remember(selectionScope) { mutableIntStateOf(-1) }
     val context by rememberUpdatedState(LocalContext.current)
     val activeQueue by actQueueFlow.collectAsStateWithLifecycle()
+    val listPrefs by appPrefsFlow!!.collectAsStateWithLifecycle()
     
     
     val localTime = remember { nowInMillis() }
 
-    fun multiSelectCB(index: Int, aboveOrBelow: Int): List<Episode> {
-        return when (aboveOrBelow) {
-            0 -> episodes
-            -1 -> if (index < episodes.size) episodes.subList(0, index+1) else episodes
-            1 -> if (index < episodes.size) episodes.subList(index, episodes.size) else episodes
-            else -> listOf()
-        }
-    }
 
     var leftSwipeCB: ((Episode)->Unit)? = null
     var rightSwipeCB: ((Episode)->Unit)? = null
@@ -225,6 +250,19 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
 
     var showChooseRatingDialog by remember { mutableStateOf(false) }
     var showAddCommentDialog by remember { mutableStateOf(false) }
+    var metadataIds by remember { mutableStateOf<List<Long>?>(null) }
+    var selectionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    LaunchedEffect(selectionRequest) {
+        if (selectionRequest > 0) {
+            if (!selectMode) {
+                selectionJob?.cancel()
+                selected.clear(); longPressIndex = -1; selectMode = true; selectModeCB?.invoke(true)
+            }
+            onSelectionRequestHandled()
+        }
+    }
+    DisposableEffect(selectionScope) { onDispose { selectionJob?.cancel() } }
+    BackHandler(enabled = selectMode) { selectionJob?.cancel(); selected.clear(); selectMode = false; selectModeCB?.invoke(false) }
     var showEditTagsDialog by remember { mutableStateOf(false) }
     var showIgnoreDialog by remember { mutableStateOf(false) }
     var futureState by remember { mutableStateOf(EpisodeState.UNSPECIFIED) }
@@ -253,9 +291,10 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
         if (showAddCommentDialog) {
             var editCommentText by remember { mutableStateOf(TextFieldValue("") ) }
             CommentEditingDialog(textState = editCommentText, autoSave = false, onTextChange = { editCommentText = it }, onDismiss = { showAddCommentDialog = false },
-                onSave = { runOnIOScope { for (e in selected) upsert(e) { it.addComment(editCommentText.text) } } })
+                onSave = { val items = selected.frozen(); runOnIOScope { ac.mdiq.podcini.storage.database.updateEpisodeBatches(items, { it.addComment(editCommentText.text) }) } })
         }
-        if (showEditTagsDialog) MediaTagsDialog(selected.map { it.id }) { showEditTagsDialog = false }
+        metadataIds?.let { ids -> BulkMetadataDialog(ids) { metadataIds = null } }
+        if (showEditTagsDialog) MediaTagsDialog(selected.ids().toList()) { showEditTagsDialog = false }
         if (showPlayStateDialog) PlayStateDialog(selected, onDismiss = { showPlayStateDialog = false }, futureCB = { futureState = it }, ignoreCB = { showIgnoreDialog = true })
         if (showPutToQueueDialog) PutToQueueDialog(selected) { showPutToQueueDialog = false }
         if (showShelveDialog) ShelveDialog(selected) { showShelveDialog = false }
@@ -268,7 +307,7 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
 
     OpenDialogs()
 
-    DisposableEffect(episodeForInfo) {
+    DisposableEffect(episodeForInfo?.id) {
         if (episodeForInfo != null) handleBackSubScreens.add(TAG)
         else handleBackSubScreens.remove(TAG)
         onDispose { handleBackSubScreens.remove(TAG) }
@@ -305,8 +344,6 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
             if (episodes.size > 5 && lifecycleState >= Lifecycle.State.RESUMED && scrollToOnStart >= 0) lazyListState.scrollToItem(scrollToOnStart)
         }
 
-        val swipeVelocityThreshold = 1500f
-        val swipeDistanceThreshold = with(LocalDensity.current) { 100.dp.toPx() }
         val useFeedImage = remember(feed?.useEpisodeImage) { feed?.useFeedImage() == true }
 
         val titleMaxLines = if (layoutMode == LayoutMode.Normal.code) { if (statusRowMode == StatusRowMode.Comment) 1 else 2 } else 3
@@ -314,7 +351,9 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
         val imageWidth = if (layoutMode == LayoutMode.WideImage.code) 150.dp else 56.dp
         val imageHeight = if (layoutMode == LayoutMode.WideImage.code) 100.dp else 56.dp
 
-        val downloadStates by downloadStatesFlow.collectAsStateWithLifecycle()
+        val downloadQueue by ac.mdiq.podcini.sourcing.download.DownloadQueue.entries.collectAsStateWithLifecycle()
+        val downloadsById = remember(downloadQueue) { downloadQueue.associateBy { it.id } }
+        val downloadsByUrl = remember(downloadQueue) { downloadQueue.associateBy { it.url } }
         val player0 by theatres[0].mPlayerFlow.collectAsStateWithLifecycle()
         val player1 by theatres[1].mPlayerFlow.collectAsStateWithLifecycle()
         val statusSimple0 by player0?.statusSimpleFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(PlayerStatusSimple.OTHER) }
@@ -322,106 +361,123 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
         val curMedia0 by player0?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
         val curMedia1 by player1?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
 
+        val currentEntry by player0?.currentQueueEntryId?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(0L) }
         //        Logd(TAG) { "outside of LazyColumn" }
-        LazyColumn(state = lazyListState, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (headerContent != null) item(key = "library-header") { headerContent() }
-            items(items = episodes, key = { it.id }) { episode_ ->
-                val episode = when (episode_.id) {
-                    curMedia0?.id -> curMedia0 ?: episode_
-                    curMedia1?.id -> curMedia1 ?: episode_
-                    else -> episode_
+        CompositionLocalProvider(LocalEpisodeRowPainters provides rememberEpisodeRowPainters()) {
+        LazyColumn(state = lazyListState, modifier = Modifier.fillMaxSize().padding(top = if (selectMode) selectionHeight else 0.dp).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (headerContent != null) item(key = "library-header", contentType = "header") { headerContent() }
+            if (librarySelection && showSelectionControl && !selectMode && episodes.isNotEmpty()) item(key = "select-media") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    SelectionIconAction(Icons.Default.Check, stringResource(R.string.bulk_select_items), onClick = {
+                        selected.clear(); longPressIndex = -1; selectMode = true; selectModeCB?.invoke(true)
+                    })
                 }
-                val actionButton by remember(episode.id, preferSingleAction) { mutableStateOf(when {
-                    preferSingleAction -> ActionButton(episode, feed = feed, preferSingle = preferSingleAction)
-                    actionButtonType != null -> ActionButton(episode, feed = feed, typeInit = actionButtonType)
-                    else -> ActionButton(episode)
-                }) }
-                var showAltActionsDialog by remember(episode.id) { mutableStateOf(false) }
-                var isSelected by remember(episode.id, selectMode, selected.size) { mutableStateOf( selectMode && episode in selected ) }
+            }
+            items(count = episodes.size, key = { queueEntryIds?.getOrNull(it) ?: episodes.episodeIdAt(it) }, contentType = { "episode" }) { index ->
+                val id = episodes.episodeIdAt(index)
+                val loaded = (if (index < pagedRows.itemCount) pagedRows[index] else null)?.takeIf { it.id == id }
+                var previous by remember(id) { mutableStateOf<ac.mdiq.podcini.storage.library.EpisodeRow?>(null) }
+                if (loaded != null && previous != loaded) androidx.compose.runtime.SideEffect { previous = loaded }
+                val row = loaded ?: previous
+                if (row == null) {
+                    Spacer(Modifier.fillMaxWidth().height(100.dp))
+                    return@items
+                }
+                val entryId = queueEntryIds?.getOrNull(index)
+                val active = when (row.id) { curMedia0?.id -> curMedia0; curMedia1?.id -> curMedia1; else -> null }
+                val episode by lazy { active ?: episodes[index] }
+                val download = downloadsById[row.id] ?: downloadsByUrl[row.downloadUrl]
+                val actionButton = remember(row.id, entryId, preferSingleAction, actionButtonType) {
+                    lazy { ActionButton(episode, feed = feed, preferSingle = preferSingleAction,
+                        typeInit = actionButtonType?.takeUnless { it == ButtonTypes.NULL } ?: ButtonTypes.PLAY).apply { queueEntryId = entryId } }
+                }
+                val isSelected = selectMode && selected.containsId(row.id)
                 fun toggleSelected(e: Episode) {
-                    isSelected = !isSelected
-                    if (isSelected) selected.add(e)
-                    else selected.remove(e)
+                    selectionJob?.cancel()
+                    if (!selected.containsId(e.id)) selected.add(e, episodes, index)
+                    else selected.deselect(e.id)
+                    longPressIndex = index
                 }
 
-                val velocityTracker = remember { VelocityTracker() }
-                val offsetX = remember(episode.id) { Animatable(0f) }
-
-                Box(modifier = Modifier.fillMaxWidth().pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { velocityTracker.resetTracking() },
-                        onHorizontalDrag = { change, dragAmount ->
-//                            Logd(TAG) { "detectHorizontalDragGestures onHorizontalDrag $dragAmount" }
-                            if (abs(dragAmount) > 4) {
-                                velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                scope.launch { offsetX.snapTo(offsetX.value + dragAmount) }
-                            }
-                        },
-                        onDragEnd = {
-//                            Logd(TAG) { "detectHorizontalDragGestures onDragEnd" }
-                            scope.launch {
-                                val velocity = velocityTracker.calculateVelocity().x
-                                val distance = offsetX.value
-//                                Logd(TAG) { "detectHorizontalDragGestures velocity: $velocity distance: $distance" }
-                                val shouldSwipe = abs(distance) > swipeDistanceThreshold && abs(velocity) > swipeVelocityThreshold
-                                if (shouldSwipe) {
-                                    if (distance > 0) rightSwipeCB?.invoke(episode)
-                                    else leftSwipeCB?.invoke(episode)
-                                }
-                                offsetX.animateTo(targetValue = 0f, animationSpec = tween(300))
-                            }
-                        },
-                    )
-                }.offset { IntOffset(offsetX.value.roundToInt(), 0) }) {
-                    ArchiveEpisodeRow(
-                        episode = episode, button = actionButton,
-                        playing = (curMedia0?.id == episode.id && statusSimple0 == PlayerStatusSimple.PLAYING) || (curMedia1?.id == episode.id && statusSimple1 == PlayerStatusSimple.PLAYING),
-                        current = curMedia0?.id == episode.id || curMedia1?.id == episode.id,
+                EpisodeSwipeRow(enabled = swipeActions != null && !selectMode, onSwipe = { right ->
+                    if (right) rightSwipeCB?.invoke(episode) else leftSwipeCB?.invoke(episode)
+                }) {
+                    PagedEpisodeRow(
+                        row = active?.displayRow() ?: row, resolveEpisode = { episode }, resolveButton = { actionButton.value }, fileManagementAllowed = fileManagementAllowed, playlist = curQueue,
+                        completionPercent = listPrefs.completionPercent, queueEntryId = entryId,
+                        playing = (entryId == null || entryId == currentEntry) && ((curMedia0?.id == row.id && statusSimple0 == PlayerStatusSimple.PLAYING) || (curMedia1?.id == row.id && statusSimple1 == PlayerStatusSimple.PLAYING)),
+                        current = (entryId == null || entryId == currentEntry) && (curMedia0?.id == row.id || curMedia1?.id == row.id),
                         selected = isSelected, selecting = selectMode, isExternal = isExternal,
-                        statusMode = statusRowMode, showActions = showActionButtons, showHighlights = showHighlights,
-                        downloadProgress = downloadStates[episode.downloadUrl]?.activeProgress,
+                        statusMode = statusRowMode, showActions = showActionButtons, showHighlights = showHighlights, showSource = showSource,
+                        downloadProgress = download?.progress,
+                        downloadQueued = download?.let { it.progress == null } == true,
                         onOpen = { if (selectMode) toggleSelected(episode) else episodeForInfo = episode },
                         onSelect = {
+                            selectionJob?.cancel()
+                            if (selectMode && longPressIndex >= 0 && longPressIndex != index) {
+                                val start = minOf(longPressIndex, index)
+                                val end = maxOf(longPressIndex, index) + 1
+                                selectionJob = scope.launch { selected.selectRange(episodes, start, end) }
+                            } else {
+                                if (!selected.containsId(row.id)) selected.add(episode, episodes, index)
+                                longPressIndex = index
+                            }
                             selectMode = true
                             selectModeCB?.invoke(true)
-                            if (episode !in selected) selected.add(episode)
-                            longPressIndex = episodes.indexOfFirst { it.id == episode.id }
                         },
                         onAction = { item, type ->
                             if (actionButtonCB != null) actionButtonCB(item, type)
-                            else if (curQueue == null) ac.mdiq.podcini.storage.database.replaceListeningQueue(episodes, item.id, item.feed?.title.orEmpty())
+                            else if (curQueue == null) ac.mdiq.podcini.storage.database.replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(episodes), item.id, item.feed?.title.orEmpty())
                         }
                     )
                 }
             }
         }
-        if (selectMode) {
-            Row(modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        }
+        val anchor = longPressIndex.takeIf { it in episodes.indices }
+        fun selectRange(start: Int, end: Int) {
+            selectionJob?.cancel()
+            selectionJob = scope.launch { selected.selectRange(episodes, start, end) }
+        }
+        val above: (() -> Unit)? = anchor?.let { { selectRange(0, it + 1) } }
+        val below: (() -> Unit)? = anchor?.let { { selectRange(it, episodes.size) } }
+        if (selectMode && librarySelection) {
+            LibrarySelectionBar(selected.size,
+                onClose = { selectionJob?.cancel(); selected.clear(); selectMode = false; selectModeCB?.invoke(false) },
+                onAll = { selectionJob?.cancel(); selectionJob = scope.launch { selected.selectRange(episodes, 0, episodes.size) } },
+                onNone = { selectionJob?.cancel(); selected.clear() },
+                onMetadata = { metadataIds = selected.ids().toList() }, onTags = { showEditTagsDialog = true },
+                allSelected = selected.size == episodes.size,
+                onAbove = above, onBelow = below,
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                    .onSizeChanged { selectionHeight = with(selectionDensity) { it.height.toDp() } })
+        }
+        if (selectMode && !librarySelection) {
+            Row(modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth().onSizeChanged { selectionHeight = with(selectionDensity) { it.height.toDp() } }.background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                SelectionIconAction(Icons.Default.Close, stringResource(R.string.archive_selection_done), onClick = {
+                    selectionJob?.cancel(); selected.clear(); selectMode = false; selectModeCB?.invoke(false)
+                })
                 Text(stringResource(R.string.archive_selected_count, selected.size), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                var selectionMenu by remember { mutableStateOf(false) }
-                Box {
-                    TextButton(onClick = { selectionMenu = true }) { Text(stringResource(R.string.archive_select)) }
-                    DropdownMenu(expanded = selectionMenu, onDismissRequest = { selectionMenu = false }) {
-                        listOf(-1 to R.string.archive_select_above, 1 to R.string.archive_select_below, 0 to R.string.archive_select_all).forEach { (direction, label) ->
-                            DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
-                                selected.clear()
-                                val custom = multiSelectCB(longPressIndex, direction)
-                                if(custom.isNotEmpty()) selected.addAll(custom)
-                                else selected.addAll(when(direction) { -1 -> episodes.take((longPressIndex + 1).coerceAtLeast(0)); 1 -> episodes.drop(longPressIndex.coerceAtLeast(0)); else -> episodes })
-                                selectionMenu = false
-                            })
-                        }
-                    }
-                }
-                TextButton(onClick = { selected.clear(); selectMode = false; selectModeCB?.invoke(false) }) { Text(stringResource(R.string.archive_selection_done)) }
+                SelectionIconAction(Icons.Default.Check, stringResource(if (selected.size == episodes.size) R.string.bulk_select_none else R.string.archive_select_all), onClick = {
+                    selectionJob?.cancel()
+                    if (selected.size == episodes.size) selected.clear()
+                    else selectionJob = scope.launch { selected.selectRange(episodes, 0, episodes.size) }
+                })
+                SelectionRangeMenu(
+                    onNone = if (selected.isNotEmpty() && selected.size < episodes.size) {
+                        { selectionJob?.cancel(); selected.clear() }
+                    } else null,
+                    onAbove = above, onBelow = below)
                 @Composable
                 fun EpisodeSpeedDial(modifier: Modifier = Modifier) {
+                    val listeningIds by remember(activeQueue.id) {
+                        realm.query(ac.mdiq.podcini.storage.model.QueueEntry::class, "queueId == $0", activeQueue.id)
+                            .asFlow().map { change -> change.list.map { it.episodeId }.toSet() }
+                    }.collectAsStateWithLifecycle(initialValue = emptySet())
                     var isExpanded by remember { mutableStateOf(false) }
-                    val bgColor = MaterialTheme.colorScheme.tertiaryContainer
-                    val fgColor = remember { complementaryColorOf(bgColor) }
                     fun onSelected() {
                         isExpanded = false
-                        selectModeCB?.invoke(selectMode)
+                        selectModeCB?.invoke(false)
                         selectMode = false
                     }
                     val options = mutableListOf<@Composable () -> Unit>(
@@ -483,7 +539,7 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
                         }) {
                             Icon(imageVector = ImageVector.vectorResource(id = R.drawable.ic_playlist_play), contentDescription = stringResource(R.string.enqueue))
                             Text(stringResource(id = R.string.add_to_queue)) } },
-                        { if (!isExternal) Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.clickable {
+                        { if (!isExternal && listeningIds.any(selected::containsId)) Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.clickable {
                             onSelected()
                             runOnIOScope { for (e in selected) smartRemoveFromQueues(e) }
                         }) {
@@ -491,18 +547,18 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
                             Text(stringResource(id = R.string.remove_from_all_queues)) } }
                     )
                     if (selected.isNotEmpty()) {
-                        if (curQueue != null && !isExternal) {
+                        if (curQueue != null && curQueue.id != LISTENING_QUEUE_ID && !curQueue.smart && !isExternal) {
                             options.add {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.clickable {
                                     onSelected()
                                     runOnIOScope { for (e in selected) smartRemoveFromQueues(e, listOf(curQueue)) }
                                 }) {
                                     Icon(imageVector = ImageVector.vectorResource(id = R.drawable.ic_playlist_remove), contentDescription = stringResource(R.string.remove_from_cur_queue))
-                                    Text(stringResource(id = R.string.remove_from_cur_queue))
+                                    Text(stringResource(R.string.playlist_remove_named, curQueue.displayName))
                                 }
                             }
                         }
-                        if (!isExternal) options.add {
+                        if (!isExternal && fileManagementAllowed) options.add {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.clickable {
                                 onSelected()
                                 runOnIOScope {
@@ -592,7 +648,7 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
                     if (isExpanded) CommonPopupCard(onDismiss = { isExpanded = false }) {
                         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { options.forEachIndexed { _, entry -> entry() } }
                     }
-                    FloatingActionButton(containerColor = bgColor, contentColor = fgColor, onClick = { isExpanded = !isExpanded }) { Icon(Icons.Filled.Menu, "Menu") }
+                    SelectionIconAction(Icons.Default.Edit, stringResource(R.string.ux_selection_actions), enabled = selected.isNotEmpty(), onClick = { isExpanded = !isExpanded })
                 }
                 EpisodeSpeedDial(modifier = Modifier.padding(start = 16.dp))
             }

@@ -1,5 +1,6 @@
 package ac.mdiq.podcini.playback
 
+import kotlinx.coroutines.CancellationException
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.PodciniApp.Companion.appMainScope
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
@@ -7,7 +8,6 @@ import ac.mdiq.podcini.storage.database.availableLocalLocation
 import ac.mdiq.podcini.storage.database.availableRemoteLocation
 import ac.mdiq.podcini.storage.database.libraryKind
 import ac.mdiq.podcini.storage.database.completePlaylistItem
-import ac.mdiq.podcini.storage.model.nextListeningId
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.playback.PlaybackService.Companion.isCasting
 import ac.mdiq.podcini.playback.PlaybackService.Companion.playbackService
@@ -22,13 +22,11 @@ import ac.mdiq.podcini.storage.database.appAttribsFlow
 import ac.mdiq.podcini.storage.database.appPrefsFlow
 import ac.mdiq.podcini.storage.database.checkAndMarkDuplicates
 import ac.mdiq.podcini.storage.database.createSynthetic
-import ac.mdiq.podcini.storage.database.curIndexInActQueue
 import ac.mdiq.podcini.storage.database.deleteMedia
 import ac.mdiq.podcini.storage.database.episodeById
 import ac.mdiq.podcini.storage.database.feedsMap
 import ac.mdiq.podcini.storage.database.queuesLive
 import ac.mdiq.podcini.storage.database.realm
-import ac.mdiq.podcini.storage.database.removeFromAllQueues
 import ac.mdiq.podcini.storage.database.runOnIOScope
 import ac.mdiq.podcini.storage.database.sleepPrefs
 import ac.mdiq.podcini.storage.database.upsert
@@ -223,9 +221,23 @@ abstract class MediaPlayerBase {
     }
 
     private var playlistOriginId: Long = -1L
+    val currentQueueEntryId = MutableStateFlow(0L)
+
+    fun selectQueueEntry(entryId: Long) {
+        val entry = actQueueFlow.value.entries.firstOrNull { it.id == entryId } ?: return
+        currentQueueEntryId.value = entry.id
+        playlistOriginId = entry.originPlaylistId
+        upsertBlk(actQueueFlow.value) {
+            it.currentEntryId = entry.id
+            it.currentEntryPosition = entry.position
+        }
+    }
 
     fun refreshPlaylistOrigin() {
-        playlistOriginId = actQueueFlow.value.entries.firstOrNull { it.episodeId == curMediaFlow.value?.id }?.originPlaylistId ?: -1L
+        val queue = realm.query(ac.mdiq.podcini.storage.model.PlayQueue::class, "id == $0", actQueueFlow.value.id).first().find() ?: return
+        val entry = queue.entries.firstOrNull { it.id == queue.currentEntryId && it.episodeId == curMediaFlow.value?.id }
+            ?: queue.entries.firstOrNull { it.episodeId == curMediaFlow.value?.id }
+        if (entry != null) selectQueueEntry(entry.id)
     }
 
     fun setAsCurMedia(episode: Episode?) {
@@ -246,8 +258,8 @@ abstract class MediaPlayerBase {
             episode_ != null -> {
                 bitrateFlow.value = 0
                 resolutionFlow.value = ""
-                playlistOriginId = actQueueFlow.value.entries.firstOrNull { it.episodeId == episode_.id }?.originPlaylistId ?: -1L
                 curMediaFlow.value = episode_
+                refreshPlaylistOrigin()
                 curClient = clientByEpisode(episode_)
                 setAudioStream()
                 useVCodex = null
@@ -265,6 +277,13 @@ abstract class MediaPlayerBase {
             }
             else -> {
                 curMediaFlow.value = null
+                val finishedEntryId = currentQueueEntryId.value
+                if (finishedEntryId != 0L) realm.writeBlocking {
+                    query(ac.mdiq.podcini.storage.model.PlayQueue::class, "id == $0", actQueueFlow.value.id).first().find()?.let {
+                        if (it.currentEntryId == finishedEntryId) it.currentEntryId = 0L
+                    }
+                }
+                currentQueueEntryId.value = 0L
                 saveCurState()
             }
         }
@@ -280,7 +299,10 @@ abstract class MediaPlayerBase {
         status = newStatus
         if (newStatus == PlayerStatus.ERROR) playbackErrorFlow.value = true
         if (newStatus in listOf(PlayerStatus.ERROR, PlayerStatus.PREPARED, PlayerStatus.PLAYING)) loadingFlow.value = false
-        if (newStatus == PlayerStatus.PLAYING) playbackErrorFlow.value = false
+        if (newStatus == PlayerStatus.PLAYING) {
+            playbackErrorFlow.value = false
+            if (media != null) ac.mdiq.podcini.lyrics.LyricsRepository.playing(playerId, media)
+        }
         statusSimpleFlow.value = PlayerStatusSimple.fromStatus(status)
 
         //        currentMediaType = mediaType
@@ -429,7 +451,7 @@ abstract class MediaPlayerBase {
     open fun createNativePlayer() {}
 
     @Throws(IllegalArgumentException::class, IllegalStateException::class)
-    protected abstract fun prepareDataSource(sameMedia: Boolean = false, audioOnly: Boolean = false)
+    protected abstract suspend fun prepareDataSource(sameMedia: Boolean = false, audioOnly: Boolean = false)
 
     protected abstract fun prepareDataSource(mediaUrl: String, user: String?, password: String?)
 
@@ -444,7 +466,7 @@ abstract class MediaPlayerBase {
     }
 
 
-    fun prepareMedia(playable: Episode, streaming: Boolean, startWhenPrepared: Boolean, prepareImmediately: Boolean, audioOnly: Boolean = false, forceReset: Boolean = false, doPostPlayback: Boolean = true, repeatItem: Boolean = false) {
+    fun prepareMedia(playable: Episode, streaming: Boolean, startWhenPrepared: Boolean, prepareImmediately: Boolean, audioOnly: Boolean = false, forceReset: Boolean = false, doPostPlayback: Boolean = true, repeatItem: Boolean = false, queueEntryId: Long? = null) {
         Logd(TAG) { "prepareMedia statusFlow=${status} stream=$streaming startWhenPrepared=$startWhenPrepared prepareImmediately=$prepareImmediately forceReset=$forceReset ${playable.getEpisodeTitle()} " }
 //        showStackTrace()
         if (!forceReset && playable.id == prevMedia?.id && isPlaying) {
@@ -473,6 +495,7 @@ abstract class MediaPlayerBase {
         Logd(TAG) { "prepareMedia preparing for playable:${playable.id} ${playable.getEpisodeTitle()}" }
         if (playable.playState < EpisodeState.PROGRESS.code) runOnIOScope { upsert(playable) { it.setPlayState(EpisodeState.PROGRESS) } }
         val sameMedia = playable.id == curMediaFlow.value?.id
+        if (queueEntryId != null) selectQueueEntry(queueEntryId)
         setAsCurMedia(playable)
         if (forceReset) {
             curMediaFlow.value = playable
@@ -508,15 +531,17 @@ abstract class MediaPlayerBase {
                     handlePlayerStatus(PlayerStatus.INITIALIZED, curMediaFlow.value)
                     if (prepareImmediately) prepareInitialized()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: IOException) {
-                LogsFor(TAG, curMediaFlow.value?.id, e, "prepareMedia failed ${e.localizedMessage ?: ""}")
+                ac.mdiq.podcini.utils.UserError.Playback.report(TAG, "prepareMedia failed ${e.localizedMessage ?: ""}", cause = e, episodeId = curMediaFlow.value?.id)
                 withContext(Dispatchers.Main) { handlePlayerStatus(PlayerStatus.ERROR, curMediaFlow.value) }
             } catch (e: IllegalStateException) {
-                LogsFor(TAG, curMediaFlow.value?.id, e, "prepareMedia failed ${e.localizedMessage ?: ""}")
+                ac.mdiq.podcini.utils.UserError.Playback.report(TAG, "prepareMedia failed ${e.localizedMessage ?: ""}", cause = e, episodeId = curMediaFlow.value?.id)
                 withContext(Dispatchers.Main) { handlePlayerStatus(PlayerStatus.ERROR, curMediaFlow.value) }
             } catch (e: Throwable) {
                 withContext(Dispatchers.Main) { handlePlayerStatus(PlayerStatus.ERROR, curMediaFlow.value) }
-                LogsFor(TAG, curMediaFlow.value?.id, e, "setDataSource error: [${e.localizedMessage}]")
+                ac.mdiq.podcini.utils.UserError.Playback.report(TAG, "setDataSource error: [${e.localizedMessage}]", cause = e, episodeId = curMediaFlow.value?.id)
             } finally { }
         }
     }
@@ -617,6 +642,7 @@ abstract class MediaPlayerBase {
     open fun setSkipSilence() {}
 
     fun setRepeat(repeat: Boolean) {
+        shouldRepeatFlow.value = repeat
         castPlayer?.repeatMode = if (repeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
 
@@ -626,17 +652,18 @@ abstract class MediaPlayerBase {
 
     internal abstract fun notifyWidget()
 
-    private fun getNextInQueue(manualAdvance: Boolean = false): Episode? {
-        val queue = actQueueFlow.value
-        val ids = queue.entries.map { it.episodeId }
-        val next = if (curMediaFlow.value?.id !in ids && curIndexInActQueue >= 0) {
-            val index = curIndexInActQueue; curIndexInActQueue = -1
-            if (!queue.playInSequence && !manualAdvance) null else ids.getOrNull(index) ?: ids.firstOrNull()?.takeIf { queue.repeatQueue }
-        } else nextListeningId(ids, curMediaFlow.value?.id, queue.playInSequence, queue.repeatQueue, manualAdvance)
-        return next?.let { episodeById(it) }
+    private fun getNextInQueue(): ac.mdiq.podcini.storage.model.QueueEntry? {
+        val queue = realm.query(ac.mdiq.podcini.storage.model.PlayQueue::class, "id == $0", actQueueFlow.value.id).first().find() ?: return null
+        val entries = queue.entries
+        val index = entries.indexOfFirst { it.id == currentQueueEntryId.value }
+        val repeatStart = entries.firstOrNull {
+            queue.linkedPlaylistId == -1L || it.originPlaylistId != queue.linkedPlaylistId || it.episodeId in queue.playlistSourceIds
+        }?.takeIf { queue.repeatQueue }
+        return if (index >= 0) entries.getOrNull(index + 1) ?: repeatStart
+        else entries.firstOrNull { it.position > queue.currentEntryPosition } ?: repeatStart
     }
 
-    internal fun endPlayback(hasEnded: Boolean, wasSkipped: Boolean, shouldContinue: Boolean = true, manualAdvance: Boolean = false) {
+    internal fun endPlayback(hasEnded: Boolean, wasSkipped: Boolean, shouldContinue: Boolean = true) {
         showStackTrace()
         if (curMediaFlow.value == null) {
             Logd(TAG) { "endPlayback curMediaFlow.value is null, return" }
@@ -660,8 +687,9 @@ abstract class MediaPlayerBase {
         when {
             shouldContinue -> {
                 // Load next episode if previous episode was in the queue and if there is an episode in the queue left.
-                // Start playback immediately if continuous playback is enabled
-                val nextMedia = getNextInQueue(manualAdvance)
+                // Continue in queue order until the queue ends.
+                val nextEntry = getNextInQueue()
+                val nextMedia = nextEntry?.let { episodeById(it.episodeId) }
                 if (nextMedia == null) {
                     onPostPlayback(currentMedia, hasEnded, wasSkipped, false)
                     stopPlayer()
@@ -681,6 +709,7 @@ abstract class MediaPlayerBase {
                             playbackErrorFlow.value = true
                             loadingFlow.value = false
                             onPostPlayback(currentMedia, hasEnded, wasSkipped, false)
+                            selectQueueEntry(nextEntry!!.id)
                             setAsCurMedia(nextMedia)
                             handlePlayerStatus(PlayerStatus.ERROR, nextMedia)
                             return
@@ -688,8 +717,11 @@ abstract class MediaPlayerBase {
                     }
                     onPostPlayback(currentMedia, hasEnded, wasSkipped, true)
                     val next = episodeById(nextMedia.id) ?: nextMedia
-                    val toPlay = if (next.libraryKind == "music") upsertBlk(next) { it.position = 0 } else next
-                    prepareMedia(playable = toPlay, streaming = needStreaming, startWhenPrepared = wasPlayng, prepareImmediately = wasPlayng, doPostPlayback = false, forceReset = nextMedia.id == currentMedia.id)
+                    val queueEntries = actQueueFlow.value.entries
+                    val repeated = queueEntries.takeWhile { it.id != nextEntry!!.id }.any { it.episodeId == next.id } ||
+                        queueEntries.indexOfFirst { it.id == nextEntry!!.id } <= queueEntries.indexOfFirst { it.id == currentQueueEntryId.value }
+                    val toPlay = if (next.libraryKind == "music" || repeated) upsertBlk(next) { it.position = 0 } else next
+                    prepareMedia(playable = toPlay, streaming = needStreaming, startWhenPrepared = wasPlayng, prepareImmediately = wasPlayng, doPostPlayback = false, forceReset = nextMedia.id == currentMedia.id, queueEntryId = nextEntry!!.id)
                     if (widgetId.isNotEmpty()) notifyWidget()
                 }
             }
@@ -716,7 +748,7 @@ abstract class MediaPlayerBase {
 //        in first second of playback, ignoring skip
         if (!force && getPosition() < 1000) return
         isSkipping = true
-        endPlayback(hasEnded = false, wasSkipped = force || !shouldRepeatFlow.value, manualAdvance = force)
+        endPlayback(hasEnded = false, wasSkipped = force || !shouldRepeatFlow.value)
     }
 
     protected fun positionWithRewind(currentPosition: Int, lastPlayedTime: Long): Int {
@@ -771,6 +803,9 @@ abstract class MediaPlayerBase {
     private fun onPostPlayback(playable: Episode, ended: Boolean, skipped: Boolean, playingNext: Boolean) {
         Logd(TAG) { "onPostPlayback(): ended=$ended skipped=$skipped playingNext=$playingNext media=${playable.getEpisodeTitle()}" }
         val completedOrigin = playlistOriginId
+        val entries = actQueueFlow.value.entries
+        val currentIndex = entries.indexOfFirst { it.id == currentQueueEntryId.value }
+        val queuedAgain = entries.drop(currentIndex + 1).any { it.episodeId == playable.id } || actQueueFlow.value.repeatQueue
         val autoSkipped = autoSkippedFeedMediaId != null && autoSkippedFeedMediaId == playable.identifyingValue
         if (autoSkipped) autoSkippedFeedMediaId = null
         var completed = ended
@@ -802,7 +837,7 @@ abstract class MediaPlayerBase {
                 (action == AutoDeleteAction.GLOBAL && item.feed != null && allowForAutoDelete(item.feed!!))
             val isDeletable = !appPrefsFlow!!.value.favoriteKeepsEpisode ||
                 (item.rating < Rating.GOOD.code && item.playState != EpisodeState.AGAIN.code && item.playState != EpisodeState.FOREVER.code)
-            if (shouldAutoDelete && isDeletable) {
+            if (shouldAutoDelete && isDeletable && !queuedAgain) {
                 if (!item.fileUrl.isNullOrBlank()) item = deleteMedia(item)
             }
         }
@@ -995,11 +1030,11 @@ abstract class MediaPlayerBase {
         fun isStreamingCapable(media: Episode): Boolean {
 //            showStackTrace()
             if (!isNetworkUrl(media.availableRemoteLocation)) {
-                LogeFor(TAG, media.id, "streaming media without a remote downloadUrl: ${media.downloadUrl}. Abort")
+                ac.mdiq.podcini.utils.UserError.Playback.report(TAG, "No playable location", episodeId = media.id)
                 return false
             }
             if (!networkMonitor.isConnected) {
-                Loge(TAG, localizedString(R.string.message_streaming_media_but_network_is_not_available_abort))
+                ac.mdiq.podcini.utils.UserError.Offline.report(TAG, "Streaming requested without a connection")
                 return false
             }
             return true

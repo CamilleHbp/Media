@@ -36,7 +36,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun rememberTagColors(): Map<String, Int> {
     val prefs by appPrefsFlow!!.collectAsStateWithLifecycle()
-    return remember(prefs.libraryBrowsePreferences) { decodeBrowsePreferences(prefs.libraryBrowsePreferences).tagColors }
+    return remember(prefs.libraryBrowsePreferences) { decodeBrowsePreferences(prefs.libraryBrowsePreferences).tagColors.let { colors ->
+        colors.entries.sortedBy { it.key.startsWith("tags", true) }.associate { libraryTagKey(it.key) to it.value }
+    } }
 }
 
 @Composable
@@ -68,7 +70,7 @@ fun ColoredTagChip(path: String, colors: Map<String, Int>, onClick: () -> Unit, 
 @Composable
 fun CompactTagList(tags: Collection<String>, onTagClick: (String) -> Unit, onShowAll: () -> Unit, modifier: Modifier = Modifier) {
     val colors = rememberTagColors()
-    val paths = remember(tags.toList()) { tags.distinctBy(::tagIdentity).sortedBy(::tagIdentity) }
+    val paths = remember(tags.toList()) { visibleTags(tags) }
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         paths.take(3).forEach { path -> ColoredTagChip(path, colors, { onTagClick(path) }, fullPath = false) }
         if (paths.size > 3) TextButton(onClick = onShowAll) { Text(pluralStringResource(R.plurals.tag_more_count, paths.size - 3, paths.size - 3)) }
@@ -78,7 +80,7 @@ fun CompactTagList(tags: Collection<String>, onTagClick: (String) -> Unit, onSho
 @Composable
 fun TagColorPickerDialog(path: String, onDismiss: () -> Unit) {
     val colors = rememberTagColors()
-    val identity = tagIdentity(path)
+    val identity = libraryTagKey(path)
     var automatic by rememberSaveable(path) { mutableStateOf(identity !in colors) }
     var argb by rememberSaveable(path) { mutableIntStateOf(tagColorArgb(path, colors)) }
     var hex by rememberSaveable(path) { mutableStateOf(tagColorHex(argb)) }
@@ -161,7 +163,7 @@ fun TagColorPickerDialog(path: String, onDismiss: () -> Unit) {
             saving = true; failed = false
             scope.launch {
                 try {
-                    updateLibraryPreferences { it.copy(tagColors = if (automatic) it.tagColors - identity else it.tagColors + (identity to argb)) }
+                    updateLibraryPreferences { it.copy(tagColors = it.tagColors.filterKeys { key -> libraryTagKey(key) != identity } + if (automatic) emptyMap() else mapOf(identity to argb)) }
                     onDismiss()
                 } catch (_: Exception) { failed = true } finally { saving = false }
             }

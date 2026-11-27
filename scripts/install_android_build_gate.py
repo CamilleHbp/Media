@@ -10,14 +10,25 @@ import time
 from android_build_gate import write_json
 
 
+def is_gate_command(command, script):
+    """Recognize the existing scoped invocation without changing its trust key."""
+    try:
+        parts = shlex.split(command)
+    except ValueError:
+        return False
+    return (len(parts) in (3, 4) and Path(parts[0]).name.startswith("python")
+            and Path(parts[1]).expanduser().resolve() == script.resolve()
+            and parts[2] == "hook" and (len(parts) == 3 or parts[3] == "--scoped"))
+
+
 def install(codex_home, personal_root):
     script = codex_home / "scripts/android_build_gate.py"
     hooks_path = codex_home / "hooks.json"
     hooks = json.loads(hooks_path.read_text()) if hooks_path.exists() else {"hooks": {}}
-    command = "python3 " + shlex.quote(str(script)) + " hook"
+    command = "python3 " + shlex.quote(str(script)) + " hook --scoped"
     for event in ("UserPromptSubmit", "Stop"):
         groups = hooks["hooks"].setdefault(event, [])
-        if not any(handler.get("command") == command
+        if not any(is_gate_command(handler.get("command", ""), script)
                    for group in groups for handler in group.get("hooks", [])):
             groups.append({"hooks": [{"type": "command", "command": command,
                                       "timeout": 60, "statusMessage": "Checking current Android APKs"}]})
@@ -29,7 +40,8 @@ def install(codex_home, personal_root):
     instruction = (
         "\n## Android build completion\n\n"
         "For every Android app, including Groceries, Podcini.C, and VerveTwoDo, "
-        "after the final changes and whenever the user requests a rebuild, run "
+        "only when that app's Android runtime inputs change during the current task "
+        "or the user explicitly requests a rebuild, run "
         f"`python3 {script} build --project <project-root>` (or the project's "
         "`sh scripts/rebuild-apks` wrapper), wait for completion, then run the same "
         "script with `verify --project <project-root>`. Both debug and release APKs "
@@ -39,13 +51,15 @@ def install(codex_home, personal_root):
         "configure `scripts/android-build.json` using the project's existing setup; "
         "never put signing secrets in instructions. An earlier build, a background "
         "build still running, or existing APK exports is not completion evidence. "
-        "Any subsequent source changes, including changes by another task, require "
-        "another build. Link only to existing verified debug and release APKs. "
+        "Use a fresh task baseline and explicit Android/shared source scopes. "
+        "Pre-existing edits, planning, documentation, tests, and hook/tooling changes "
+        "do not require app builds. Subsequent Android input changes invalidate a "
+        "build being verified. Link only to existing verified debug and release APKs. "
         "Fix build failures when possible; otherwise explicitly report "
         "`Android build blocked:` with the actual error and absolute attempt-log path. "
         "This requirement supersedes any memory or guidance recommending debug-only "
         "validation. Keep the shared runner synchronized when changing the project's "
-        "build-check script. New Codex hooks must be reviewed and trusted through "
+        "build-check script. New or changed Codex hooks must be reviewed and trusted through "
         "`/hooks`; do not edit trust hashes or bypass hook trust.\n"
     )
     for path in (codex_home / "AGENTS.md", personal_root / "AGENTS.md"):

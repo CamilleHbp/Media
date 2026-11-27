@@ -20,6 +20,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -34,14 +35,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private const val TAG = "AppTheme"
 
-val CustomTypography = Typography(
-    displayLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 30.sp),
-    bodyLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 16.sp),
-    // Add other text styles as needed
-)
+// Keep Android's scalable type roles; give titles a clearer hierarchy than body copy.
+val CustomTypography = Typography().let { base ->
+    base.copy(
+        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Bold),
+        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Bold),
+        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        titleSmall = base.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+        labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    )
+}
 
 object CustomTextStyles {
-    val titleCustom = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Medium)
+    val titleCustom: TextStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = MaterialTheme.typography.titleMedium
 }
 
 val borderColor: Color
@@ -59,43 +70,51 @@ val buttonColor: Color
     @ReadOnlyComposable
     get() = MaterialTheme.colorScheme.primary
 
+val downloadSavedColor: Color
+    @Composable
+    get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF9BD5A5) else Color(0xFF216C3A)
+
+val downloadOnSavedColor: Color
+    @Composable
+    get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF003916) else Color.White
+
 val Shapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF6B437C), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE9E2EF), onPrimaryContainer = Color(0xFF30213D),
-    secondary = Color(0xFF62586D), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE9E2EF), onSecondaryContainer = Color(0xFF30213D),
-    tertiary = Color(0xFF6B437C), tertiaryContainer = Color(0xFFE9E2EF),
-    onTertiary = Color.White, onTertiaryContainer = Color(0xFF30213D),
-    background = Color(0xFFF7F7FA), onBackground = Color(0xFF252136),
-    surface = Color(0xFFF7F7FA), onSurface = Color(0xFF252136),
-    surfaceVariant = Color(0xFFEAE6EF), onSurfaceVariant = Color(0xFF625B6C),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF1EEF5),
-    surfaceContainer = Color(0xFFEDE9F1), surfaceContainerHigh = Color(0xFFE7E2ED),
-    surfaceContainerHighest = Color(0xFFE1DBE7),
-    outline = Color(0xFF7C7485), outlineVariant = Color(0xFFD8D1DF)
+    primary = Color(0xFF62367C), onPrimary = Color.White,
+    primaryContainer = Color(0xFFEBE0F5), onPrimaryContainer = Color(0xFF2B1739),
+    secondary = Color(0xFF515B86), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD6DEFF), onSecondaryContainer = Color(0xFF202C55),
+    tertiary = Color(0xFF83502D), tertiaryContainer = Color(0xFFF2BC92),
+    onTertiary = Color.White, onTertiaryContainer = Color(0xFF311A09),
+    background = Color(0xFFFAF9FC), onBackground = Color(0xFF21172B),
+    surface = Color(0xFFFAF9FC), onSurface = Color(0xFF21172B),
+    surfaceVariant = Color(0xFFEAE5F0), onSurfaceVariant = Color(0xFF62596D),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF4F0F8),
+    surfaceContainer = Color(0xFFEEE8F5), surfaceContainerHigh = Color(0xFFE8E0F0),
+    surfaceContainerHighest = Color(0xFFE2D8EB),
+    outline = Color(0xFF7D7288), outlineVariant = Color(0xFFD5CBDF)
 )
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFD8B5EA), onPrimary = Color(0xFF3D224C),
-    primaryContainer = Color(0xFF513560), onPrimaryContainer = Color(0xFFF0DBFA),
-    secondary = Color(0xFFCFC0DB), onSecondary = Color(0xFF352D40),
-    secondaryContainer = Color(0xFF44384F), onSecondaryContainer = Color(0xFFF0E3FA),
-    tertiary = Color(0xFFD8B5EA), tertiaryContainer = Color(0xFF513560),
-    onTertiary = Color(0xFF3D224C), onTertiaryContainer = Color(0xFFF0DBFA),
-    background = Color(0xFF17141D), onBackground = Color(0xFFECE5F1),
-    surface = Color(0xFF17141D), onSurface = Color(0xFFECE5F1),
-    surfaceVariant = Color(0xFF49414F), onSurfaceVariant = Color(0xFFCDC3D4),
-    surfaceContainerLowest = Color(0xFF121016), surfaceContainerLow = Color(0xFF211D28),
-    surfaceContainer = Color(0xFF272230), surfaceContainerHigh = Color(0xFF312B3A),
-    surfaceContainerHighest = Color(0xFF3C3446),
-    outline = Color(0xFF998CA5), outlineVariant = Color(0xFF49414F)
+    primary = Color(0xFFDDB6F4), onPrimary = Color(0xFF3C1C52),
+    primaryContainer = Color(0xFF53316C), onPrimaryContainer = Color(0xFFF2DFFF),
+    secondary = Color(0xFFBAC5F2), onSecondary = Color(0xFF242E54),
+    secondaryContainer = Color(0xFF3B466D), onSecondaryContainer = Color(0xFFDDE3FF),
+    tertiary = Color(0xFFF2BC92), tertiaryContainer = Color(0xFF653B1D),
+    onTertiary = Color(0xFF48260F), onTertiaryContainer = Color(0xFFFFDCC1),
+    background = Color(0xFF19141F), onBackground = Color(0xFFF0E7F5),
+    surface = Color(0xFF19141F), onSurface = Color(0xFFF0E7F5),
+    surfaceVariant = Color(0xFF4B4055), onSurfaceVariant = Color(0xFFD2C4DB),
+    surfaceContainerLowest = Color(0xFF130F19), surfaceContainerLow = Color(0xFF221B2C),
+    surfaceContainer = Color(0xFF2A2235), surfaceContainerHigh = Color(0xFF352B40),
+    surfaceContainerHighest = Color(0xFF40344C),
+    outline = Color(0xFFA092AB), outlineVariant = Color(0xFF4B4055)
 )
 
 enum class AppThemes {
@@ -147,7 +166,10 @@ fun PodciniTheme(forceTheme: AppThemes? = null, content: @Composable () -> Unit)
         isDark -> DarkColors
         else -> LightColors
     }
-    MaterialTheme(colorScheme = colorScheme, shapes = Shapes, typography = Typography(), content = content)
+    MaterialTheme(colorScheme = colorScheme, shapes = Shapes, typography = CustomTypography) {
+        content()
+        QueueSwitchDialog()
+    }
 }
 
 fun isLightTheme(): Boolean {
@@ -217,3 +239,20 @@ fun contrastColorOf(color: Color): Color {
     val luminance = (0.299 * color.red + 0.587 * color.green + 0.114 * color.blue)
     return if (luminance > 0.5) Color.Black else Color.White
 }
+
+// Playback is the single strong colour field; browsing surfaces remain quiet.
+val playbackPanelColor: Color
+    @Composable get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+        MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
+
+val onPlaybackPanelColor: Color
+    @Composable get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+        MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary
+
+val playbackControlColor: Color
+    @Composable get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+        MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.secondaryContainer
+
+val onPlaybackControlColor: Color
+    @Composable get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+        MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSecondaryContainer

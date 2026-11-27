@@ -1,6 +1,8 @@
 package ac.mdiq.podcini.ui.compose
 
 import ac.mdiq.podcini.R
+import ac.mdiq.podcini.storage.model.libraryTagKey
+import ac.mdiq.podcini.storage.model.visibleTags
 import ac.mdiq.podcini.storage.specs.FeedFilter
 import ac.mdiq.podcini.storage.specs.FeedFilterDraft
 import androidx.compose.foundation.layout.*
@@ -33,9 +35,10 @@ fun FeedFilterEditor(
     onApply: (FeedFilterDraft) -> Unit,
 ) {
     var draft by rememberSaveable(stateSaver = feedDraftSaver) { mutableStateOf(initial) }
+    val allTagsSelected = draft.tags.map(::libraryTagKey).toSet() == tags.map(::libraryTagKey).toSet()
     val queueIds = queues.map { it.first }.toSet()
     val activeGroups = FeedFilter.FeedFilterGroup.entries.count { group -> group.values.any { it.filterId in draft.properties } } +
-        (if (draft.languages != languages) 1 else 0) + (if (draft.tags != tags) 1 else 0) + (if (draft.queueIds != queueIds) 1 else 0)
+        (if (draft.languages != languages) 1 else 0) + (if (!allTagsSelected) 1 else 0) + (if (draft.queueIds != queueIds) 1 else 0)
     @Composable fun summary(groups: List<FeedFilter.FeedFilterGroup>): String = filterSelectionSummary(groups.mapNotNull { group ->
         val selected = group.values.filter { it.filterId in draft.properties }.map { stringResource(it.displayName) }
         if (selected.isEmpty()) null else stringResource(group.nameRes) + ": " + selected.joinToString(", ")
@@ -63,13 +66,13 @@ fun FeedFilterEditor(
             FilterOption(stringResource(R.string.filter_with_language), draft.languages.isEmpty()) { draft = draft.copy(languages = emptySet()) }
         }
         FilterExpansion(stringResource(R.string.tags_label), when {
-            draft.tags == tags -> stringResource(R.string.filter_all_tags)
+            allTagsSelected -> stringResource(R.string.filter_all_tags)
             draft.tags.isEmpty() -> stringResource(R.string.filter_untagged)
-            else -> filterSelectionSummary(draft.tags.toList())
+            else -> filterSelectionSummary(tagLabels(draft.tags))
         }) {
             if (tags.isEmpty()) Text(stringResource(R.string.filter_no_tags), style = MaterialTheme.typography.bodyMedium)
             else {
-                FilterMultiChoice(tags.sorted().map { it to it }, draft.tags, { draft = draft.copy(tags = it) }, stringResource(R.string.filter_all_tags), tags, bulk = true)
+                FilterMultiChoice(visibleTags(tags).map { it to tagLabel(it) }, visibleTags(draft.tags).toSet(), { draft = draft.copy(tags = it) }, stringResource(R.string.filter_all_tags), visibleTags(tags).toSet(), bulk = true, tagPicker = true)
                 FilterOption(stringResource(R.string.filter_untagged), draft.tags.isEmpty()) { draft = draft.copy(tags = emptySet()) }
             }
         }
@@ -105,7 +108,8 @@ fun FeedFilterChips(draft: FeedFilterDraft, languages: Set<String>, tags: Set<St
         if (selected.isNotEmpty()) entries.add((stringResource(group.nameRes) + ": " + filterSelectionSummary(selected.map { stringResource(it.displayName) })) to draft.select(group, emptySet()))
     }
     if (draft.languages != languages) entries.add((stringResource(R.string.languages) + ": " + filterSelectionSummary(draft.languages.toList(), stringResource(R.string.filter_with_language))) to draft.copy(languages = languages))
-    if (draft.tags != tags) entries.add((stringResource(R.string.tags_label) + ": " + filterSelectionSummary(draft.tags.toList(), stringResource(R.string.filter_untagged))) to draft.copy(tags = tags))
+    val allTagsSelected = draft.tags.map(::libraryTagKey).toSet() == tags.map(::libraryTagKey).toSet()
+    if (!allTagsSelected) entries.add((stringResource(R.string.tags_label) + ": " + filterSelectionSummary(tagLabels(draft.tags), stringResource(R.string.filter_untagged))) to draft.copy(tags = tags))
     val queueIds = queues.map { it.first }.toSet()
     if (draft.queueIds != queueIds) entries.add(stringResource(R.string.filter_playback_queue_summary, filterSelectionSummary(queues.filter { it.first in draft.queueIds }.map { it.second }, stringResource(R.string.filter_no_queue))) to draft.copy(queueIds = queueIds))
     if (entries.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

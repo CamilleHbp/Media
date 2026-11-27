@@ -6,6 +6,7 @@ import androidx.compose.material3.IconButton
 import ac.mdiq.podcini.ui.compose.ArchiveEmpty
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.LinearProgressIndicator
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.sourcing.download.EpisodeAdrDLManager
 import ac.mdiq.podcini.sourcing.searcher.CombinedSearcher
@@ -206,7 +207,7 @@ class OnlineFeedVM(url: String = "", source: String = "", shared: Boolean = fals
         }
         gatewayClient = clientBySearcher(source)
 
-        if (feedUrl.isEmpty()) Loge(TAG, localizedString(R.string.message_feedurl_is_null))
+        if (feedUrl.isEmpty()) UserError.AddPodcast.report(TAG, localizedString(R.string.message_feedurl_is_null))
         else {
             Logd(TAG) { "Activity was started with url $feedUrl" }
             showProgress = true
@@ -300,7 +301,7 @@ class OnlineFeedVM(url: String = "", source: String = "", shared: Boolean = fals
                             feedBuilder.buildPodcast(getFinalRedirectedUrl(url), username, password) { feed_, _ -> handleFeed(feed_) }
                         } else {
                             showProgress = false
-                            Loge(TAG, getAppContext().getString(R.string.null_value_podcast_error))
+                            UserError.AddPodcast.report(TAG, getAppContext().getString(R.string.null_value_podcast_error))
                         }
                     }
                 }
@@ -360,7 +361,7 @@ class OnlineFeedVM(url: String = "", source: String = "", shared: Boolean = fals
         }
         showProgress = false
         showFeedDisplay = true
-        if (isFeedFoundBySearch) Loge(TAG, getAppContext().getString(R.string.no_feed_url_podcast_found_by_search))
+        if (isFeedFoundBySearch) UserError.AddPodcast.report(TAG, getAppContext().getString(R.string.no_feed_url_podcast_found_by_search))
         handleSubscribeStatus()
     }
 
@@ -555,7 +556,7 @@ fun OnlineFeedScreen(url: String = "", source: String = "", shared: Boolean = fa
                                 }
                                 fipc.episodes = eList
                                 vm.handleFeed(fipc.toFeed())
-                            } else Loge(TAG, localizedString(R.string.message_subscribe_feed_failed))
+                            } else UserError.AddPodcast.report(TAG, localizedString(R.string.message_subscribe_feed_failed))
                         }
                     }
                     onDismiss()
@@ -569,7 +570,7 @@ fun OnlineFeedScreen(url: String = "", source: String = "", shared: Boolean = fa
     LaunchedEffect(vm.errorMessage) {
         if (vm.errorMessage.isNotBlank()) {
             vm.showProgress = false
-            Loge(TAG, localizedString(R.string.message_n, (vm.errorMessage).toString(), (vm.errorDetails).toString()))
+            UserError.AddPodcast.report(TAG, localizedString(R.string.message_n, (vm.errorMessage).toString(), (vm.errorDetails).toString()))
         }
     }
 
@@ -597,7 +598,7 @@ fun OnlineFeedScreen(url: String = "", source: String = "", shared: Boolean = fa
                 ArchiveEmpty(R.string.archive_source_failed, R.string.archive_source_failed_body, R.string.archive_back) { navBack() }
             } else if (vm.showEpisodes) Column(modifier = Modifier.padding(innerPadding).fillMaxSize().padding(start = 5.dp, end = 5.dp).background(MaterialTheme.colorScheme.surface)) {
                 EpisodeListInfoBar(vm.episodes, pluralStringResource(R.plurals.search_episode_count, vm.episodes.size, vm.episodes.size), swipeActions, showRandom = false)
-                EpisodeLazyColumn(vm.episodes, isExternal = true, swipeActions = swipeActions, actionButtonCB = { e, type -> if (type in listOf(ButtonTypes.PLAY, ButtonTypes.PLAY_LOCAL, ButtonTypes.STREAM)) ac.mdiq.podcini.storage.database.replaceListeningQueue(vm.episodes, e.id, e.feed?.title.orEmpty()) })
+                EpisodeLazyColumn(vm.episodes, isExternal = true, swipeActions = swipeActions, actionButtonCB = { e, type -> if (type in listOf(ButtonTypes.PLAY, ButtonTypes.PLAY_LOCAL, ButtonTypes.STREAM)) ac.mdiq.podcini.storage.database.replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(vm.episodes), e.id, e.feed?.title.orEmpty()) })
             } else Column(modifier = Modifier.padding(innerPadding).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp).background(MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 16.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

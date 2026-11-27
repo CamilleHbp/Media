@@ -50,6 +50,8 @@ namespace TagLib {
         Tag(const Tag &) = delete;
         Tag &operator=(const Tag &) = delete;
         bool save();
+        // Save only named ilst items, retaining all other atoms byte-for-byte.
+        bool saveItems(const StringList &names);
 
         String title() const override;
         String artist() const override;

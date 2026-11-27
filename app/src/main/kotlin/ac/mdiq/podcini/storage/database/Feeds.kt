@@ -150,8 +150,9 @@ suspend fun deleteFeed(feedId: Long, preserve: Boolean = false) {
     Logd(TAG) { "deleteFeed called" }
     val feed = feedsMap[feedId]
     val episodesToErase = if (preserve && feed != null) feed.unworthyEpisodes else getEpisodes(null, null, feedId=feedId, copy = false)
-    removeFromAllQueuesQuiet(episodesToErase.map { it.id }, false)
     eraseEpisodes(episodesToErase)
+    // Keep the feed reachable when storage refused to remove one of its files.
+    if (episodesToErase.any { episodeById(it.id) != null }) return
 
     if (feed != null) {
         realm.write {

@@ -6,7 +6,6 @@ import ac.mdiq.podcini.activity.EpisodeInfoActivity
 import ac.mdiq.podcini.activity.MainActivity
 import ac.mdiq.podcini.activity.PlayerUIActivity
 import ac.mdiq.podcini.activity.QueuePickerActivity
-import ac.mdiq.podcini.config.AppConfig.initialize
 import ac.mdiq.podcini.playback.PlaybackStarter
 import ac.mdiq.podcini.playback.ensureAController
 import ac.mdiq.podcini.playback.theatres
@@ -97,41 +96,21 @@ class PodciniWidget : GlanceAppWidget() {
     val buttonColorProvider = ColorProvider(day = Color(0xDDFFD700), night = Color(0xDDFFD700))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        initialize()
+        ac.mdiq.podcini.config.AppConfig.awaitInitialized()
 
         //        Logd(TAG) { "provideGlance id: $id actQueue ${actQueue.name}" }
 
-        var episodes: List<WidgetEpisode> = listOf()
 
         provideContent { GlanceTheme {
             Logd(TAG) { "provideGlance in provideContent id: $id" }
 
             val prefs = currentState<Preferences>()
 
-            // these unfortunately have to be reset every time
-            var markedId = prefs[MARKED_EPISODE_KEY]
-            var queueName = prefs [stringPreferencesKey("queue_name")] ?: "Default"
-            var queueId = prefs[longPreferencesKey("queue_id")] ?: 0L
-            var queueSize = prefs[intPreferencesKey("queue_size")] ?: 0
-
-            val updateYpe = prefs[stringPreferencesKey("update_type")] ?: ""
-            Logd(TAG) { "provideGlance updateYpe: $updateYpe" }
-
-            when (updateYpe) {
-                "update" -> {
-                    val json = prefs[stringPreferencesKey("episodes")] ?: "[]"
-                    episodes = Json.decodeFromString<List<WidgetEpisode>>(json)
-                }
-                "episode" -> markedId = prefs[MARKED_EPISODE_KEY]
-                "queue" -> {
-                    queueId = prefs[longPreferencesKey("queue_id")] ?: 0L
-                    queueName = prefs [stringPreferencesKey("queue_name")] ?: "Default"
-                    queueSize = prefs[intPreferencesKey("queue_size")] ?: 0
-                    val json = prefs[stringPreferencesKey("episodes")] ?: "[]"
-                    episodes = Json.decodeFromString<List<WidgetEpisode>>(json)
-                    Logd(TAG) { "provideGlance episodes: ${episodes.size}" }
-                }
-            }
+            val episodes = Json.decodeFromString<List<WidgetEpisode>>(prefs[stringPreferencesKey("episodes")] ?: "[]")
+            val markedId = prefs[MARKED_EPISODE_KEY]
+            val queueName = prefs[stringPreferencesKey("queue_name")] ?: "Default"
+            val queueId = prefs[longPreferencesKey("queue_id")] ?: 0L
+            val queueSize = prefs[intPreferencesKey("queue_size")] ?: 0
 
             Column(modifier = GlanceModifier.fillMaxSize().background(brColorProvider).padding(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -250,6 +229,7 @@ class RemoveAction : ActionCallback {
 
 class PlayAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        ac.mdiq.podcini.config.AppConfig.awaitInitialized()
         Logd(TAG) { "onReceive" }
         ensureAController()
         updateAppWidgetState(context, glanceId) { prefs ->
@@ -268,8 +248,11 @@ class PlayAction : ActionCallback {
             Logd(TAG) { "PlayAction onAction episode: ${episode.title}" }
             val queueId = prefs[longPreferencesKey("queue_id")] ?: ac.mdiq.podcini.storage.database.LISTENING_QUEUE_ID
             val playlist = realm.query(ac.mdiq.podcini.storage.model.PlayQueue::class, "id == $0", queueId).first().find()
-            if (playlist != null && !playlist.isVirtual()) ac.mdiq.podcini.storage.database.replaceListeningQueue(ac.mdiq.podcini.storage.database.playlistItems(playlist), episode.id, playlist.name, playlist.id)
-            withContext(Dispatchers.Main) { PlaybackStarter(episode).setWidgetId(glanceId.toString()).shouldStreamThisTime(null).start() }
+            // A switch may await a listener's choice. Release the widget preferences transaction immediately.
+            ac.mdiq.podcini.storage.database.runOnIOScope {
+                if (playlist != null && !playlist.isVirtual()) ac.mdiq.podcini.storage.database.replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(ac.mdiq.podcini.storage.database.playlistItems(playlist)), episode.id, playlist.name, playlist.id)
+                withContext(Dispatchers.Main) { PlaybackStarter(episode).setWidgetId(glanceId.toString()).setAudioOnly().shouldStreamThisTime(null).start() }
+            }
         }
         PodciniWidget().update(context, glanceId)
     }
@@ -277,6 +260,7 @@ class PlayAction : ActionCallback {
 
 class ToggleAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        ac.mdiq.podcini.config.AppConfig.awaitInitialized()
         Logd(TAG) { "onReceive" }
         ensureAController()
         val player = theatres[0].mPlayerFlow.value
@@ -290,18 +274,7 @@ class ToggleAction : ActionCallback {
             }
         } else {
             withContext(Dispatchers.Main) {
-                if (episode.mediaType == MediaType.VIDEO && !player.isPlaying && (episode.feed?.videoModePolicy != VideoMode.AUDIO_ONLY)) {
-                    player.playPause()
-                    val mediaType = episode.mediaType
-                    val showVideoPlayer = if (isRunning) mediaType == MediaType.VIDEO && !isCasting else player.curState.curIsVideo
-                    player.playingVideoFlow.value = showVideoPlayer
-                    val intent = Intent("ac.mdiq.podcini.intents.MAIN_ACTIVITY")
-                    intent.putExtra(MainActivity.Extras.open_player.name, true)
-                    context.startActivity(intent)
-                } else {
-                    Logd(TAG) { "Play button clicked: status: ${player.statusSimpleFlow.value} is ready: ${playbackService?.isServiceReady()}" }
-                    PlaybackStarter(episode).setWidgetId(glanceId.toString()).shouldStreamThisTime(null).start()
-                }
+                PlaybackStarter(episode).setWidgetId(glanceId.toString()).setAudioOnly().shouldStreamThisTime(null).start()
             }
             PodciniWidget().update(context, glanceId)
         }

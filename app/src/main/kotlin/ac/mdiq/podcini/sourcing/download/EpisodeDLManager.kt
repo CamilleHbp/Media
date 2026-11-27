@@ -26,7 +26,7 @@ abstract class EpisodeDLManager {
     }
 
     fun isDownloading(url: String): Boolean {
-        return (currentDownloads.containsKey(url) && currentDownloads[url]!!.state < DownloadStatus.State.COMPLETED.code)
+        return DownloadQueue.entries.value.any { it.url == url }
     }
 
     abstract fun downloadNow(episodes: List<Episode>, ignoreConstraints: Boolean)

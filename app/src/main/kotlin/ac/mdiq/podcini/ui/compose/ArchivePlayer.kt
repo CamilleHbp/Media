@@ -1,9 +1,11 @@
 package ac.mdiq.podcini.ui.compose
 
-import ac.mdiq.podcini.storage.model.displayName
+import ac.mdiq.podcini.storage.database.libraryKind
 import ac.mdiq.podcini.storage.model.QueueEntry
+import ac.mdiq.podcini.storage.model.PlayQueue
 import ac.mdiq.podcini.storage.model.Episode
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.playback.*
 import ac.mdiq.podcini.storage.database.*
@@ -39,7 +41,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 @Composable
-private fun playbackPosition(player: MediaPlayerBase?): Int {
+internal fun playbackPosition(player: MediaPlayerBase?): Int {
     val media by player?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
     var position by remember(player) { mutableIntStateOf(player?.curMediaFlow?.value?.position ?: 0) }
     val owner = LocalLifecycleOwner.current
@@ -54,14 +56,14 @@ private fun playbackPosition(player: MediaPlayerBase?): Int {
     return position
 }
 
-private fun startArchivePlayback(episode: Episode, player: MediaPlayerBase?, playerId: Int) {
+internal fun startArchivePlayback(episode: Episode, player: MediaPlayerBase?, playerId: Int) {
     if (player?.playbackErrorFlow?.value == true) forcePlaybackReset = true
     PlaybackStarter(episode).shouldStreamThisTime(null).start(playerId)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ArchivePlayerChoices() {
+internal fun ArchivePlayerChoices() {
     val count by activeTheatresCount.collectAsStateWithLifecycle()
     if (count != 2) return
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -81,61 +83,37 @@ private fun ArchivePlayerChoices() {
 }
 
 @Composable
-fun ArchiveCompactPlayer(vm: AVPlayerVM) {
-    val player by theatres[vm.playerId].mPlayerFlow.collectAsStateWithLifecycle()
+internal fun ArchiveSeekBar(playerId: Int, onPanel: Boolean = false) {
+    val player by theatres[playerId].mPlayerFlow.collectAsStateWithLifecycle()
     val episode by player?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
-    val status by player?.statusSimpleFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(PlayerStatusSimple.OTHER) }
-    val position = playbackPosition(player)
-    val count by activeTheatresCount.collectAsStateWithLifecycle()
-    val playing = status == PlayerStatusSimple.PLAYING
     val loading by player?.loadingFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
-    val failed by player?.playbackErrorFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column {
-            ArchivePlayerChoices()
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = stringResource(R.string.archive_open_player)) { actPlayerId = vm.playerId; psState = PSState.Expanded }, verticalAlignment = Alignment.CenterVertically) {
-                    ArchiveArtwork(episode, Modifier.size(48.dp))
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text(episode?.title ?: stringResource(R.string.archive_choose_episode), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(when { failed -> stringResource(R.string.archive_playback_failed); loading -> stringResource(R.string.archive_buffering); episode == null -> stringResource(R.string.archive_choose_episode_body); else -> episode?.feed?.title ?: stringResource(R.string.archive_no_source) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                FilledIconButton(onClick = { if (playing) player?.pause(false) else episode?.let { startArchivePlayback(it, player, vm.playerId) } }, enabled = episode != null && !loading, modifier = Modifier.size(48.dp)) {
-                    Icon(ImageVector.vectorResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play_24dp), stringResource(if (failed) R.string.archive_retry else if (playing) R.string.archive_pause else R.string.archive_play))
-                }
-                Spacer(Modifier.width(8.dp))
-                IconButton(onClick = { player?.skip(force = true) }, enabled = episode != null) { Icon(ImageVector.vectorResource(R.drawable.ic_skip_48dp), stringResource(R.string.archive_next)) }
-            }
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
-            else LinearProgressIndicator(progress = { if ((episode?.duration ?: 0) > 0) (position.toFloat() / episode!!.duration).coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth().height(2.dp))
-        }
-    }
-}
-
-@Composable
-fun ArchiveSeekBar(vm: AVPlayerVM) {
-    val player by theatres[vm.playerId].mPlayerFlow.collectAsStateWithLifecycle()
-    val episode by player?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
     val position = playbackPosition(player)
     var seeking by remember(episode?.id) { mutableStateOf(false) }
     var target by remember { mutableFloatStateOf(0f) }
-    val duration = (episode?.duration ?: 0).coerceAtLeast(1)
+    val duration = episode?.duration?.coerceAtLeast(0) ?: 0
     val label = stringResource(R.string.archive_position)
+    val shownPosition = (if (seeking) target.toInt() else position).coerceAtLeast(0)
+    val time = durationStringAdapt(shownPosition)
+    val total = durationStringAdapt(duration)
+    val spokenTime = if (duration > 0) stringResource(R.string.player_time_of_total, time, total) else time
     Column(Modifier.fillMaxWidth()) {
-        Slider(value = if (seeking) target.coerceIn(0f, duration.toFloat()) else position.toFloat().coerceIn(0f, duration.toFloat()),
-            onValueChange = { seeking = true; target = it }, valueRange = 0f..duration.toFloat(), enabled = episode != null && duration > 1,
+        Slider(value = shownPosition.coerceAtMost(duration).toFloat(),
+            onValueChange = { seeking = true; target = it }, valueRange = 0f..duration.coerceAtLeast(1).toFloat(), enabled = player != null && episode != null && !loading && duration > 0,
             onValueChangeFinished = { player?.seekTo(target.toInt()); seeking = false },
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label })
+            colors = SliderDefaults.colors(
+                thumbColor = if (onPanel) playbackControlColor else MaterialTheme.colorScheme.secondary,
+                activeTrackColor = if (onPanel) playbackControlColor else MaterialTheme.colorScheme.secondary,
+                inactiveTrackColor = if (onPanel) onPlaybackPanelColor.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerHighest),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label; stateDescription = spokenTime })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(durationStringAdapt(if (seeking) target.toInt() else position), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(durationStringAdapt(duration), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(time, style = MaterialTheme.typography.labelMedium, color = if (onPanel) onPlaybackPanelColor.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant)
+            if (duration > 0) Text(total, style = MaterialTheme.typography.labelMedium, color = if (onPanel) onPlaybackPanelColor.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-fun ArchiveTransport(vm: AVPlayerVM) {
+fun ArchivePlayerTools(vm: AVPlayerVM) {
     val context = LocalContext.current
     val player by theatres[vm.playerId].mPlayerFlow.collectAsStateWithLifecycle()
     val episode by player?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
@@ -150,7 +128,7 @@ fun ArchiveTransport(vm: AVPlayerVM) {
     var more by remember { mutableStateOf(false) }
     var volume by remember { mutableStateOf(false) }
     var bookmarkAt by remember(episode?.id) { mutableStateOf<Long?>(null) }
-    var editBookmarkNote by remember { mutableStateOf(false) }
+    var editBookmarkNote by remember(episode?.id) { mutableStateOf(false) }
     var bookmarkNote by remember(episode?.id, episode?.comment) { mutableStateOf(TextFieldValue(episode?.comment.orEmpty())) }
     if (editBookmarkNote) CommentEditingDialog(textState = bookmarkNote, autoSave = false, onTextChange = { bookmarkNote = it }, onDismiss = { editBookmarkNote = false }, onSave = {
         episode?.let { item -> runOnIOScope { upsert(item) { it.addComment(bookmarkNote.text, addition = false) } } }
@@ -169,64 +147,42 @@ fun ArchiveTransport(vm: AVPlayerVM) {
             Text(stringResource(R.string.archive_playback_failed), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { episode?.let { startArchivePlayback(it, player, vm.playerId) } }) { Text(stringResource(R.string.archive_retry)) }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { player?.seekDelta(-rewindSecs * 1000) }, modifier = Modifier.size(64.dp)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(ImageVector.vectorResource(R.drawable.ic_fast_rewind), stringResource(R.string.archive_rewind, rewindSecs), Modifier.size(28.dp))
-                    Text(rewindSecs.toString(), style = MaterialTheme.typography.labelMedium)
-                }
-            }
-            FilledIconButton(onClick = { if (playing) player?.pause(false) else episode?.let { startArchivePlayback(it, player, vm.playerId) } }, enabled = episode != null && !loading, modifier = Modifier.size(80.dp)) {
-                Icon(ImageVector.vectorResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play_48dp), stringResource(if (failed) R.string.archive_retry else if (playing) R.string.archive_pause else R.string.archive_play), Modifier.size(40.dp))
-            }
-            IconButton(onClick = { player?.seekDelta(fastForwardSecs * 1000) }, modifier = Modifier.size(64.dp)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(ImageVector.vectorResource(R.drawable.ic_fast_forward), stringResource(R.string.archive_forward, fastForwardSecs), Modifier.size(28.dp))
-                    Text(fastForwardSecs.toString(), style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                FilledTonalButton(onClick = { speed = true }, contentPadding = PaddingValues(12.dp)) { Text(String.format(java.util.Locale.getDefault(), "%.1f×", vm.curPlaybackSpeed)) }
-                Text(stringResource(R.string.archive_speed), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                FilledTonalIconButton(onClick = { sleep = true }, modifier = Modifier.size(48.dp)) { Icon(ImageVector.vectorResource(R.drawable.ic_sleep), stringResource(R.string.sleep_timer_label)) }
-                Text(if (sleepRemaining > 0) durationStringAdapt(sleepRemaining.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) else stringResource(R.string.sleep_timer_label), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                FilledTonalIconButton(onClick = {
-                    val item = episode ?: return@FilledTonalIconButton
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PlayerUtility(Modifier.weight(1f), stringResource(R.string.archive_speed), enabled = player != null,
+                onClick = { speed = true }, value = String.format(java.util.Locale.getDefault(), "%.1f×", vm.curPlaybackSpeed))
+            PlayerUtility(Modifier.weight(1f), if (sleepRemaining > 0) durationStringAdapt(sleepRemaining.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) else stringResource(R.string.player_sleep),
+                icon = R.drawable.ic_sleep, onClick = { sleep = true })
+            PlayerUtility(Modifier.weight(1f), stringResource(R.string.player_bookmark), icon = R.drawable.archive_bookmark,
+                enabled = episode != null && player != null, saved = bookmarkAt != null, onClick = {
+                    val item = episode ?: return@PlayerUtility
                     val mark = (player?.getPosition() ?: item.position).coerceAtLeast(0).toLong()
+                    val alreadySaved = mark in item.marks
                     scope.launch {
                         upsert(item) { if (mark !in it.marks) it.marks.add(mark) }
                         bookmarkAt = mark
-                        val result = snackbar.showSnackbar(context.getString(R.string.archive_bookmark_saved, durationStringAdapt(mark.toInt())), context.getString(R.string.archive_undo))
-                        if (result == SnackbarResult.ActionPerformed) { upsert(item) { it.marks.remove(mark) }; bookmarkAt = null }
+                        val result = snackbar.showSnackbar(context.getString(R.string.archive_bookmark_saved, durationStringAdapt(mark.toInt())), if (alreadySaved) null else context.getString(R.string.archive_undo))
+                        if (!alreadySaved && result == SnackbarResult.ActionPerformed) { upsert(item) { it.marks.remove(mark) }; bookmarkAt = null }
                     }
-                }, modifier = Modifier.size(48.dp)) { Icon(ImageVector.vectorResource(R.drawable.archive_bookmark), stringResource(R.string.archive_bookmark)) }
-                Text(stringResource(R.string.archive_bookmark), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                })
+            Box {
+                IconButton(enabled = player != null, onClick = { more = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.archive_more)) }
+                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    Text(stringResource(R.string.archive_current_speed, (player?.getPlaybackSpeed() ?: 1f).toString()), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium)
+                    if (playing && recordingStart == null) DropdownMenuItem(text = { Text(stringResource(R.string.archive_record_clip)) }, onClick = { more = false; player?.let { active -> val start = active.getPosition().toLong(); active.clipStartFlow.value = start; active.recordClip(start) } })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.volume_adaptation)) }, enabled = player != null, onClick = { more = false; volume = true })
+                    if (fallbackSpeed > 0.1f && player?.isSpeedForward != true) DropdownMenuItem(text = { Text(if (player?.isFallbackSpeed == true) stringResource(R.string.archive_normal_speed) else stringResource(R.string.archive_alternate_speed, fallbackSpeed.toString())) }, onClick = { more = false; player?.toggleFallbackSpeed(fallbackSpeed) })
+                    if (speedforwardSpeed > 0.1f && player?.isFallbackSpeed != true) DropdownMenuItem(text = { Text(if (player?.isSpeedForward == true) stringResource(R.string.archive_normal_speed) else stringResource(R.string.archive_fast_speed, speedforwardSpeed.toString())) }, onClick = { more = false; player?.speedForward(speedforwardSpeed) })
+                    if (skipforwardSpeed > 0.1f && player?.isFallbackSpeed != true && player?.isSpeedForward != true && skipforwardSpeed != speedforwardSpeed) DropdownMenuItem(text = { Text(stringResource(R.string.archive_skip_speed, skipforwardSpeed.toString())) }, onClick = { more = false; player?.speedForward(skipforwardSpeed) })
+                }
             }
         }
         if (bookmarkAt != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.archive_bookmark_saved, durationStringAdapt(bookmarkAt!!.toInt())), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { editBookmarkNote = true }) { Text(stringResource(R.string.archive_add_note)) }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            if (recordingStart != null) TextButton(onClick = { player?.cancelClipRecording() }) { Text(stringResource(R.string.cancel_label)) }
-            if (recordingStart != null) TextButton(onClick = { player?.let { active -> val start = recordingStart ?: return@let; val end = active.getPosition().toLong(); if (end > start) active.recordClip(start, end); active.clipStartFlow.value = null } }) { Text(stringResource(R.string.archive_finish_recording)) }
-            Box {
-                IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.archive_more)) }
-                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                    Text(stringResource(R.string.archive_current_speed, (player?.getPlaybackSpeed() ?: 1f).toString()), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium)
-                    DropdownMenuItem(text = { Text(stringResource(R.string.archive_record_clip)) }, enabled = playing && recordingStart == null, onClick = { more = false; player?.let { active -> val start = active.getPosition().toLong(); active.clipStartFlow.value = start; active.recordClip(start) } })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.volume_adaptation)) }, onClick = { more = false; volume = true })
-                    if (fallbackSpeed > 0.1f && player?.isSpeedForward != true) DropdownMenuItem(text = { Text(if (player?.isFallbackSpeed == true) stringResource(R.string.archive_normal_speed) else stringResource(R.string.archive_alternate_speed, fallbackSpeed.toString())) }, onClick = { more = false; player?.toggleFallbackSpeed(fallbackSpeed) })
-                    if (speedforwardSpeed > 0.1f && player?.isFallbackSpeed != true) DropdownMenuItem(text = { Text(if (player?.isSpeedForward == true) stringResource(R.string.archive_normal_speed) else stringResource(R.string.archive_fast_speed, speedforwardSpeed.toString())) }, onClick = { more = false; player?.speedForward(speedforwardSpeed) })
-                    if (skipforwardSpeed > 0.1f && player?.isFallbackSpeed != true && player?.isSpeedForward != true && skipforwardSpeed != speedforwardSpeed) DropdownMenuItem(text = { Text(stringResource(R.string.archive_skip_speed, skipforwardSpeed.toString())) }, onClick = { more = false; player?.speedForward(skipforwardSpeed) })
-                }
-            }
+        if (recordingStart != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { player?.cancelClipRecording() }) { Text(stringResource(R.string.cancel_label)) }
+            TextButton(onClick = { player?.let { active -> val start = recordingStart ?: return@let; val end = active.getPosition().toLong(); if (end > start) active.recordClip(start, end); active.clipStartFlow.value = null } }) { Text(stringResource(R.string.archive_finish_recording)) }
         }
         SnackbarHost(snackbar)
     }
@@ -234,7 +190,7 @@ fun ArchiveTransport(vm: AVPlayerVM) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArchiveExpandedPlayer(vm: AVPlayerVM, onDetails: () -> Unit, singleColumn: Boolean = false, video: (@Composable () -> Unit)? = null) {
+fun ArchiveExpandedPlayer(vm: AVPlayerVM, onDetails: () -> Unit, singleColumn: Boolean = false, onLyrics: () -> Unit, video: (@Composable () -> Unit)? = null, previewTab: Int = -1, onPreviewTabChange: ((Int) -> Unit)? = null) {
     val player by theatres[vm.playerId].mPlayerFlow.collectAsStateWithLifecycle()
     val episode by player?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
     val item = episode
@@ -246,57 +202,61 @@ fun ArchiveExpandedPlayer(vm: AVPlayerVM, onDetails: () -> Unit, singleColumn: B
         return
     }
     val queue by actQueueFlow.collectAsStateWithLifecycle()
-    val queuedIds by remember(queue.id) { realm.query(QueueEntry::class, "queueId == $0 SORT(position ASC)", queue.id).asFlow().map { change -> change.list.map { it.episodeId } } }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val nextId = ac.mdiq.podcini.storage.model.nextListeningId(queuedIds, item.id, queue.playInSequence, queue.repeatQueue)
-    val next = nextId?.let { episodeById(it) }
-    val configuration = LocalConfiguration.current
-    var tab by rememberSaveable(item.id) { mutableIntStateOf(0) }
-    var editNote by remember { mutableStateOf(false) }
-    var note by remember(item.id, item.comment) { mutableStateOf(TextFieldValue(item.comment)) }
-    if (editNote) CommentEditingDialog(textState = note, autoSave = false, onTextChange = { note = it }, onDismiss = { editNote = false }, onSave = { runOnIOScope { upsert(item) { it.addComment(note.text, addition = false) } }; editNote = false })
-    Column(Modifier.widthIn(max = 960.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        val count by activeTheatresCount.collectAsStateWithLifecycle()
-        ArchivePlayerChoices()
-        @Composable fun Heading() {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (video != null) video() else ArchiveArtwork(item, Modifier.size(if (configuration.screenHeightDp < 650 || configuration.fontScale >= 1.3f) 120.dp else 176.dp))
-                Spacer(Modifier.height(16.dp))
-                Text(item.title ?: stringResource(R.string.archive_no_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(6.dp))
-                Text(item.feed?.title ?: stringResource(R.string.archive_no_source), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    val queuedEntries by remember(queue.id) { realm.query(QueueEntry::class, "queueId == $0 SORT(position ASC)", queue.id).asFlow().map { change -> change.list.toList() } }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val currentEntry by player?.currentQueueEntryId?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(0L) }
+    val nextEntryId = ac.mdiq.podcini.storage.model.nextListeningId(queuedEntries.map { it.id }, currentEntry, queue.repeatQueue)
+    val nextEntry = queuedEntries.firstOrNull { it.id == nextEntryId }
+    val next = nextEntry?.let { episodeById(it.episodeId) }
+    var localTab by rememberSaveable(vm.playerId, item.id) { mutableIntStateOf(if (item.libraryKind == "music") 1 else 0) }
+    val tab = previewTab.takeIf { it in 0..1 } ?: localTab
+    val selectTab: (Int) -> Unit = { localTab = it; onPreviewTabChange?.invoke(it) }
+    val openQueue = { selectPrimary(Listen); psState = PSState.PartiallyExpanded }
+    BoxWithConstraints(Modifier.widthIn(max = 960.dp).fillMaxSize().navigationBarsPadding()) {
+        val wide = maxWidth >= 840.dp && !singleColumn || maxWidth >= 600.dp && maxHeight < 600.dp
+        val panelHeight = maxHeight * 0.52f
+        val playback: @Composable () -> Unit = {
+            CurrentItemPlayer(playerId = vm.playerId, mediaContent = video, onOpenPlayer = null, readingLayout = true)
+            Column(Modifier.padding(horizontal = 12.dp)) { ArchivePlayerTools(vm) }
+        }
+        Column(Modifier.fillMaxSize()) {
+            if (wide) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { playback() }
+                    Column(Modifier.weight(1f).fillMaxHeight()) { PlayerReadingPreview(item, player, tab, selectTab, onDetails, onLyrics) }
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().heightIn(max = panelHeight).verticalScroll(rememberScrollState())) { playback() }
+                Column(Modifier.weight(1f).fillMaxWidth()) { PlayerReadingPreview(item, player, tab, selectTab, onDetails, onLyrics) }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(R.string.listening_queue), onClick = openQueue)
+                .heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (next != null) ArchiveArtwork(next, Modifier.size(48.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.archive_up_next), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(next?.title ?: stringResource(R.string.archive_queue_finished), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val source = next?.artist?.takeIf { it.isNotBlank() } ?: next?.feed?.title?.takeIf { it.isNotBlank() } ?: next?.parentTitle?.takeIf { it.isNotBlank() }
+                    if (source != null) Text(source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(ImageVector.vectorResource(R.drawable.ic_playlist_play), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
             }
         }
-        if (!singleColumn && configuration.screenWidthDp >= 600) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Heading() }
-            Column(Modifier.weight(1f)) { ArchiveSeekBar(vm); ArchiveTransport(vm) }
-        } else { Heading(); Spacer(Modifier.height(12.dp)); ArchiveSeekBar(vm); ArchiveTransport(vm) }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (next != null) { ArchiveArtwork(next, Modifier.size(48.dp)); Spacer(Modifier.width(12.dp)) }
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.archive_up_next), style = MaterialTheme.typography.titleMedium)
-                Text(next?.title ?: stringResource(if (queue.playInSequence) R.string.archive_queue_finished else R.string.listening_stop_after), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (next != null) Text(listOfNotNull(next.feed?.title, next.duration.takeIf { it > 0 }?.let { durationStringAdapt(it) }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(R.string.listening_from, queue.originName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(12.dp))
-            FilledTonalButton(onClick = { player?.skip(force = true) }, enabled = next != null) { Text(stringResource(R.string.archive_next)) }
-        }
-        TextButton(onClick = { selectPrimary(Listen); psState = PSState.PartiallyExpanded }) { Text(stringResource(R.string.listening_queue)) }
-        val tabs = if (item.chapters.isEmpty()) listOf(R.string.archive_details, R.string.archive_notes) else listOf(R.string.archive_details, R.string.archive_chapters, R.string.archive_notes)
-        PrimaryTabRow(selectedTabIndex = tab.coerceAtMost(tabs.lastIndex)) {
-            tabs.forEachIndexed { index, label -> Tab(selected = tab == index, onClick = { tab = index }, text = { Text(stringResource(label)) }) }
-        }
-        when (tabs.getOrElse(tab) { R.string.archive_details }) {
-            R.string.archive_details -> TextButton(onClick = onDetails, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) { Text(stringResource(R.string.archive_episode_details)) }
-            R.string.archive_chapters -> item.chapters.forEach { chapter -> ListItem(headlineContent = { Text(chapter.title ?: "") }, supportingContent = { Text(durationStringAdapt(chapter.start.toInt())) }, modifier = Modifier.clickable { player?.seekTo(chapter.start.toInt()) }) }
-            else -> {
-                if (item.comment.isNotBlank()) Text(item.comment, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), style = MaterialTheme.typography.bodyLarge)
-                TextButton(onClick = { editNote = true }) { Text(stringResource(R.string.archive_add_note)) }
-                item.marks.forEach { mark -> TextButton(onClick = { player?.seekTo(mark.toInt()) }, modifier = Modifier.fillMaxWidth()) { Icon(ImageVector.vectorResource(R.drawable.archive_bookmark), null); Spacer(Modifier.width(8.dp)); Text(durationStringAdapt(mark.toInt())) } }
-                if (item.marks.isEmpty() && item.comment.isBlank()) Text(stringResource(R.string.archive_no_notes_body), modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = onDetails) { Text(stringResource(R.string.archive_all_notes_clips)) }
-            }
+    }
+}
+
+@Composable
+private fun PlayerUtility(modifier: Modifier, label: String, icon: Int? = null, value: String? = null,
+                          enabled: Boolean = true, saved: Boolean = false, onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 56.dp),
+        shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(4.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (saved) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (saved) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (icon != null) Icon(ImageVector.vectorResource(icon), null, Modifier.size(20.dp))
+            if (value != null) Text(value, style = MaterialTheme.typography.labelLarge)
+            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
         }
     }
 }

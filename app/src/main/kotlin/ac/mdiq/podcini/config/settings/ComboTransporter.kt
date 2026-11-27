@@ -36,6 +36,19 @@ open class MediaFilesTransporter(val filesDirName: String) {
                 if (!subDir.exists()) subDir = uf.createDirectory(filesDirName)
                 subDir
             } else uf
+            if (!move) {
+                // Downloads can remain in earlier storage roots after changing the default.
+                for (episode in realm.query(Episode::class).find().filter { !it.fileUrl.isNullOrBlank() && it.feed?.isLocal != true }) {
+                    val source = episode.fileUrl!!.toUF()
+                    if (!source.exists()) continue
+                    val folderName = generateFileName(episode.feed?.title ?: "Media")
+                    val destination = exportSubDir.listChildren().firstOrNull { it.name == folderName && it.isDirectory() }
+                        ?: exportSubDir.createDirectory(folderName)
+                    val file = destination.createFile(episode.mimeType ?: "application/octet-stream", episode.getMediafilename())
+                    source.copyTo(file)
+                }
+                return
+            }
             allFeeds.forEach { f -> if (!f.title.isNullOrEmpty()) nameFeedMap[generateFileName(f.title!!)] = f }
             mediaDir.listChildren().forEach { file -> copyRecursive(file, exportSubDir, move) }
         } catch (e: IOException) {
@@ -85,11 +98,11 @@ open class MediaFilesTransporter(val filesDirName: String) {
             if (!destdir.exists()) destdir = destRootDir.createDirectory(relativePath)
             val files = srcFile.listChildren()
             if (files.isNotEmpty()) files.forEach { file -> copyRecursive(file, destdir, move) }
-            if (!onlyUpdateDB && move) srcFile.delete()
+            if (!onlyUpdateDB && move && srcFile.listChildren().isEmpty()) srcFile.delete()
         } else copyMediaFile(srcFile, destRootDir, move, onlyUpdateDB)
     }
 
-    suspend fun fromUFToMediaDir(uf: UnifiedFile, move: Boolean = false, verify : Boolean = true) {
+    suspend fun fromUFToMediaDir(uf: UnifiedFile, move: Boolean = false, verify : Boolean = true, destination: UnifiedFile = mediaDir) {
         try {
             if (!uf.exists()) throw IOException("Backup directory is not valid")
             Logd(TAG) { "fromUFToMediaDir uf: ${uf.name} filesDirName: $filesDirName" }
@@ -97,7 +110,7 @@ open class MediaFilesTransporter(val filesDirName: String) {
             val fileList = uf.listChildren()
             if (fileList.isNotEmpty()) {
                 allFeeds.forEach { f -> if (!f.title.isNullOrEmpty()) nameFeedMap[generateFileName(f.title!!)] = f }
-                fileList.forEach { file -> copyRecursive(file, mediaDir, move) }
+                fileList.forEach { file -> copyRecursive(file, destination, move) }
             }
         } catch (e: IOException) {
             Logs(TAG, e)
@@ -136,7 +149,14 @@ class ClipsTransporter(val filesDirName: String) {
                 if (!subDir.exists()) subDir = uf.createDirectory(filesDirName)
                 subDir
             } else uf
-            clipsDir.listChildren().forEach { file -> copyRecursive(file, exportSubDir, move) }
+            if (!move) {
+                for (episode in realm.query(Episode::class).find()) for (clip in episode.clips) {
+                    val source = episode.getClipFile(clip)
+                    if (!source.exists()) continue
+                    val file = exportSubDir.createFile(episode.mimeType ?: "application/octet-stream", "recorded_${episode.id}_$clip")
+                    source.copyTo(file)
+                }
+            } else clipsDir.listChildren().forEach { file -> copyRecursive(file, exportSubDir, move) }
         } catch (e: IOException) {
             Logs(TAG, e)
             throw e
@@ -168,13 +188,13 @@ class ClipsTransporter(val filesDirName: String) {
         }
     }
 
-    suspend fun fromUFToMediaDir(uf: UnifiedFile, move: Boolean = false, verify : Boolean = true) {
+    suspend fun fromUFToMediaDir(uf: UnifiedFile, move: Boolean = false, verify : Boolean = true, destination: UnifiedFile = clipsDir) {
         try {
             if (!uf.exists()) throw IOException("Backup directory is not valid")
             Logd(TAG) { "fromUFToMediaDir uf: ${uf.name} filesDirName: $filesDirName" }
             if (verify && !uf.name.contains(filesDirName)) return
             val fileList = uf.listChildren()
-            if (fileList.isNotEmpty()) fileList.forEach { file -> copyRecursive(file, clipsDir, move) }
+            if (fileList.isNotEmpty()) fileList.forEach { file -> copyRecursive(file, destination, move) }
         } catch (e: IOException) {
             Logs(TAG, e)
             throw e

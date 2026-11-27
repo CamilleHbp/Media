@@ -1,5 +1,10 @@
 package ac.mdiq.podcini.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.ui.compose.ArchiveEmpty
@@ -7,7 +12,6 @@ import ac.mdiq.podcini.activity.MainActivity
 import ac.mdiq.podcini.activity.ShareReceiverActivity.Companion.addEpisode
 import ac.mdiq.podcini.activity.ShareReceiverActivity.Companion.handleShared
 import ac.mdiq.podcini.shared.nowInMillis
-import ac.mdiq.podcini.sourcing.SourceGatewayClient
 import ac.mdiq.podcini.sourcing.download.RequestType
 import ac.mdiq.podcini.sourcing.feed.FeedUpdater
 import ac.mdiq.podcini.storage.database.feedsMap
@@ -37,7 +41,6 @@ import ac.mdiq.podcini.utils.FlowEvent
 import ac.mdiq.podcini.utils.Logd
 import ac.mdiq.podcini.utils.Logt
 import ac.mdiq.podcini.utils.formatDateTimeFlex
-import ac.mdiq.podcini.utils.sessionLogsFlow
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -117,11 +120,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.days
 
-enum class LogsModes(val res: Int) {
-    Session(R.drawable.baseline_running_with_errors_24),
-    Downloads(R.drawable.ic_download),
-    Shares(R.drawable.ic_share),
-    Deletions(R.drawable.outline_delete_history_24)
+enum class LogsModes(val label: Int) {
+    Downloads(R.string.downloads_label),
+    Shares(R.string.logs_shares),
+    Deletions(R.string.logs_deletions)
 }
 
 class LogsVM: ViewModel() {
@@ -130,7 +132,7 @@ class LogsVM: ViewModel() {
     internal var deletionLogs by mutableStateOf<List<SubscriptionLog>>(listOf())
 
     internal var downloadLogs by mutableStateOf<List<DownloadResult>>(listOf())
-    internal var mode by mutableStateOf(LogsModes.Session )
+    internal var mode by mutableStateOf(LogsModes.Downloads)
 
     var showSuccessLogs by mutableStateOf(false)
 
@@ -145,26 +147,14 @@ class LogsVM: ViewModel() {
                 when (m) {
                     LogsModes.Shares -> realm.query(ShareLog::class).sort("id", Sort.DESCENDING).asFlow().distinctUntilChanged().map { it.list }.collect { v->
                         val logs = withContext(Dispatchers.Default) { v.toList().distinctBy { it.url }.toList() }
-                        if (logs.isNotEmpty()) shareLogs = logs
-                        else {
-                            Logt(TAG, localizedString(R.string.message_share_log_is_empty))
-                            mode = LogsModes.Session
-                        }
+                        shareLogs = logs
                     }
                     LogsModes.Downloads -> realm.query(DownloadResult::class).sort("completionTime",  Sort.DESCENDING).asFlow().distinctUntilChanged().map { it.list }.collect { v->
                         val logs = withContext(Dispatchers.Default) { v.toList().distinctBy { it.feedfileId } }
-                        if (logs.isNotEmpty()) downloadLogs = logs
-                        else {
-                            Logt(TAG, localizedString(R.string.message_download_log_is_empty))
-                            mode = LogsModes.Session
-                        }
+                        downloadLogs = logs
                     }
                     LogsModes.Deletions -> realm.query(SubscriptionLog::class).sort("cancelDate", Sort.DESCENDING).asFlow().distinctUntilChanged().map { it.list }.collect { v->
-                        if (v.isNotEmpty()) deletionLogs = v
-                        else {
-                            Logt(TAG, localizedString(R.string.message_deletion_log_is_empty))
-                            mode = LogsModes.Session
-                        }
+                        deletionLogs = v
                     }
                     else -> {}
                 }
@@ -186,15 +176,12 @@ fun LogsScreen(initialMode: LogsModes? = null) {
     val drawerController = LocalDrawerController.current
 
     val vm: LogsVM = viewModel()
-    val sessionLogs by sessionLogsFlow.collectAsStateWithLifecycle()
     val hasLogs = when (vm.mode) {
-        LogsModes.Session -> sessionLogs.isNotEmpty()
         LogsModes.Downloads -> vm.downloadLogs.isNotEmpty()
         LogsModes.Shares -> vm.shareLogs.isNotEmpty()
         LogsModes.Deletions -> vm.deletionLogs.isNotEmpty()
     }
     val hasVisibleLogs = when (vm.mode) {
-        LogsModes.Session -> sessionLogs.any { vm.showSuccessLogs == !it.contains("Error", ignoreCase = true) }
         LogsModes.Downloads -> vm.downloadLogs.any { vm.showSuccessLogs == it.isSuccessful }
         LogsModes.Shares -> vm.shareLogs.any { vm.showSuccessLogs == (it.status == ShareLog.Status.SUCCESS.code) }
         LogsModes.Deletions -> hasLogs
@@ -260,15 +247,15 @@ fun LogsScreen(initialMode: LogsModes? = null) {
         if (showSharedDialog.value) SharedDetailDialog(status = sharedlogState.value, onDismiss = { showSharedDialog.value = false })
 
         var addAsNew by remember { mutableStateOf(false) }
-        var client by remember { mutableStateOf<SourceGatewayClient?>(null) }
+        var sharedEpisode by remember { mutableStateOf<Episode?>(null) }
         var existing by remember { mutableStateOf<List<Episode>?>(null) }
         var sharedUrl by remember { mutableStateOf("") }
         var theLog by remember { mutableStateOf<ShareLog?>(null) }
-        if (client != null && sharedUrl.isNotBlank()) {
+        if (sharedEpisode != null && sharedUrl.isNotBlank()) {
             when {
-                addAsNew -> ConfirmAddToFeed(onDismiss = {  }) { toFeed -> addEpisode(client!!, sharedUrl, toFeed) { sharedUrl = "" } }
-                existing.isNullOrEmpty() -> ConfirmAddToFeed(onDismiss = { }) { toFeed -> addEpisode(client!!, sharedUrl, toFeed) { sharedUrl = "" } }
-                else -> CommonDialogSurface(onDismiss = { }) {
+                addAsNew -> ConfirmAddToFeed(onDismiss = { sharedUrl = "" }) { toFeed -> addEpisode(sharedEpisode!!, sharedUrl, toFeed) { sharedUrl = "" } }
+                existing.isNullOrEmpty() -> ConfirmAddToFeed(onDismiss = { sharedUrl = "" }) { toFeed -> addEpisode(sharedEpisode!!, sharedUrl, toFeed) { sharedUrl = "" } }
+                else -> CommonDialogSurface(onDismiss = { sharedUrl = "" }) {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         Box(modifier = Modifier.fillMaxWidth().height(400.dp).padding(bottom = 50.dp)) {
                             EpisodeLazyColumn(existing!!, layoutMode = LayoutMode.FeedTitle.code, forceFeedImage = true, showActionButtons = false)
@@ -296,13 +283,13 @@ fun LogsScreen(initialMode: LogsModes? = null) {
                     Logd(TAG) { "shared log url: ${log.url}" }
                     if (log.status in listOf(ShareLog.Status.ERROR.code, ShareLog.Status.MISSING.code)) {
                         addAsNew = false
-                        client = null
+                        sharedEpisode = null
                         existing = null
                         theLog = log
                         Logt(TAG, localizedString(R.string.message_handling_shared_url))
                         runOnIOScope {
                             handleShared(log.url!!, context as MainActivity, false, log) { cl, ex ->
-                                client = cl
+                                sharedEpisode = cl
                                 sharedUrl = log.url!!
                                 existing = ex
                             }
@@ -331,23 +318,43 @@ fun LogsScreen(initialMode: LogsModes? = null) {
                             Logt(TAG, localizedString(R.string.message_handling_shared_url))
                             val log_ = upsertBlk(log) { it.status = ShareLog.Status.MISSING.code }
                             vm.shareLogs = listOf()
-                            handleShared(log_.url!!, context as MainActivity, false, log_) { _, _ -> sharedUrl = log_.url!! }
+                            handleShared(log_.url!!, context as MainActivity, false, log_) { episode, matches ->
+                                sharedEpisode = episode
+                                existing = matches
+                                theLog = log_
+                                addAsNew = false
+                                sharedUrl = log_.url!!
+                            }
                         }
                     }
                 }) {
                     Row {
-                        Icon(if (log.status == ShareLog.Status.SUCCESS.code) Icons.Filled.Info else Icons.Filled.Warning, "Info", tint = if (log.status == ShareLog.Status.SUCCESS.code) Color.Green else Color.Yellow, modifier = Modifier.padding(end = 2.dp))
-                        Text(formatDateTimeFlex(log.id), color = textColor)
-                        Spacer(Modifier.weight(1f))
-                        if (log.status < ShareLog.Status.SUCCESS.code) Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_delete), tint = textColor, contentDescription = null, modifier = Modifier.width(25.dp).height(25.dp).clickable {})
+                        Icon(if (log.status == ShareLog.Status.SUCCESS.code) Icons.Filled.Info else Icons.Filled.Warning, null,
+                            tint = if (log.status == ShareLog.Status.SUCCESS.code) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                        Text(formatDateTimeFlex(log.id), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        var deleting by remember { mutableStateOf(false) }
+                        IconButton(onClick = { deleting = true }) { Icon(ImageVector.vectorResource(R.drawable.ic_delete), stringResource(R.string.delete_label)) }
+                        if (deleting) AlertDialog(onDismissRequest = { deleting = false }, title = { Text(stringResource(R.string.ux_delete_log)) },
+                            text = { Text(stringResource(R.string.ux_delete_log_body)) },
+                            confirmButton = { TextButton(onClick = {
+                                val id = log.id
+                                runOnIOScope { realm.write { query(ShareLog::class, "id == $0", id).first().find()?.let { delete(it) } } }
+                                deleting = false
+                            }) { Text(stringResource(R.string.delete_label)) } },
+                            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel_label)) } })
                     }
                     Text(log.title ?: stringResource(R.string.archive_no_title), color = textColor)
                     Text(log.url ?: stringResource(R.string.ui_unavailable), color = textColor)
                     Row {
-                        val statusText = remember(log.status) { ShareLog.Status.entries.firstOrNull { it.code == log.status }?.name ?: ShareLog.Status.ERROR.name }
+                        val statusText = stringResource(when (log.status) {
+                            ShareLog.Status.SUCCESS.code -> R.string.ux_share_success
+                            ShareLog.Status.EXISTING.code -> R.string.ux_share_existing
+                            ShareLog.Status.MISSING.code -> R.string.ux_share_missing
+                            else -> R.string.ux_share_error
+                        })
                         Text(statusText, color = textColor)
                         Spacer(Modifier.weight(1f))
-                        Text(log.type ?: stringResource(R.string.ui_unknown_type), color = textColor)
+                        Text(stringResource(when (log.type) { "Podcast", ShareLog.ShareType.Feed.name -> R.string.library_podcasts; ShareLog.ShareType.Media.name -> R.string.library_items; else -> R.string.ui_unknown_type }), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -395,16 +402,6 @@ fun LogsScreen(initialMode: LogsModes? = null) {
                     }
                 }
             }
-        }
-    }
-
-    @Composable
-    fun SessionLogView() {
-        val lazyListState = rememberLazyListState()
-        val sessionLogs by sessionLogsFlow.collectAsStateWithLifecycle()
-        val logs = remember(sessionLogs, vm.showSuccessLogs) { sessionLogs.reversed().filter { vm.showSuccessLogs == !it.contains("Error", ignoreCase = true) } }
-        LazyColumn(state = lazyListState, modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(logs) { log -> Text(log, color = if (log.contains("Error", ignoreCase = true)) Color.Red else textColor) }
         }
     }
 
@@ -501,27 +498,15 @@ fun LogsScreen(initialMode: LogsModes? = null) {
 
     @Composable
      fun MyTopAppBar() {
-        Box {
-            TopAppBar(title = {  }, navigationIcon = { Icon(imageVector = ImageVector.vectorResource(vm.mode.res), contentDescription = stringResource(R.string.ui_open_drawer), modifier = Modifier.padding(7.dp).clickable { drawerController?.open() }) },
+        val showSuccessLabel = stringResource(R.string.ux_show_success_logs)
+        Column {
+            TopAppBar(title = { Text(stringResource(R.string.logs)) }, navigationIcon = { IconButton(onClick = { navBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_back)) } },
                 actions = {
-                    if (hasLogs && vm.mode in listOf(LogsModes.Session, LogsModes.Downloads, LogsModes.Shares)) Switch(checked = vm.showSuccessLogs, onCheckedChange = { vm.showSuccessLogs = !vm.showSuccessLogs },
-                        thumbContent = { Icon(imageVector = if (vm.showSuccessLogs) Icons.Filled.Info else Icons.Filled.Warning, contentDescription = null, tint = if (vm.showSuccessLogs) Color.Green else Color.Yellow , modifier = Modifier.size(SwitchDefaults.IconSize)) })
-                    if (vm.mode != LogsModes.Session) IconButton(onClick = {
-                        vm.clearAllLogs()
-                        vm.mode = LogsModes.Session
-                    }) { Icon(imageVector = ImageVector.vectorResource(LogsModes.Session.res), contentDescription = stringResource(R.string.ui_session)) }
-                    if (vm.mode != LogsModes.Downloads) IconButton(onClick = {
-                        vm.clearAllLogs()
-                        vm.mode = LogsModes.Downloads
-                    }) { Icon(imageVector = ImageVector.vectorResource(LogsModes.Downloads.res), contentDescription = stringResource(R.string.download)) }
-                    if (vm.mode != LogsModes.Shares) IconButton(onClick = {
-                        vm.clearAllLogs()
-                        vm.mode = LogsModes.Shares
-                    }) { Icon(imageVector = ImageVector.vectorResource(LogsModes.Shares.res), contentDescription = stringResource(R.string.share_label)) }
-                    if (vm.mode != LogsModes.Deletions) IconButton(onClick = {
-                        vm.clearAllLogs()
-                        vm.mode = LogsModes.Deletions
-                    }) { Icon(imageVector = ImageVector.vectorResource(LogsModes.Deletions.res), contentDescription = stringResource(R.string.ui_delete)) }
+                    if (hasLogs && vm.mode in listOf(LogsModes.Downloads, LogsModes.Shares)) Switch(modifier = Modifier.semantics { contentDescription = showSuccessLabel }, checked = vm.showSuccessLogs, onCheckedChange = { vm.showSuccessLogs = !vm.showSuccessLogs },
+                        thumbContent = { Icon(imageVector = if (vm.showSuccessLogs) Icons.Filled.Info else Icons.Filled.Warning, contentDescription = null, tint = if (vm.showSuccessLogs) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error , modifier = Modifier.size(SwitchDefaults.IconSize)) })
+                    IconButton(onClick = { navTo(Diagnostics) }) {
+                        Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.diagnostics_title))
+                    }
                     var expanded by remember { mutableStateOf(false) }
                     if (hasLogs && vm.mode in listOf(LogsModes.Downloads, LogsModes.Shares)) IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.archive_more)) }
                     if (vm.mode != LogsModes.Deletions) DropdownMenu(expanded = expanded, border = BorderStroke(1.dp, borderColor), onDismissRequest = { expanded = false }) {
@@ -531,7 +516,16 @@ fun LogsScreen(initialMode: LogsModes? = null) {
                         })
                     }
             })
-            HorizontalDivider(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(), thickness = DividerDefaults.Thickness, color = MaterialTheme.colorScheme.outlineVariant)
+            androidx.compose.material3.PrimaryTabRow(selectedTabIndex = vm.mode.ordinal) {
+                LogsModes.entries.forEach { mode ->
+                    androidx.compose.material3.Tab(selected = vm.mode == mode, onClick = {
+                        if (vm.mode != mode) {
+                            vm.clearAllLogs()
+                            vm.mode = mode
+                        }
+                    }, text = { Text(stringResource(mode.label)) })
+                }
+            }
         }
     }
 
@@ -564,7 +558,6 @@ fun LogsScreen(initialMode: LogsModes? = null) {
                     LogsModes.Downloads -> DownloadLogView()
                     LogsModes.Shares -> SharedLogView()
                     LogsModes.Deletions -> DeletionLogView()
-                    LogsModes.Session -> SessionLogView()
                 }
             }
         }

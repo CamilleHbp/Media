@@ -1,5 +1,8 @@
 package ac.mdiq.podcini.ui.screens
 
+import androidx.compose.material3.OutlinedTextField
+import ac.mdiq.podcini.ui.screens.prefscreens.SettingsChoice
+
 import ac.mdiq.podcini.storage.model.displayName
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
@@ -8,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import ac.mdiq.podcini.ui.compose.ArchiveTopBar
 import ac.mdiq.podcini.ui.compose.ArchiveEmpty
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.activity.MainActivity
 import ac.mdiq.podcini.config.settings.DocumentFileExportWorker
@@ -707,11 +711,11 @@ fun LibraryScreen() {
                                 val worker = DocumentFileExportWorker(OpmlWriter(), uri)
                                 worker.exportFile(feedsSelected)
                             }
-                        } catch (e: Exception) { Loge(TAG, e, localizedString(R.string.message_exportopml_error)) }
+                        } catch (e: Exception) { UserError.Export.report(TAG, e, localizedString(R.string.message_exportopml_error)) }
                     }
                 }?.launch(intentPickAction)
                 return@clickable
-            } catch (e: ActivityNotFoundException) { Loge(TAG, localizedString(R.string.message_no_activity_found_should_never_happen)) }
+            } catch (e: ActivityNotFoundException) { UserError.ExternalApp.report(TAG, localizedString(R.string.message_no_activity_found_should_never_happen)) }
         }) {
             Icon(imageVector = ImageVector.vectorResource(id = R.drawable.baseline_import_export_24), "")
             Text(stringResource(id = R.string.opml_export_label)) } }
@@ -1419,7 +1423,7 @@ fun LibraryScreen() {
                             cancelRes = R.string.cancel_label,
                             onConfirm = {
                                 Logd(TAG) { "reconnecting folder: ${volumeToOperate?.name}" }
-                                try { connectLocalFolderLauncher.launch(null) } catch (e: ActivityNotFoundException) { Logs(TAG, e, localizedString(R.string.message_no_activity_found_should_never_happen)) }
+                                try { connectLocalFolderLauncher.launch(null) } catch (e: ActivityNotFoundException) { UserError.ExternalApp.report(TAG, e, localizedString(R.string.message_no_activity_found_should_never_happen)) }
                             }))
                     }) {
                         Icon(imageVector = ImageVector.vectorResource(id = R.drawable.rounded_books_movies_and_music_24), "reconnect folder", modifier = Modifier.size(24.dp))
@@ -1784,8 +1788,12 @@ enum class FeedTimeSortIndex(val code: Int, val res: Int) {
 fun ReceiveContentDialog(parentFolderId: Long = -1L, onClose: () -> Unit) {
     val appAttribs by appAttribsFlow!!.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var tcpPort by remember(appAttribs.transceivePort) { mutableIntStateOf(appAttribs.transceivePort) }
-    var udpPort by remember(appAttribs.udpPort) { mutableIntStateOf(appAttribs.udpPort) }
+    var tcpDraft by rememberSaveable { mutableStateOf(appAttribs.transceivePort.toString()) }
+    val tcpPort = tcpDraft.toIntOrNull() ?: 0
+    var udpDraft by rememberSaveable { mutableStateOf(appAttribs.udpPort.toString()) }
+    val udpPort = udpDraft.toIntOrNull() ?: 0
+    val validPorts = tcpPort in 1..65535 && udpPort in 1..65535
+    var advanced by rememberSaveable { mutableStateOf(false) }
     val ip = remember { getLocalIpAddress() }
     var contentType by remember { mutableStateOf(ContentType.Feed) }
     var receiver by remember { mutableStateOf<Receiver?>(null) }
@@ -1802,24 +1810,32 @@ fun ReceiveContentDialog(parentFolderId: Long = -1L, onClose: () -> Unit) {
     DisposableEffect(Unit) {
         onDispose { broadcastJob?.cancel(); receiver?.stop(); receiveJob?.cancel() }
     }
-    AlertDialog(modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.extraLarge), onDismissRequest = { onDismiss() },
+    AlertDialog( onDismissRequest = { onDismiss() },
         title = { Text(stringResource(R.string.receive_contents), style = CustomTextStyles.titleCustom) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.ui_device_address, appAttribs.name, ip ?: stringResource(R.string.ui_unknown_address)))
-                Text(stringResource(R.string.ports_sum), style = MaterialTheme.typography.bodySmall)
-                if (receiveJob == null) Row(modifier = Modifier.fillMaxWidth().padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TextField(value = udpPort.toString(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text(stringResource(R.string.broadcast_port)) }, singleLine = true, modifier = Modifier.weight(1f), onValueChange = { udpPort = it.toIntOrNull() ?: 0 })
-                    TextField(value = tcpPort.toString(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text(stringResource(R.string.port_label)) }, singleLine = true, modifier = Modifier.weight(1f), onValueChange = { tcpPort = it.toIntOrNull() ?: 0 })
-                } else Text(stringResource(R.string.ui_receiving_port, tcpPort))
-                if (receiveJob == null) Row {
-                    Text(stringResource(R.string.content_type), modifier = Modifier.padding(end = 5.dp))
-                    Spinner(ContentType.entries.map { stringResource(it.labelRes) }, stringResource(contentType.labelRes)) { index -> contentType = ContentType.entries.toTypedArray()[index] }
-                } else Text(stringResource(R.string.ui_receiving, stringResource(contentType.labelRes)))
+                if (ip.isNullOrBlank()) Text(stringResource(R.string.ux_transfer_no_network), color = MaterialTheme.colorScheme.error)
+                if (receiveJob == null) {
+                    Text(stringResource(R.string.content_type), style = MaterialTheme.typography.titleSmall)
+                    ContentType.entries.forEach { type -> SettingsChoice(stringResource(type.labelRes), contentType == type) { contentType = type } }
+                    TextButton(onClick = { advanced = !advanced }) { Text(stringResource(R.string.ux_advanced)) }
+                    if (advanced) {
+                        Text(stringResource(R.string.ports_sum), style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(udpDraft, { udpDraft = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            label = { Text(stringResource(R.string.broadcast_port)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), isError = udpPort !in 1..65535)
+                        OutlinedTextField(tcpDraft, { tcpDraft = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            label = { Text(stringResource(R.string.port_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth(), isError = tcpPort !in 1..65535)
+                        if (!validPorts) Text(stringResource(R.string.settings_number_range, 1, 65535), color = MaterialTheme.colorScheme.error)
+                    }
+                } else {
+                    Text(stringResource(R.string.ui_receiving_port, tcpPort))
+                    Text(stringResource(R.string.ui_receiving, stringResource(contentType.labelRes)))
+                }
             }
         },
         confirmButton = {
-            if (receiveJob == null && !ip.isNullOrBlank()) TextButton(onClick = {
+            if (receiveJob == null) TextButton(enabled = validPorts && !ip.isNullOrBlank(), onClick = {
                 if (udpPort != appAttribs.udpPort) upsertBlk(appAttribs) { it.udpPort = udpPort }
                 broadcastJob = scope.launch { broadcastPresence(udpPort, tcpPort) }
                 if (tcpPort != appAttribs.transceivePort) upsertBlk(appAttribs) { it.transceivePort = tcpPort }
@@ -1831,6 +1847,6 @@ fun ReceiveContentDialog(parentFolderId: Long = -1L, onClose: () -> Unit) {
                 receiveJob = scope.launch(Dispatchers.IO) { receiver!!.start() }
             }) { Text(stringResource(R.string.start)) }
         },
-        dismissButton = { TextButton(onClick = { onDismiss() }) { Text(stringResource(R.string.stop)) } }
+        dismissButton = { TextButton(onClick = { onDismiss() }) { Text(stringResource(if (receiveJob == null) R.string.cancel_label else R.string.stop)) } }
     )
 }

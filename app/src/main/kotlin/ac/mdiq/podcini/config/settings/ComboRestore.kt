@@ -108,6 +108,10 @@ internal object ComboRestore {
             val id = backupClipEpisodeId(file.name) ?: continue
             val episode = database.query(Episode::class, "id == $0", id).first().find() ?: continue
             copyFile(file, destination, episode.mimeType ?: "application/octet-stream")
+            database.write {
+                query(Episode::class, "id == $0", id).first().find()?.clipStorageUri = destination.absPath
+                query(ac.mdiq.podcini.storage.model.LibraryFileMove::class, "episodeId == $0 AND asset == true", id).find().forEach { delete(it) }
+            }
         }
     }
 

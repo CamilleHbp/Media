@@ -242,7 +242,7 @@ class CombinedSearcher : FeedSearcher {
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        android.util.Log.w(TAG, "Podcast directory ${provider.tag} is unavailable", error)
+                        ac.mdiq.podcini.utils.Loge(TAG, error, "Podcast directory ${provider.tag} is unavailable")
                         Triple(provider, emptyList<FeedSearchResult>(), true)
                     }
                 }

@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 
 /** UI-only opaque ARGB colours. Values from 0 to 359 are legacy hue preferences. */
 fun tagColorArgb(path: String, colors: Map<String, Int>): Int {
-    val segments = decodeTagSegments(path).orEmpty()
+    val segments = decodeTagSegments(libraryTagPath(path)).orEmpty()
     for (size in segments.size downTo 1) {
         colors[tagIdentity(encodeTagSegments(segments.take(size)))]?.let {
             if (it in 0..359) return legacyTagColor(it)

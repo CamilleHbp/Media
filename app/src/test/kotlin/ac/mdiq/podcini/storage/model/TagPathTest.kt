@@ -17,7 +17,8 @@ class TagPathTest {
         val tags = canonicalTags(listOf("Genre/ Rock / Alternative", "genre/rock/alternative", "Tags/Rock/Alternative", "Tags/Été", "Tags/Ete"))
         assertEquals(4, tags.size)
         assertTrue(tags.contains("Genre/Rock/Alternative"))
-        assertFalse(tagMatches("Tags/Rock", "Genre/Rock"))
+        assertTrue(tagMatches("Tags/Rock", "Genre/Rock"))
+        assertFalse(storedTagMatches("Tags/Rock", "Genre/Rock"))
         assertFalse(tagMatches("Tags/Été", "Tags/Ete"))
         assertTrue(tagMatches("Tags/Été", "tags/été"))
         assertEquals(TagPath.parse("Tags/Été"), TagPath.parse("Tags/E\u0301te\u0301"))
@@ -37,8 +38,27 @@ class TagPathTest {
         val written = FileTagValues.fromPaths(paths)
         assertEquals("1", written.convention)
         assertEquals(canonicalTags(paths), written.paths())
-        assertEquals(setOf("Genre", "Mood", "Tags"), libraryTagChildren(written.paths(), "").toSet())
-        assertEquals(listOf("Tags/AC\\/DC", "Tags/Activity", "Tags/Français"), libraryTagChildren(written.paths(), "Tags"))
+        assertEquals(setOf("Tags/Rock", "Mood", "Tags/Activity", "Tags/Français", "Tags/AC\\/DC"), libraryTagChildren(written.paths(), "").toSet())
+        assertEquals(listOf("Tags/AC\\/DC", "Tags/Activity", "Tags/Français", "Tags/Rock"), libraryTagChildren(written.paths(), "Tags"))
+    }
+
+    @Test fun matchingFieldsShareOneBranchAndRetainTheirFileAssignments() {
+        val original = listOf("Genre/Jazz", "Tags/jazz", "Genre/Jazz/Bebop", "Mood/Jazz")
+        assertEquals(listOf("Mood", "Tags/Jazz"), libraryTagChildren(original, ""))
+        assertEquals(listOf("Tags/Jazz/Bebop"), libraryTagChildren(original, "Genre/Jazz"))
+        assertEquals(1, countLibraryTags(listOf(LibraryMedia(1, tags = original.toSet())))["tags/jazz"])
+        assertEquals(canonicalTags(original), applyTagSelection(original, listOf("Tags/Jazz"), emptyList()))
+        assertEquals(listOf("Genre/Jazz/Bebop", "Mood/Jazz"), applyTagSelection(original, emptyList(), listOf("Tags/Jazz")))
+        assertEquals("Genre/Swing/Bebop", remapLibraryTag("Genre/Jazz/Bebop", "Tags/Jazz", "Tags/Swing"))
+    }
+
+    @Test fun bulkAdditionOnlyWritesTheRequestedFieldOnItemsMissingTheTag() {
+        val songs = listOf(listOf("Genre/Soul"), listOf("Tags/Soul"), emptyList())
+        val custom = songs.map { applyTagSelection(it, listOf("Tags/Soul"), emptyList()) }
+        assertEquals(listOf(listOf("Genre/Soul"), listOf("Tags/Soul"), listOf("Tags/Soul")), custom)
+        val genre = songs.map { applyTagSelection(it, listOf("Genre/Soul"), emptyList()) }
+        assertEquals(listOf(listOf("Genre/Soul"), listOf("Tags/Soul"), listOf("Genre/Soul")), genre)
+        assertEquals(listOf("Soul"), FileTagValues.fromPaths(genre.last()).genres)
     }
 
     @Test fun malformedPathsCannotBecomeUnintendedBranches() {

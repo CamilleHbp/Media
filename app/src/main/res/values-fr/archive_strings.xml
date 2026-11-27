@@ -12,7 +12,7 @@
     <string name="archive_saved">Favoris et notes</string>
     <string name="archive_now_playing">En cours de lecture</string>
     <string name="archive_open_player">Ouvrir le lecteur</string>
-    <string name="archive_close_player">Réduire le lecteur</string>
+    <string name="archive_close_player">Fermer le lecteur plein écran</string>
     <string name="archive_next">Suivant</string>
     <string name="archive_play">Lire</string>
     <string name="archive_pause">Pause</string>
@@ -95,7 +95,7 @@
     <string name="archive_save_episode">Évaluer l’épisode…</string>
     <string name="archive_unsave_episode">Évaluer l’épisode…</string>
     <string name="archive_play_next">Lire ensuite</string>
-    <string name="archive_add_queue">Ajouter à la file d’attente</string>
+    <string name="archive_add_queue">Ajouter à la fin de la file</string>
     <string name="archive_select">Sélectionner des épisodes</string>
     <string name="archive_selected_count">%1$d sélectionnés</string>
     <string name="archive_select_above">Sélectionner au-dessus</string>
@@ -106,7 +106,7 @@
     <string name="archive_repeat_queue">Répéter la file d’attente</string>
     <string name="archive_repeat_queue_summary">Recommencer lorsque cette file d’attente est terminée.</string>
     <string name="archive_appearance">Apparence et accessibilité</string>
-    <string name="archive_library_automation">Bibliothèque et automatisation</string>
+    <string name="archive_library_automation">Automatisation</string>
     <string name="archive_providers">Applications multimédias externes</string>
     <string name="archive_sync_backup">Synchronisation et transfert</string>
     <string name="archive_help_diagnostics">Signaler un problème</string>
@@ -137,9 +137,9 @@
     <string name="archive_all_notes_clips">Toutes les notes, signets et extraits</string>
     <string name="archive_episode_count">%1$d épisodes</string>
     <string name="archive_storage">Téléchargements et stockage</string>
-    <string name="archive_search_settings">Réglages de recherche</string>
-    <string name="archive_automation_summary">Actualisation des sources, téléchargements automatiques et nettoyage</string>
-    <string name="archive_storage_summary">Dossiers multimédias, espace de stockage et données mobiles</string>
+    <string name="archive_search_settings">Rechercher un réglage</string>
+    <string name="archive_automation_summary">Actualisation des sources, playlists, téléchargements automatiques et limites</string>
+    <string name="archive_storage_summary">Dossiers multimédias, suppression après lecture, protection des favoris et accès au réseau</string>
     <string name="archive_appearance_summary">Langue, thème, affichage et navigation</string>
     <string name="archive_provider_summary">Connecter des applications proposant d’autres contenus audio et vidéo</string>
     <string name="archive_choose_episode">Choisissez un épisode</string>

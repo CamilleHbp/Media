@@ -407,6 +407,8 @@ class Feed : RealmObject {
         if (other.description != null && (description == null || description != other.description)) return true
         if (other.author != null && (author == null || author != other.author)) return true
         if (other.fundings.isNotEmpty() && (fundings.isEmpty() || fundings != other.fundings)) return true
+        if (!other.medium.isNullOrBlank() && medium != other.medium) return true
+        if (aiContent != other.aiContent) return true
         if (other.isPaged && !this.isPaged) return true
         if (other.nextPageLink != this.nextPageLink) return true
         return false

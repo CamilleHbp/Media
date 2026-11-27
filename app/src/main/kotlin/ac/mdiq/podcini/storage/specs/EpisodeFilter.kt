@@ -106,7 +106,7 @@ class EpisodeFilter(vararg properties_: String, var andOr: String = "AND") {
         val tagsQuerys = mutableListOf<String>()
         val tags = propertySet.filter { it.startsWith(States.tags.name) }
             .mapNotNull { it.removePrefix("${States.tags.name} ").takeIf(String::isNotBlank) }
-        for (t in tags) tagsQuerys.add(" ANY tags == ${filterQuote(t)} ")
+        for (t in tags) tagsQuerys.add(tagQuery(t))
         assembleSubQueries(tagsQuerys)
 
         val textQuerys = mutableListOf<String>()

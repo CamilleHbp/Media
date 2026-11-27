@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_shortcut_title">Raccourcis de la bibliothèque</string>
+    <string name="navigation_shortcut_hint">Appuyez longuement sur un élément de la bibliothèque pour créer un raccourci.</string>
+    <string name="navigation_shortcut_set">Épingler à la bibliothèque</string>
+    <string name="navigation_shortcut_remove">Retirer le raccourci</string>
+    <string name="library_folder_actions">Actions du dossier</string>
+    <string name="navigation_shortcut_off">Désactivé</string>
+    <string name="navigation_move_earlier">Déplacer avant</string>
+    <string name="navigation_move_later">Déplacer après</string>
+    <string name="navigation_reorder_tab">Réorganiser l’onglet %1$s</string>
+    <string name="logs_shares">Partages</string>
+    <string name="logs_deletions">Suppressions</string>
+</resources>

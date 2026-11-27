@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_destination_options">Options de %1$s</string>
+    <string name="context_remove_later">Retirer de la liste À écouter</string>
+    <string name="context_mark_unplayed">Marquer comme non lu</string>
+    <string name="context_episode_website">Site de l’épisode</string>
+    <string name="context_open_browser">Ouvrir dans le navigateur</string>
+    <string name="context_sign_out_hint">Déconnecter ce compte de synchronisation ? Votre bibliothèque et les médias téléchargés resteront sur cet appareil.</string>
+    <string name="context_enable_cleanup_first">Activez la suppression automatique des fichiers pour inclure les fichiers locaux.</string>
+    <string name="context_enable_local_deletion">Activer la suppression locale</string>
+</resources>

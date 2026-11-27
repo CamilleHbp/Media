@@ -2,9 +2,6 @@ package ac.mdiq.podcini.sourcing.download
 
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
 import ac.mdiq.podcini.R
-import ac.mdiq.podcini.activity.MainActivity
-import ac.mdiq.podcini.config.CHANNEL_ID
-import ac.mdiq.podcini.config.AppConfig.initialize
 import ac.mdiq.podcini.config.NotificationIds
 import ac.mdiq.podcini.sourcing.download.DownloadRequest.Companion.requestFor
 import ac.mdiq.podcini.sourcing.download.EpisodeAdrDLManager.Companion.WORK_DATA_PROGRESS
@@ -32,11 +29,7 @@ import ac.mdiq.podcini.utils.Logd
 import ac.mdiq.podcini.utils.Loge
 import ac.mdiq.podcini.utils.Logs
 import android.app.Notification
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
 import androidx.work.Constraints.Builder
 import androidx.work.CoroutineWorker
@@ -46,19 +39,20 @@ import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OutOfQuotaPolicy
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.Future
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
@@ -72,6 +66,7 @@ class EpisodeAdrDLManager: EpisodeDLManager() {
     override fun downloadNow(episodes: List<Episode>, ignoreConstraints: Boolean) {
         Logd(TAG) { "starting downloadNow" }
         val workRequest: OneTimeWorkRequest.Builder = requestBuilderFor(episodes)
+        workRequest.setInputData(Data.Builder().putLongArray("userRequestedEpisodes", episodes.map { it.id }.toLongArray()).build())
         workRequest.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         if (ignoreConstraints) workRequest.setConstraints(Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
         else workRequest.setConstraints(constraints)
@@ -88,20 +83,10 @@ class EpisodeAdrDLManager: EpisodeDLManager() {
 
     override suspend fun cancel(media: Episode) {
         Logd(TAG) { "starting cancel" }
-        // This needs to be done here, not in the worker. Reason: The worker might or might not be running.
-        // Remove partially downloaded file
+        upsert(appAttribsFlow!!.value) { it.episodeIdsToDownload.remove(media.id) }
+        DownloadQueue.cancel(media.id)
         val episode_ = deleteMedia(media)
         if (appPrefsFlow!!.value.deleteRemovesFromQueue) removeFromAllQueues(listOf(episode_))
-        val tag = WORK_TAG_EPISODE_URL + media.downloadUrl
-        val future: Future<List<WorkInfo>> = WorkManager.getInstance(getAppContext()).getWorkInfosByTag(tag)
-
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val workInfoList = future.get() // Wait for the completion of the future operation and retrieve the result
-                workInfoList.forEach { workInfo -> if (workInfo.tags.contains(WORK_DATA_WAS_QUEUED)) removeFromQueue(actQueueFlow.value, listOf(media), playState = EpisodeState.UNSPECIFIED) }
-            } catch (exception: Throwable) { Logs(TAG, exception)
-            } finally { WorkManager.getInstance(getAppContext()).cancelAllWorkByTag(tag) }
-        }
     }
 
     private fun requestBuilderFor(episodes: List<Episode>): OneTimeWorkRequest.Builder {
@@ -118,10 +103,13 @@ class EpisodeAdrDLManager: EpisodeDLManager() {
             }
         }
         if (appPrefsFlow!!.value.enqueueDownloaded) runBlocking { addToAssQueue(episodes) }
+        DownloadQueue.refresh()
         return workRequest
     }
 
     override fun cancelAll() {
+        upsertBlk(appAttribsFlow!!.value) { it.episodeIdsToDownload.clear() }
+        DownloadQueue.cancelAll()
         WorkManager.getInstance(getAppContext()).cancelAllWorkByTag(WORK_TAG)
         WorkManager.getInstance(getAppContext()).cancelAllWorkByTag(EpisodesDownload)
     }
@@ -145,8 +133,10 @@ class EpisodesDownloadWorker(context: Context, params: WorkerParameters) : Corou
     private val isLastRunAttempt: Boolean
         get() = runAttemptCount >= 2
 
-    override suspend fun doWork(): Result = coroutineScope {
-        initialize()
+    override suspend fun doWork(): Result = queueLock.withLock { runQueue() }
+
+    private suspend fun runQueue(): Result = coroutineScope {
+        ac.mdiq.podcini.config.AppConfig.awaitInitialized()
         getForegroundInfo()
         val ids = appAttribsFlow!!.value.episodeIdsToDownload.toList()
         if (ids.isEmpty()) return@coroutineScope Result.success()
@@ -154,16 +144,24 @@ class EpisodesDownloadWorker(context: Context, params: WorkerParameters) : Corou
         var retryPending = false
         var failed = false
         for (media in medias) {
+            if (media.id !in DownloadQueue.pendingIds()) continue
+            try {
+                val destination = ac.mdiq.podcini.storage.utils.mediaDir
+                if (!destination.isDirectory()) return@coroutineScope Result.retry()
+            } catch (e: Exception) {
+                ac.mdiq.podcini.utils.UserError.Storage.report(TAG, applicationContext.getString(ac.mdiq.podcini.R.string.folders_download_unavailable), e, background = true)
+                return@coroutineScope Result.retry()
+            }
             val request = requestFor(media).build()
+            if (request.destination.isBlank()) return@coroutineScope Result.retry()
             val progressUpdaterJob = launch(Dispatchers.IO) {
-                val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 while (isActive) {
-                    synchronized(notificationProgress) { notificationProgress[media.getEpisodeTitle()] = request.progressPercent }
                     setProgress(Data.Builder().putInt(WORK_DATA_PROGRESS, request.progressPercent).build())
-                    nm.notify(NotificationIds.downloading, generateProgressNotification())
+                    DownloadQueue.refresh()
                     delay(1000)
                 }
             }
+
             var outcome: Result? = null
             try {
                 outcome = performTasks(request)
@@ -180,19 +178,13 @@ class EpisodesDownloadWorker(context: Context, params: WorkerParameters) : Corou
                 progressUpdaterJob.cancel()
                 if (outcome == Result.failure()) quietlyDeleteFile(request.destination.toSafeUri())
                 downloader?.cancel()
-                synchronized(notificationProgress) {
-                    notificationProgress.remove(media.getEpisodeTitle())
-                    if (notificationProgress.isEmpty()) {
-                        val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                        nm.cancel(NotificationIds.downloading)
-                    }
-                }
+                DownloadQueue.finish(media.id)
             }
         }
         when {
             retryPending -> Result.retry()
             failed -> Result.failure()
-            else -> Result.success()
+            else -> { ac.mdiq.podcini.storage.library.LibraryFolders.refresh(); Result.success() }
         }
     }
 
@@ -201,16 +193,25 @@ class EpisodesDownloadWorker(context: Context, params: WorkerParameters) : Corou
     }
 
     private suspend fun performTasks(request: DownloadRequest): Result {
-        if (request.destination.isBlank()) return Result.failure()
+        if (request.destination.isBlank()) {
+            ac.mdiq.podcini.utils.UserError.Download.report(TAG, "Download destination missing", episodeId = request.feedfileId, background = inputData.getLongArray("userRequestedEpisodes")?.contains(request.feedfileId) != true)
+            return Result.failure()
+        }
         request.ensureMediaFileExists()
-        val episodeDownloader = Downloader.downloaderFor(request) ?: return Result.failure()
+        val episodeDownloader = Downloader.downloaderFor(request)
+        if (episodeDownloader == null) {
+            ac.mdiq.podcini.utils.UserError.Download.report(TAG, "No downloader for request", episodeId = request.feedfileId, background = inputData.getLongArray("userRequestedEpisodes")?.contains(request.feedfileId) != true)
+            return Result.failure()
+        }
         downloader = episodeDownloader
+        if (!DownloadQueue.begin(request.feedfileId, episodeDownloader)) return Result.success()
         try {
             episodeDownloader.download()
         } catch (e: CancellationException) {
+            if (episodeDownloader.cancelled && currentCoroutineContext().isActive) return Result.success()
             throw e
         } catch (e: Exception) {
-            android.util.Log.e(TAG, "Episode download failed", e)
+            ac.mdiq.podcini.utils.Loge(TAG, e, "Episode download failed")
             episodeDownloader.result.reason = DownloadError.ERROR_IO_ERROR
             episodeDownloader.result.addDetail(e.message ?: e.javaClass.simpleName)
         }
@@ -230,58 +231,15 @@ class EpisodesDownloadWorker(context: Context, params: WorkerParameters) : Corou
             DownloadError.ERROR_NOT_ENOUGH_SPACE, DownloadError.ERROR_CERTIFICATE
         )
         val retrying = !isLastRunAttempt && !immediateFailure
-        val title = request.title ?: applicationContext.getString(R.string.download_log_title_unknown)
-        val message = applicationContext.getString(
-            if (retrying) R.string.download_error_retrying else R.string.download_error_not_retrying, title
-        )
-        // Keep diagnostics in the download log; show one actionable, non-modal message.
-        if (runAttemptCount == 0 || !retrying)
-            EventFlow.postEvent(FlowEvent.DownloadMessageEvent(message))
-        if (!retrying) {
-            val intent = Intent(applicationContext, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra("shortcut_route", "DownloadLogs")
-            val pendingIntent = PendingIntent.getActivity(applicationContext, NotificationIds.download_report, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val reason = applicationContext.getString(status.reason?.res ?: R.string.download_error_error_unknown)
-            val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID.error.name)
-                .setContentTitle(applicationContext.getString(R.string.download_report_title))
-                .setContentText(title)
-                .setStyle(NotificationCompat.BigTextStyle().bigText("$title\n$reason"))
-                .setSmallIcon(R.drawable.ic_notification_sync_error)
-                .setContentIntent(pendingIntent)
-                .setAutoCancel(true)
-                .build()
-            val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.notify(NotificationIds.download_report, notification)
-        }
+        if (retrying) ac.mdiq.podcini.utils.LogtFor(TAG, request.feedfileId, "Download will retry: ${status.reason} ${status.reasonDetailed}")
+        else ac.mdiq.podcini.utils.UserError.Download.report(TAG, "${status.reason}: ${status.reasonDetailed}",
+            episodeId = request.feedfileId, background = inputData.getLongArray("userRequestedEpisodes")?.contains(request.feedfileId) != true)
         return if (retrying) Result.retry() else Result.failure()
     }
-    private fun generateProgressNotification(): Notification {
-        val sb = StringBuilder()
-        var progressCopy: Map<String, Int>
-        synchronized(notificationProgress) { progressCopy = notificationProgress.toMap() }
-        for ((key, value) in progressCopy) sb.append("$key ($value%)\n")
-        val bigText = sb.toString().trim { it <= ' ' }
-        val contentText = if (progressCopy.size == 1) bigText else applicationContext.resources.getQuantityString(R.plurals.downloads_left, progressCopy.size, progressCopy.size)
-        val builder = NotificationCompat.Builder(applicationContext, CHANNEL_ID.downloading.name)
-        builder.setTicker(applicationContext.getString(R.string.download_notification_title_episodes))
-            .setContentTitle(applicationContext.getString(R.string.download_notification_title_episodes))
-            .setContentText(contentText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
-            //                .setContentIntent(getDownloadsIntent(applicationContext))
-            .setAutoCancel(false)
-            .setOngoing(true)
-            .setWhen(0)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .setSmallIcon(R.drawable.ic_notification_sync)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-        return builder.build()
-    }
+    private fun generateProgressNotification(): Notification = DownloadQueue.notification()
 
     companion object {
         private const val TAG = "EpisodesDownloadWorker"
-        private val notificationProgress: MutableMap<String, Int> = mutableMapOf()
+        private val queueLock = Mutex()
     }
 }

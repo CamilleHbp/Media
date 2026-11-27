@@ -1,5 +1,16 @@
 package ac.mdiq.podcini.storage.specs
 
+import ac.mdiq.podcini.storage.model.TagKind
+import ac.mdiq.podcini.storage.model.TagPath
+import ac.mdiq.podcini.storage.model.libraryTagKey
+
+internal fun tagQuery(path: String): String {
+    val tag = TagPath.parse(path)
+    val fields = if (tag == null || tag.kind == TagKind.MOOD) listOf(path)
+        else listOf(tag.copy(kind = TagKind.CUSTOM).path, tag.copy(kind = TagKind.GENRE).path)
+    return fields.joinToString(" OR ", "(", ")") { "ANY tags ==[c] ${filterQuote(it)}" }
+}
+
 /** A detached value: editing or resetting it never mutates an applied filter. */
 data class EpisodeFilterDraft(
     val properties: Set<String> = emptySet(),
@@ -42,7 +53,8 @@ data class FeedFilterDraft(
         }
         when {
             tags.isEmpty() -> parts.add("tags.@count == 0")
-            tags.size != allTags.size -> parts.add(tags.joinToString(" OR ") { "ANY tags == ${filterQuote(it)}" })
+            tags.map(::libraryTagKey).toSet() != allTags.map(::libraryTagKey).toSet() ->
+                parts.add(tags.joinToString(" OR ", transform = ::tagQuery))
         }
         val queues = when {
             queueIds.isEmpty() -> setOf(-2L)

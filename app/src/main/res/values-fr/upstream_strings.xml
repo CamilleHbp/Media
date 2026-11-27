@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_access_denied_retry">Accès refusé (403). Réessayez la lecture pour actualiser le flux, ou vérifiez votre abonnement.</string>
+    <string name="dates_filter">Filtre par date</string>
+</resources>

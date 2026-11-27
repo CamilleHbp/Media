@@ -106,6 +106,28 @@ MP4::Tag::renderAtom(const ByteVector &name, const ByteVector &data) const
 }
 
 bool
+MP4::Tag::saveItems(const StringList &names)
+{
+  if(!d->file || d->file->readOnly() || !d->file->isValid()) return false;
+  const auto path = d->atoms->path("moov", "udta", "meta", "ilst");
+  if(path.size() != 4) return save();
+  ByteVector data;
+  for(const auto &atom : path.back()->children()) {
+    d->file->seek(atom->offset());
+    const auto raw = d->file->readBlock(atom->length());
+    if(raw.size() != atom->length() || raw.size() < 8) return false;
+    const auto name = d->factory->parseItem(atom, raw.mid(8)).first;
+    if(!names.contains(name)) data.append(raw);
+  }
+  for(const auto &name : names) {
+    if(d->items.contains(name))
+      data.append(d->factory->renderItem(name, d->items.value(name)));
+  }
+  saveExisting(renderAtom("ilst", data), path);
+  return true;
+}
+
+bool
 MP4::Tag::save()
 {
   ByteVector ilstData, stemData;

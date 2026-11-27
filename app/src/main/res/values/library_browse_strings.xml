@@ -35,8 +35,11 @@
     <string name="browse_clear_search">Clear search</string>
     <string name="browse_list_view">List view</string>
     <string name="browse_grid_view">Grid view</string>
-    <string name="browse_subtags">Sub-tags</string>
+    <string name="browse_subtags">Subfolders</string>
     <string name="browse_all_subtags">All sub-tags</string>
+    <string name="browse_first_show_title">Find your first podcast</string>
+    <string name="browse_first_tracks_title">Add your first tracks</string>
+    <string name="browse_include_nested">Include sub-tags</string>
     <string name="browse_including_subtags">Including sub-tags</string>
     <string name="browse_this_tag_only">This tag only</string>
     <string name="browse_new_tag">New tag</string>
@@ -48,7 +51,7 @@
     <string name="browse_tag_new_hint">Use a name or a path such as Science/Astronomy. You can tag media from its Organize menu.</string>
     <string name="browse_remove_tag_hint">Remove “%1$s” and its sub-tags? %2$d media items currently match this branch. The media, files and notes stay in your library. Saved views keep their original criteria.</string>
     <string name="browse_no_tags">No tags here yet</string>
-    <string name="browse_no_tags_hint">Add a tag from the + menu, or change your search. Tag a podcast or media item from its Organize menu.</string>
+    <string name="browse_no_tags_hint">Add a tag from the + menu. Tag a podcast or media item from its Organize menu.</string>
     <string name="browse_no_creators">No matching creators</string>
     <string name="browse_no_creators_hint">Change your search or filters. Creator names come from your podcasts and media metadata.</string>
     <string name="browse_no_matches_hint">Change your search or clear filters. You can add podcasts and files from the + menu.</string>
@@ -86,4 +89,17 @@
     </plurals>
     <string name="browse_inherited_tags">From this podcast</string>
     <string name="browse_playlist_filters_paused">Media filters are paused while browsing playlists. They resume when you return to media or podcasts.</string>
+    <string name="browse_tag_folders">Tags</string>
+    <string name="tag_folder_jump">Find tag</string>
+    <string name="tag_folder_search">Search tags</string>
+    <string name="tag_folder_no_matches">No tags match “%1$s”</string>
+    <string name="browse_tracks">Tracks</string>
+    <string name="browse_music_hint">Browse tracks, artists and albums</string>
+    <string name="browse_device_folders">Device folders</string>
+    <string name="browse_music_empty_hint">Try another search or connect a folder of music from Library.</string>
+    <string name="music_tag_folder_hint">Add a File Tag to a track from its Organize menu.</string>
+    <string name="podcast_tag_folder_hint">Add a File Tag to a podcast or episode from its Organize menu.</string>
+    <string name="tag_filters_empty">No tags match these filters</string>
+    <string name="browse_empty_moods">No moods yet</string>
+    <string name="browse_empty_moods_hint">Add or refresh a device folder to read mood tags from your audio files.</string>
 </resources>

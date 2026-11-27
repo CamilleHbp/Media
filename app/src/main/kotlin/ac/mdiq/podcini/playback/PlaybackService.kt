@@ -25,6 +25,9 @@ import ac.mdiq.podcini.utils.LogeFor
 import ac.mdiq.podcini.utils.LogsFor
 import ac.mdiq.podcini.utils.LogtFor
 import ac.mdiq.podcini.utils.timeIt
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -73,11 +76,18 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 class PlaybackService : MediaLibraryService() {
-    private val scope = CoroutineScope(Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val ready = CompletableDeferred<Unit>()
+    private var serviceReady = false
+    private var receiversRegistered = false
+    private var bootstrapPlayer: androidx.media3.exoplayer.ExoPlayer? = null
+    private var startupForeground = false
     private val serviceIOScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var mediaLibrarySession: MediaLibrarySession? = null
-    private val notificationCustomButtons = NotificationCustomButton.entries.map { command -> command.commandButton }
+    private val notificationCustomButtons get() = NotificationCustomButton.entries
+        .filter { it != NotificationCustomButton.SKIP || appPrefsFlow?.value?.showSkip != false }
+        .map { it.commandButton }
 
     private var clickCount = 0
     private val clickHandler = Handler(Looper.getMainLooper())
@@ -156,7 +166,7 @@ class PlaybackService : MediaLibraryService() {
         val queueCategories get() = queuesLive.map { MediaCategory(id = it.id.toString(), type = "Queue", title = it.displayName) }
         val feedCategories get() = realm.query(Feed::class).sort("lastPlayed", sortOrder = Sort.DESCENDING).limit(5).find().map { MediaCategory(id = it.id.toString(), type = "Feed", title = it.title?.take(50)?:"No title") }
         val categories get() = queueCategories + feedCategories
-        fun tracksInCategory(id: String): List<MediaItem> {
+        suspend fun tracksInCategory(id: String, page: Int, pageSize: Int): List<MediaItem> {
             val cat = categories.firstOrNull { it.id == id } ?: return listOf()
             val episodes = when (cat.type) {
                 "Queue" -> {
@@ -167,13 +177,15 @@ class PlaybackService : MediaLibraryService() {
                     var list = listOf<Episode>()
                     id.toLongOrNull()?.let {
                         val f = feedsMap[it]
-                        if (f != null) list = getEpisodes(f.episodeFilter, f.episodeSortOrder, it, limit = Int.MAX_VALUE, copy = false)
+                        if (f != null) list = ac.mdiq.podcini.storage.database.getEpisodesAsListFlow(f.episodeFilter, f.episodeSortOrder, it).first()
                     }
                     list
                 }
                 else -> listOf()
             }
-            return episodes.map { e -> MediaItem.Builder().setMediaId(e.id.toString()).setMediaMetadata(MediaMetadata.Builder().setTitle(e.title ?: "No title").setArtist(e.feed?.title ?: "Unknown feed").setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).setArtworkUri(((e.images.firstOrNull() ?: e.feed?.images?.firstOrNull())?.href ?: "").toSafeUri()).build()).build() }
+            val start = (page.toLong() * pageSize).coerceAtMost(episodes.size.toLong()).toInt()
+            val end = (start.toLong() + pageSize).coerceAtMost(episodes.size.toLong()).toInt()
+            return (start until end).map { index -> val e = episodes[index]; MediaItem.Builder().setMediaId(e.id.toString()).setMediaMetadata(MediaMetadata.Builder().setTitle(e.title ?: "No title").setArtist(e.feed?.title ?: "Unknown feed").setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).setArtworkUri(((e.images.firstOrNull() ?: e.feed?.images?.firstOrNull())?.href ?: "").toSafeUri()).build()).build() }
         }
     }
 
@@ -185,7 +197,11 @@ class PlaybackService : MediaLibraryService() {
                     Logd(TAG) { "MyMediaSessionCallback onConnect isMediaNotificationController" }
                     val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                     val playerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
-                    notificationCustomButtons.forEach { commandButton ->
+                        .remove(Player.COMMAND_SEEK_TO_PREVIOUS)
+                        .remove(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                        .remove(Player.COMMAND_SEEK_TO_NEXT)
+                        .remove(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                    NotificationCustomButton.entries.map { it.commandButton }.forEach { commandButton ->
                         Logd(TAG) { "MyMediaSessionCallback onConnect commandButton ${commandButton.displayName}" }
                         commandButton.sessionCommand?.let(sessionCommands::add)
                     }
@@ -195,7 +211,7 @@ class PlaybackService : MediaLibraryService() {
                     Logd(TAG) { "MyMediaSessionCallback onConnect isAutoCompanionController" }
                     val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                     val playerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
-                    notificationCustomButtons.forEach { commandButton ->
+                    NotificationCustomButton.entries.map { it.commandButton }.forEach { commandButton ->
                         Logd(TAG) { "MyMediaSessionCallback onConnect commandButton ${commandButton.displayName}" }
                         commandButton.sessionCommand?.let(sessionCommands::add)
                     }
@@ -207,25 +223,28 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         }
-        override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {
-            super.onPostConnect(session, controller)
-            Logd(TAG) { "MyMediaSessionCallback onPostConnect" }
-            if (notificationCustomButtons.isNotEmpty()) {
-                mediaLibrarySession?.setCustomLayout(notificationCustomButtons)
-//                mediaSession?.setCustomLayout(customMediaNotificationProvider.notificationMediaButtons)
-            }
-        }
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+            if (!serviceReady) return afterReady { onCustomCommand(session, controller, customCommand, args) }
             val player = theatres[0].mPlayerFlow.value
             Logd(TAG) { "MyMediaSessionCallback onCustomCommand ${customCommand.customAction}" }
             when (customCommand.customAction) {
                 NotificationCustomButton.REWIND.customAction -> player?.seekDelta(-rewindSecs * 1000)
                 NotificationCustomButton.FORWARD.customAction -> player?.seekDelta(fastForwardSecs * 1000)
-                NotificationCustomButton.SKIP.customAction -> if (appPrefsFlow!!.value.showSkip) player?.skip()
+                NotificationCustomButton.SKIP.customAction -> if (appPrefsFlow!!.value.showSkip) player?.skip(force = true)
+                NotificationCustomButton.PREVIOUS.customAction -> if (player != null) {
+                    val entries = actQueueFlow.value.entries
+                    val current = entries.indexOfFirst { it.id == player.currentQueueEntryId.value }
+                    val previous = entries.getOrNull(current - 1)
+                    val episode = previous?.let { episodeById(it.episodeId) }
+                    if (previous != null && episode != null) {
+                        PlaybackStarter(episode, previous.id).setStartNow(player.isPlaying).start()
+                    } else player.seekTo(0)
+                }
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
         override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            if (!serviceReady) return afterReady { onPlaybackResumption(mediaSession, controller, isForPlayback) }
             Logd(TAG) { "MyMediaSessionCallback onPlaybackResumption isForPlayback: $isForPlayback" }
             mediaSession.player.playWhenReady = false
             val player = theatres[0].mPlayerFlow.value as? Media3Player
@@ -249,6 +268,7 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         override fun onMediaButtonEvent(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, intent: Intent): Boolean {
+            if (!serviceReady) { scope.launch { ready.await(); onMediaButtonEvent(mediaSession, controller, intent) }; return true }
             val keyEvent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) intent.extras!!.getParcelable(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
             else {
                 @Suppress("DEPRECATION")
@@ -283,12 +303,27 @@ class PlaybackService : MediaLibraryService() {
             return Futures.immediateFuture(LibraryResult.ofItem(rootItem, params))
         }
         override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            if (!serviceReady) return afterReady { onGetChildren(session, browser, parentId, page, pageSize, params) }
             Logd(TAG) { "MyMediaSessionCallback onGetChildren called" }
-            val mediaItems = if (parentId == ROOT_ID) MediaRepository.categories.map { category -> MediaItem.Builder().setMediaId(category.id).setMediaMetadata(MediaMetadata.Builder().setTitle(category.title).setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build()).build() }
-            else MediaRepository.tracksInCategory(parentId)
-            return Futures.immediateFuture(LibraryResult.ofItemList(mediaItems, params))
+            return androidx.concurrent.futures.CallbackToFutureAdapter.getFuture { completer ->
+                scope.launch {
+                    try {
+                        ready.await()
+                        require(page >= 0 && pageSize > 0)
+                        val mediaItems = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            if (parentId == ROOT_ID) MediaRepository.categories.asSequence()
+                                .drop((page.toLong() * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()).take(pageSize)
+                                .map { category -> MediaItem.Builder().setMediaId(category.id).setMediaMetadata(MediaMetadata.Builder().setTitle(category.title).setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build()).build() }.toList()
+                            else MediaRepository.tracksInCategory(parentId, page, pageSize)
+                        }
+                        completer.set(LibraryResult.ofItemList(mediaItems, params))
+                    } catch (error: Exception) { completer.setException(error) }
+                }
+                "Paged media children"
+            }
         }
         override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>): ListenableFuture<List<MediaItem>> {
+            if (!serviceReady) return afterReady { onAddMediaItems(mediaSession, controller, mediaItems) }
             val item = mediaItems.firstOrNull() ?: return Futures.immediateFuture(mutableListOf())
             val id = item.mediaId.toLongOrNull() ?: return Futures.immediateFuture(mutableListOf())
             val episode = episodeById(id) ?: return Futures.immediateFuture(mutableListOf())
@@ -324,10 +359,59 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onCreate() {
         super.onCreate()
-        AppConfig.initialize()
+        // Controllers can bind immediately; all database-dependent commands await readiness.
+        bootstrapPlayer = androidx.media3.exoplayer.ExoPlayer.Builder(this).build()
+        mediaLibrarySession = MediaLibrarySession.Builder(this, bootstrapPlayer!!, MediaLibrarySessionCK()).setId(packageName).build()
+        scope.launch {
+            try {
+                AppConfig.awaitInitialized()
+                initializePlayback()
+                serviceReady = true
+                ready.complete(Unit)
+                if (startupForeground) { stopForeground(STOP_FOREGROUND_REMOVE); startupForeground = false }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                ready.cancel(cancelled)
+            } catch (error: Exception) {
+                ready.completeExceptionally(error)
+                android.util.Log.e(TAG, "Playback initialization failed", error)
+                stopSelf()
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!serviceReady) {
+            val manager = getSystemService(android.app.NotificationManager::class.java)
+            manager.createNotificationChannel(android.app.NotificationChannel("playback_startup", getString(R.string.playback_pref), android.app.NotificationManager.IMPORTANCE_LOW))
+            startForeground(9981, androidx.core.app.NotificationCompat.Builder(this, "playback_startup")
+                .setSmallIcon(R.drawable.ic_play_24dp).setContentTitle(getString(R.string.browse_loading)).setOngoing(true).build())
+            startupForeground = true
+        }
+        if (intent?.hasExtra(ac.mdiq.podcini.receiver.MediaButtonReceiver.EXTRA_KEYCODE) == true) {
+            scope.launch { ready.await(); handleKeycode(intent.getIntExtra(ac.mdiq.podcini.receiver.MediaButtonReceiver.EXTRA_KEYCODE, 0), false) }
+            return START_NOT_STICKY
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    private fun <T> afterReady(block: () -> ListenableFuture<T>): ListenableFuture<T> = CallbackToFutureAdapter.getFuture { completer ->
+        val job = scope.launch {
+            try {
+                ready.await()
+                com.google.common.util.concurrent.Futures.addCallback(block(), object : com.google.common.util.concurrent.FutureCallback<T> {
+                    override fun onSuccess(result: T?) { completer.set(result) }
+                    override fun onFailure(error: Throwable) { completer.setException(error) }
+                }, com.google.common.util.concurrent.MoreExecutors.directExecutor())
+            } catch (error: Exception) { completer.setException(error) }
+        }
+        completer.addCancellationListener({ job.cancel() }, com.google.common.util.concurrent.MoreExecutors.directExecutor())
+        "playback-readiness"
+    }
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private fun initializePlayback() {
         activeTheatresCount.value = 1
 
         Logd(TAG) { "onCreate Service created." }
@@ -351,10 +435,17 @@ class PlaybackService : MediaLibraryService() {
         registerReceiver(headsetDisconnected, IntentFilter(Intent.ACTION_HEADSET_PLUG))
         registerReceiver(bluetoothStateUpdated, IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED))
         registerReceiver(audioBecomingNoisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        receiversRegistered = true
         procFlowEvents()
         SleepManager.sleepManager = SleepManager()
 
-        if (mediaLibrarySession == null) createMediaSessionAndPlayers()
+        createMediaSessionAndPlayers()
+        scope.launch {
+            appPrefsFlow?.map { Triple(it.showSkip, it.rewindSecs, it.fastForwardSecs) }
+                ?.distinctUntilChanged()?.collect {
+                    mediaLibrarySession?.setMediaButtonPreferences(notificationCustomButtons)
+                }
+        }
 
 //        EventFlow.postEvent(FlowEvent.PlaybackServiceEvent(FlowEvent.PlaybackServiceEvent.Action.SERVICE_STARTED))
         timeIt("$TAG onCreate Service end")
@@ -369,11 +460,9 @@ class PlaybackService : MediaLibraryService() {
 
         val intent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        mediaLibrarySession = MediaLibrarySession.Builder(applicationContext, theatres[0].mPlayerFlow.value!!.castPlayer!!, MediaLibrarySessionCK())
-            .setId(packageName)
-            .setSessionActivity(pendingIntent)
-            .setCustomLayout(notificationCustomButtons)
-            .build()
+        val player = theatres[0].mPlayerFlow.value!!.castPlayer!!
+        mediaLibrarySession?.apply { setPlayer(player); setSessionActivity(pendingIntent); setMediaButtonPreferences(notificationCustomButtons) }
+        bootstrapPlayer?.release(); bootstrapPlayer = null
     }
 
     fun shutdownPlayer(id: Int) {
@@ -410,6 +499,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        scope.coroutineContext[Job]?.cancel()
+        serviceIOScope.coroutineContext[Job]?.cancel()
+        ready.cancel()
         Logd(TAG) { "Service is about to be destroyed" }
         theatres[0].mPlayerFlow.value?.onDestroy()
         mediaLibrarySession?.run {
@@ -421,10 +513,10 @@ class PlaybackService : MediaLibraryService() {
 
         cancelFlowEvents()
 //        unregisterReceiver(autoStateUpdated)
-        unregisterReceiver(headsetDisconnected)
+        if (receiversRegistered) unregisterReceiver(headsetDisconnected)
 //        unregisterReceiver(shutdownReceiver)
-        unregisterReceiver(bluetoothStateUpdated)
-        unregisterReceiver(audioBecomingNoisy)
+        if (receiversRegistered) unregisterReceiver(bluetoothStateUpdated)
+        if (receiversRegistered) unregisterReceiver(audioBecomingNoisy)
         SleepManager.sleepManager?.disable()
 
         cleanupTheatres()
@@ -599,48 +691,48 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    enum class NotificationCustomButton(val customAction: String, val commandButton: CommandButton) {
-        SKIP(customAction = CUSTOM_COMMAND_SKIP_ACTION_ID,
-            commandButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                .setDisplayName("Skip")
-                .setSessionCommand(SessionCommand(CUSTOM_COMMAND_SKIP_ACTION_ID, Bundle()))
-                .setCustomIconResId(R.drawable.ic_notification_skip)
-                .build(),
-        ),
-        REWIND(customAction = CUSTOM_COMMAND_REWIND_ACTION_ID,
-            commandButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                .setDisplayName("Rewind")
-                .setSessionCommand(SessionCommand(CUSTOM_COMMAND_REWIND_ACTION_ID, Bundle()))
-                .setCustomIconResId(R.drawable.ic_notification_fast_rewind)
-                .build(),
-        ),
-        FORWARD(customAction = CUSTOM_COMMAND_FORWARD_ACTION_ID,
-            commandButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                .setDisplayName("Forward")
-                .setSessionCommand(SessionCommand(CUSTOM_COMMAND_FORWARD_ACTION_ID, Bundle()))
-                .setCustomIconResId(R.drawable.ic_notification_fast_forward)
-                .build(),
-        ),
-        RESTART(customAction = CUSTOM_COMMAND_RESTART_ACTION_ID,
-            commandButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                .setDisplayName("Restart")
-                .setSessionCommand(SessionCommand(CUSTOM_COMMAND_RESTART_ACTION_ID, Bundle()))
-                .setCustomIconResId(R.drawable.baseline_skip_previous_24)
-                .build(),
-        ),
+    private enum class NotificationCustomButton(val customAction: String, val slot: Int) {
+        PREVIOUS(CUSTOM_COMMAND_RESTART_ACTION_ID, CommandButton.SLOT_BACK),
+        SKIP(CUSTOM_COMMAND_SKIP_ACTION_ID, CommandButton.SLOT_FORWARD),
+        REWIND(CUSTOM_COMMAND_REWIND_ACTION_ID, CommandButton.SLOT_BACK_SECONDARY),
+        FORWARD(CUSTOM_COMMAND_FORWARD_ACTION_ID, CommandButton.SLOT_FORWARD_SECONDARY);
+
+        val commandButton: CommandButton get() {
+            val prefs = appPrefsFlow?.value
+            val back = prefs?.rewindSecs ?: 10
+            val forward = prefs?.fastForwardSecs ?: 30
+            val (icon, label) = when (this) {
+                PREVIOUS -> CommandButton.ICON_PREVIOUS to localizedString(R.string.transport_previous)
+                SKIP -> CommandButton.ICON_NEXT to localizedString(R.string.transport_next)
+                REWIND -> (if (back == 10) CommandButton.ICON_SKIP_BACK_10 else CommandButton.ICON_SKIP_BACK) to
+                    localizedString(R.string.transport_back, back)
+                FORWARD -> (if (forward == 30) CommandButton.ICON_SKIP_FORWARD_30 else CommandButton.ICON_SKIP_FORWARD) to
+                    localizedString(R.string.transport_forward, forward)
+            }
+            return CommandButton.Builder(icon)
+                .setSlots(slot, CommandButton.SLOT_OVERFLOW)
+                .setDisplayName(label)
+                .setSessionCommand(SessionCommand(customAction, Bundle.EMPTY))
+                .build()
+        }
     }
 
     class CustomMediaNotificationProvider : DefaultMediaNotificationProvider(PodciniApp.getAppContext()) {
         override fun addNotificationActions(mediaSession: MediaSession, mediaButtons: ImmutableList<CommandButton>, builder: NotificationCompat.Builder, actionFactory: MediaNotification.ActionFactory): IntArray {
-            val defaultPlayPauseButton = mediaButtons.getOrNull(1)
+            val defaultPlayPauseButton = mediaButtons.firstOrNull { it.playerCommand == Player.COMMAND_PLAY_PAUSE }
             val notificationMediaButtons = ImmutableList.builder<CommandButton>().apply {
-                add(NotificationCustomButton.RESTART.commandButton)
+                add(NotificationCustomButton.PREVIOUS.commandButton)
                 add(NotificationCustomButton.REWIND.commandButton)
                 defaultPlayPauseButton?.let { add(it) }
                 add(NotificationCustomButton.FORWARD.commandButton)
-                if (appPrefsFlow!!.value.showSkip) add(NotificationCustomButton.SKIP.commandButton)
+                if (appPrefsFlow?.value?.showSkip != false) add(NotificationCustomButton.SKIP.commandButton)
             }.build()
-            return super.addNotificationActions(mediaSession, notificationMediaButtons, builder, actionFactory)
+            super.addNotificationActions(mediaSession, notificationMediaButtons, builder, actionFactory)
+            return notificationMediaButtons.indices.filter { index ->
+                val button = notificationMediaButtons[index]
+                button.playerCommand == Player.COMMAND_PLAY_PAUSE ||
+                    button.sessionCommand?.customAction in listOf(CUSTOM_COMMAND_RESTART_ACTION_ID, CUSTOM_COMMAND_SKIP_ACTION_ID)
+            }.toIntArray()
         }
         override fun getNotificationContentTitle(metadata: MediaMetadata): CharSequence = metadata.title ?: "No title"
         override fun getNotificationContentText(metadata: MediaMetadata): CharSequence = metadata.subtitle ?: "No text"

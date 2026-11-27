@@ -37,6 +37,7 @@ import ac.mdiq.podcini.storage.database.trimEpisodes
 import ac.mdiq.podcini.storage.database.unmanaged
 import ac.mdiq.podcini.storage.database.upsert
 import ac.mdiq.podcini.storage.database.upsertBlk
+import ac.mdiq.podcini.storage.model.hasFeedMetadataChanges
 import ac.mdiq.podcini.storage.model.DownloadResult
 import ac.mdiq.podcini.storage.model.DownloadResult.Companion.logDownloadResult
 import ac.mdiq.podcini.storage.model.Episode
@@ -77,7 +78,7 @@ import kotlinx.io.IOException
 import org.xml.sax.SAXException
 import javax.xml.parsers.ParserConfigurationException
 
-class FeedUpdater(val feeds: List<Feed>, val fullUpdate: Boolean = false, val doItAnyway: Boolean = false, val removeUnlisted: Boolean = false) {
+class FeedUpdater(val feeds: List<Feed>, val fullUpdate: Boolean = false, val doItAnyway: Boolean = false, val removeUnlisted: Boolean = false, val background: Boolean = false) {
     private val context = getAppContext()
     private val notificationManager = NotificationManagerCompat.from(context)
 
@@ -88,7 +89,7 @@ class FeedUpdater(val feeds: List<Feed>, val fullUpdate: Boolean = false, val do
     var force = false
 
     private suspend fun onFail(feed: Feed, details: String, reason: DownloadError = DownloadError.ERROR_MISC) {
-        LogFor(TAG, feed, false, details, reason = reason)
+        LogFor(TAG, feed, false, details, reason = reason, background = background)
         upsert(feed) { it.lastUpdateFailed = true }
     }
 
@@ -107,7 +108,7 @@ class FeedUpdater(val feeds: List<Feed>, val fullUpdate: Boolean = false, val do
         Logd(TAG) { "start allLocalFeeds: $allLocalFeeds" }
         when {
             allLocalFeeds -> runOnIOScope { refresh() }
-            !networkMonitor.isConnected -> EventFlow.postEvent(FlowEvent.MessageEvent(context.getString(R.string.download_error_no_connection)))
+            !networkMonitor.isConnected -> ac.mdiq.podcini.utils.UserError.Offline.report(TAG, "Feed refresh requested while offline", background = background)
             isFeedRefreshAllowed -> runOnIOScope { refresh() }
             else -> {
                 commonConfirms.add(CommonConfirmAttrib(
@@ -280,7 +281,7 @@ class FeedUpdater(val feeds: List<Feed>, val fullUpdate: Boolean = false, val do
                     Logd(TAG) { "downloadFeed: feed refresh cancelled, likely due to feed not changed: ${feed.title}" }
                     return@download
                 }
-                LogFor(TAG, feed, false, "downloadFeed: feed update failed: unsuccessful. cancelled?")
+                LogFor(TAG, feed, false, "downloadFeed: feed update failed: unsuccessful. cancelled?", background = background)
                 upsert(feed) { it.lastUpdateFailed = true }
                 logDownloadResult(downloader.result)
                 return@download
@@ -321,14 +322,14 @@ class FeedUpdater(val feeds: List<Feed>, val fullUpdate: Boolean = false, val do
                             }
                             feedIpc.episodes = eList
                         }
-                        if (feedIpc == null) LogFor(TAG, feed, false, "refreshFeed: feed update failed: external client can not update it.")
+                        if (feedIpc == null) LogFor(TAG, feed, false, "refreshFeed: feed update failed: external client can not update it.", background = background)
                         feedIpc?.toFeed()?.apply {
                             this.id = feed.id
                             this.title = feed.title
                         }
                     }
                     else -> {
-                        LogFor(TAG, feed, false, "refreshFeed: feed update failed: ${feed.type}, no external client can handle the type.")
+                        LogFor(TAG, feed, false, "refreshFeed: feed update failed: ${feed.type}, no external client can handle the type.", background = background)
                         null
                     }
                 }
@@ -342,12 +343,12 @@ class FeedUpdater(val feeds: List<Feed>, val fullUpdate: Boolean = false, val do
             else updateFeedSimple(feed_, downloadStatus)
 
             if (!downloadStatus.isSuccessful) {
-                LogFor(TAG, feed, false, "refreshFeed: feed update failed: unsuccessful. cancelled?")
+                LogFor(TAG, feed, false, "refreshFeed: feed update failed: unsuccessful. cancelled?", background = background)
                 upsert(feed) { it.lastUpdateFailed = true }
             }
             logDownloadResult(downloadStatus)
         } else {
-            LogFor(TAG, feed, false, "refreshFeed: feed update failed: unsuccessful. cancelled?")
+            LogFor(TAG, feed, false, "refreshFeed: feed update failed: unsuccessful. cancelled?", background = background)
             upsert(feed) { it.lastUpdateFailed = true }
         }
     }
@@ -372,7 +373,6 @@ class FeedUpdater(val feeds: List<Feed>, val fullUpdate: Boolean = false, val do
             }
 
             Logd(TAG) { "updateFeedFull Feed with title " + newFeed.title + " already exists. Syncing new with existing one."}
-            newFeed.episodes.sortedByDescending { it.pubDate }
             if (newFeed.pageNr == savedFeed.pageNr) {
                 if (overwriteStates) savedFeed.updateFromOther(newFeed, true)
                 else if (savedFeed.differentFrom(newFeed)) {
@@ -392,10 +392,32 @@ class FeedUpdater(val feeds: List<Feed>, val fullUpdate: Boolean = false, val do
             //    val oldestDate = realm.query(Episode::class).query("feedId == ${savedFeed.id} SORT (pubDate ASC)").first().find()?.pubDate ?: 0L
             var nNew = 0
             var nUpdated = 0
+            // Parsing, identity lookup and network requests stay outside the writer lock.
+            val pending = mutableListOf<Triple<Long, Episode, Boolean>>()
+            suspend fun flushEpisodes() {
+                if (pending.isEmpty()) return
+                val batch = pending.toList()
+                realm.write { ac.mdiq.podcini.utils.performanceTrace("feed.transaction") {
+                    for ((id, incoming, isNew) in batch) {
+                        val current = query(Episode::class, "id == $0", id).first().find()
+                        if (current == null) {
+                            if (isNew) copyToRealm(incoming)
+                        } else if (current.hasFeedMetadataChanges(incoming, overwriteStates, current.playState < EpisodeState.PROGRESS.code)) {
+                            current.identifier = incoming.identifier
+                            current.updateFromOther(incoming, includeState = overwriteStates,
+                                includeDuration = current.playState < EpisodeState.PROGRESS.code)
+                        }
+                    }
+                }
+                }
+                ac.mdiq.podcini.utils.performanceCounter("feed.batch", batch.size.toLong())
+                pending.clear()
+            }
             for (idx in newFeed.episodes.indices) {
                 var episode = newFeed.episodes[idx]
                 val oldItems = savedFeedAssistant.guessDuplicate(episode)
                 if (!oldItems.isNullOrEmpty()) {
+                    val metadataChanged = oldItems[0].hasFeedMetadataChanges(episode, overwriteStates, oldItems[0].playState < EpisodeState.PROGRESS.code)
                     if (oldItems.size > 1) {
                         Loge(TAG, localizedString(R.string.message_found_duplicate_episodes_in_feed, (savedFeed.title).toString()))
                         for (e in oldItems) Loge(TAG, localizedString(R.string.message_duplicate_episode, (e.title).toString()))
@@ -415,8 +437,10 @@ class FeedUpdater(val feeds: List<Feed>, val fullUpdate: Boolean = false, val do
                             SynchronizationQueueSink.enqueueEpisodeActionIfSyncActive(action)
                         }
                     }
-                    nUpdated++
-                    upsertBlk(oldItems[0]) { it.updateFromOther(episode, includeState = overwriteStates, includeDuration = it.playState < EpisodeState.PROGRESS.code ) }
+                    if (metadataChanged) {
+                        nUpdated++
+                        pending.add(Triple(oldItems[0].id, episode, false))
+                    }
                 } else {
                     Logd(TAG) { "updateFeedFull Found new episode: ${episode.pubDate} ${episode.title}" }
                     nNew++
@@ -428,11 +452,14 @@ class FeedUpdater(val feeds: List<Feed>, val fullUpdate: Boolean = false, val do
                     val pubDate = episode.pubDate
                     if (priorMostRecentDate == null || priorMostRecentDate < pubDate || priorMostRecentDate == pubDate) {
                         Logd(TAG) { "updateFeedFull Marking episode published on $pubDate new, prior most recent date = $priorMostRecentDate" }
-                        episode = upsertBlk(episode) { it.setPlayState(EpisodeState.NEW) }
-                    } else upsertBlk(episode) {}
+                        episode.setPlayState(EpisodeState.NEW)
+                    }
+                    pending.add(Triple(episode.id, episode, true))
                 }
+                if (pending.size >= 250) flushEpisodes()
                 if (idx % 50 == 0) Logd(TAG) { "updateFeedFull processing item $idx / ${newFeed.episodes.size} " }
             }
+            flushEpisodes()
             savedFeedAssistant.clear()
             downloadStatus?.addDetail("Added new episodes: $nNew")
             downloadStatus?.addDetail("Updated existing episodes: $nUpdated")

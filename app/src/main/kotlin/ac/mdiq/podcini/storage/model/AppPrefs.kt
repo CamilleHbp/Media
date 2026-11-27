@@ -39,6 +39,7 @@ class AppPrefs: RealmObject {
 
     var backButtonOpensDrawer: Boolean = false
 
+    // Retained for backup/schema compatibility; notification delivery is explicit at the operation boundary.
     var showLogLevel: Int = 0
 
     var dont_ask_again_unrestricted_background: Boolean = false
@@ -66,6 +67,7 @@ class AppPrefs: RealmObject {
     var useCustomMediaFolder: Boolean = false
     var customMediaUri: String = ""
 
+    var libraryFoldersMigrated: Boolean = false
     var customFolderUnavailable: Boolean = false
 
     var autoDelete: Boolean = false
@@ -76,6 +78,7 @@ class AppPrefs: RealmObject {
     var useRingTone: Boolean = false
     var ringToneName: String? = null
     var ringToneUriString: String? = null
+    var disableAutomaticLyrics: Boolean = false
     var disableRingToneOnMusic: Boolean = false
 
     var streamOverDownload: Boolean = false
@@ -175,6 +178,7 @@ class AppPrefs: RealmObject {
         if (autoDeleteLocal != other.autoDeleteLocal) return false
         if (fallbackSpeed != other.fallbackSpeed) return false
         if (useRingTone != other.useRingTone) return false
+        if (disableAutomaticLyrics != other.disableAutomaticLyrics) return false
         if (disableRingToneOnMusic != other.disableRingToneOnMusic) return false
         if (streamOverDownload != other.streamOverDownload) return false
         if (lowQualityOnMobile != other.lowQualityOnMobile) return false
@@ -260,6 +264,7 @@ class AppPrefs: RealmObject {
         result = 31 * result + autoDeleteLocal.hashCode()
         result = 31 * result + fallbackSpeed.hashCode()
         result = 31 * result + useRingTone.hashCode()
+        result = 31 * result + disableAutomaticLyrics.hashCode()
         result = 31 * result + disableRingToneOnMusic.hashCode()
         result = 31 * result + streamOverDownload.hashCode()
         result = 31 * result + lowQualityOnMobile.hashCode()

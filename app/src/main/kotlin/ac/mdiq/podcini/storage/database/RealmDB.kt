@@ -53,6 +53,7 @@ import kotlin.coroutines.ContinuationInterceptor
 
 val migrationStep = MutableStateFlow("")
 val migrationProg = MutableStateFlow("")
+val migrationInProgress = MutableStateFlow(false)
 
 private const val TAG: String = "RealmDB"
 
@@ -62,6 +63,9 @@ val config: RealmConfiguration by lazy { createRealmConfiguration() }
 fun createRealmConfiguration(directory: String? = null): RealmConfiguration =
     RealmConfiguration.Builder(schema = setOf(
         Volume::class,
+        ac.mdiq.podcini.storage.model.LibraryFolder::class,
+        ac.mdiq.podcini.storage.model.LibraryLocation::class,
+        ac.mdiq.podcini.storage.model.LibraryFileMove::class,
         Feed::class,
         FeedFunding::class,
         AutoDLEQ::class,
@@ -85,12 +89,22 @@ fun createRealmConfiguration(directory: String? = null): RealmConfiguration =
         FacetsPrefs::class,
         SleepPrefs::class,
         SyncPrefs::class,
+        ac.mdiq.podcini.lyrics.RecordingLyrics::class,
         MediaTagState::class,
         TagUndo::class,
-    )).name("Podcini.realm").schemaVersion(173)
+    )).name("Podcini.realm").schemaVersion(180)
         .migration({ mContext ->
+            // Backup validation uses a private directory and must not affect the startup screen.
+            if (directory == null) migrationInProgress.value = true
             val oldRealm = mContext.oldRealm // old realm using the previous schema
             val newRealm = mContext.newRealm // new realm using the new schema
+            if (oldRealm.schemaVersion() < 177) {
+                // Existing sessions are snapshots; provenance alone is not a live link.
+                newRealm.query("PlayQueue").find().forEach {
+                    it.set("linkedPlaylistId", -1L)
+                    it.set("previousLinkedPlaylistId", -1L)
+                }
+            }
             if (oldRealm.schemaVersion() < 173) {
                 // Upstream 12.14.1 repair, also applied to existing fork databases.
                 newRealm.query("Feed", "type == $0", "YOUTUBE").find().forEach { it.set("type", "YouTube") }
@@ -192,7 +206,6 @@ fun createRealmConfiguration(directory: String? = null): RealmConfiguration =
             }
         })
         .apply { if (directory != null) directory(directory) }
-        .compactOnLaunch()
         .build()
 
 lateinit var realm: Realm
@@ -201,7 +214,12 @@ lateinit var realm: Realm
 fun getRealmInstance() {
     if (::realm.isInitialized) return
     PreparedDatabaseRestore(File(config.path)).install()
-    realm = Realm.open(config)
+    try {
+        realm = Realm.open(config)
+        seedEntityIds(realm)
+    } finally {
+        migrationInProgress.value = false
+    }
 }
 
 fun <T : TypedRealmObject> unmanaged(entity: T) : T {

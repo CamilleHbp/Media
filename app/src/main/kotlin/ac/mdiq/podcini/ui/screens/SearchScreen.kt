@@ -1,6 +1,9 @@
 package ac.mdiq.podcini.ui.screens
 
+import androidx.compose.ui.res.pluralStringResource
+
 import ac.mdiq.podcini.utils.localizedString
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.sourcing.searcher.AppleMediaSearcher
 import ac.mdiq.podcini.playback.actQueueFlow
@@ -261,7 +264,7 @@ class SearchVM: ViewModel() {
                     val pafeeds = algo.searchPAFeeds(queryWords)
                     Triplet(items, feeds, pafeeds)
                 } catch (e: Exception) {
-                    Loge(TAG, e, localizedString(R.string.message_search_failed))
+                    UserError.Search.report(TAG, e, localizedString(R.string.message_search_failed))
                     Triplet(emptyFlow(), listOf(), listOf())
                 }
             }
@@ -369,7 +372,7 @@ fun SearchScreen() {
                     }
                     if ((vm.selectedTabIndex == 0 && episodes.isNotEmpty()) || (vm.selectedTabIndex == 2 && vm.remoteMedia.isNotEmpty())) Icon(imageVector = ImageVector.vectorResource(R.drawable.arrows_sort), contentDescription = stringResource(R.string.archive_sort), modifier = Modifier.padding(start = 7.dp).clickable { showSortDialog = true })
                 } },
-                navigationIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.archive_back), modifier = Modifier.padding(horizontal = 7.dp).clickable { if (!navBack()) drawerController?.open()  }) },
+                navigationIcon = { IconButton(onClick = { navBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_back)) } },
                 actions = {
                     var expanded by remember { mutableStateOf(false) }
                     IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.archive_more)) }
@@ -406,7 +409,8 @@ fun SearchScreen() {
 
     val assFeeds by vm.assFeedsFlow.collectAsStateWithLifecycle()
 
-    val infoBarText = remember(episodes.size) { mutableStateOf("${episodes.size} episodes") }
+    val episodeCountText = pluralStringResource(R.plurals.ux_episode_count, episodes.size, episodes.size)
+    val infoBarText = remember(episodeCountText) { mutableStateOf(episodeCountText) }
     val tabCounts = remember(episodes.size, assFeeds.size, vm.feeds.size, vm.remoteMedia.size, vm.pafeeds.size) { listOf(episodes.size, vm.feeds.size + assFeeds.size, vm.remoteMedia.size, vm.pafeeds.size) }
     swipeActions.ActionOptionsDialog()
 
@@ -494,7 +498,7 @@ fun SearchScreen() {
                             Spacer(modifier = Modifier.weight(0.1f))
                             PlayRandom(vm.remoteMedia)
                         }
-                        EpisodeLazyColumn(vm.remoteMedia, isExternal = true, layoutMode = LayoutMode.WideImage.code, swipeActions = null, actionButtonCB = { e, type -> if (type in listOf(ButtonTypes.PLAY, ButtonTypes.PLAY_LOCAL, ButtonTypes.STREAM)) ac.mdiq.podcini.storage.database.replaceListeningQueue(vm.remoteMedia, e.id, ac.mdiq.podcini.utils.localizedString(R.string.archive_search)) })
+                        EpisodeLazyColumn(vm.remoteMedia, isExternal = true, layoutMode = LayoutMode.WideImage.code, swipeActions = null, actionButtonCB = { e, type -> if (type in listOf(ButtonTypes.PLAY, ButtonTypes.PLAY_LOCAL, ButtonTypes.STREAM)) ac.mdiq.podcini.storage.database.replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(vm.remoteMedia), e.id, ac.mdiq.podcini.utils.localizedString(R.string.archive_search)) })
                     }
                     3 -> PAFeedsColumn()
                 }

@@ -1,7 +1,9 @@
 package ac.mdiq.podcini.playback
 
+import kotlinx.coroutines.CancellationException
 import ac.mdiq.podcini.storage.database.availableRemoteLocation
 import ac.mdiq.podcini.storage.database.libraryKind
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
@@ -189,7 +191,6 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
             return -1
         }
 
-    private val cacheMutex = Mutex()
     private suspend fun initCache() = withContext(Dispatchers.IO) {
         cacheMutex.withLock {
             simpleCache?.let { return@withLock }
@@ -319,7 +320,8 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                     playbackErrorFlow.value = true
                     loadingFlow.value = false
                     fun handleTerminalError(message: String) {
-                        LogeFor(TAG, curMediaFlow.value?.id, message)
+                        clearStreamSpecs()
+                        UserError.Playback.report(TAG, message, cause = error, episodeId = curMediaFlow.value?.id)
                         castPlayer?.stop()
                         castPlayer?.clearMediaItems()
                         handlePlayerStatus(PlayerStatus.STOPPED, curMediaFlow.value)
@@ -327,8 +329,11 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                     Loge(TAG, error, localizedString(R.string.message_exoplayerlistener_onplayererror_error_code, (error.errorCode).toString()))
                     when (error.errorCode) {
                         PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED -> {
-                            curMediaFlow.value?.let { getCache().removeResource(it.id.toString()) }
-                            Logt(TAG, localizedString(R.string.message_corrupted_cache_is_cleared_try_playing_it_again))
+                            val mediaId = curMediaFlow.value?.id?.toString()
+                            if (mediaId != null) runOnIOScope { clearMediaCache(mediaId) }
+                            clearStreamSpecs()
+                            forcePlaybackReset = true
+                            UserError.Playback.report(TAG, "Cleared malformed media cache", cause = error, episodeId = curMediaFlow.value?.id)
                         }
                         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
                         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
@@ -386,7 +391,7 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                         }
                         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED-> {
                             forcePlaybackReset = true
-                            Logt(TAG, localizedString(R.string.message_player_error_if_media_is_served_by_an_external_app_try_play_again))
+                            UserError.Playback.report(TAG, "Container unsupported", cause = error, episodeId = curMediaFlow.value?.id)
                         }
                         else -> {
                             // Terminal errors (404, Media Unsupported)
@@ -401,7 +406,11 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                                     }
                                 }
                                 error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND || (cause is HttpDataSource.InvalidResponseCodeException && cause.responseCode == 404) -> handleTerminalError("Episode not found on server (404).")
-                                cause is HttpDataSource.InvalidResponseCodeException && cause.responseCode == 403 -> handleTerminalError("Access denied (403). Check your subscription.")
+                                cause is HttpDataSource.InvalidResponseCodeException && cause.responseCode == 403 -> {
+                                    clearStreamSpecs()
+                                    forcePlaybackReset = true
+                                    UserError.Playback.report(TAG, "Access denied", cause = error, episodeId = curMediaFlow.value?.id)
+                                }
                             }
                         }
                     }
@@ -687,12 +696,12 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
         exoPlayer?.trackSelectionParameters = exoPlayer!!.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, isCarConnected).build()
     }
 
-    private fun mediaSourceFromClient(needVideo: Boolean, sameMedia: Boolean = false): MediaSource? {
+    private suspend fun mediaSourceFromClient(needVideo: Boolean, sameMedia: Boolean = false): MediaSource? {
         val media = curMediaFlow.value ?: return null
-        if (curClient == null)  return null
+        val client = curClient ?: return null
 
         if (media.transcriptMetas.isEmpty()) runOnIOScope {
-            val captions = curClient!!.withProvider { it.getCaptionSpecs(media.toIPC()) }
+            val captions = client.withProvider { it.getCaptionSpecs(media.toIPC()) }
             if (!captions.isNullOrEmpty()) {
                 val tm = captions.map { it.toTranscriptMeta() }.toRealmList()
                 upsert(media) { it.transcriptMetas = tm }
@@ -705,8 +714,8 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
 
         playingMuxedVideo = false
 
-        fun setMuxedVideo() {
-            if (!sameMedia || muxedSpecs.isEmpty()) muxedSpecs = curClient?.withProviderBlocking { it.getVideoSpecs(media.toIPC()) } ?: listOf()
+        suspend fun setMuxedVideo() {
+            if (!sameMedia || muxedSpecs.isEmpty()) muxedSpecs = withContext(Dispatchers.IO) { client.withProvider { it.getVideoSpecs(media.toIPC()) } } ?: listOf()
             if (muxedSpecs.isNotEmpty()) {
                 curMuxedSpec = chooseVideoSpec(muxedSpecs, media)
                 if (!curMuxedSpec?.url.isNullOrBlank()) {
@@ -743,12 +752,12 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
             return mSource
         }
 
-        if ((curClient?.attributes?.hasSeparateAVs != true || media.feed?.useMuxedVideo == true) && curClient?.attributes?.hasVideo == true) {
+        if ((client.attributes?.hasSeparateAVs != true || media.feed?.useMuxedVideo == true) && client.attributes?.hasVideo == true) {
             setMuxedVideo()
             return mSource
         }
 
-        if (!sameMedia || audioSpecs.isEmpty()) audioSpecs = curClient?.withProviderBlocking { it.getAudioSpecs(media.toIPC()) } ?: listOf()
+        if (!sameMedia || audioSpecs.isEmpty()) audioSpecs = withContext(Dispatchers.IO) { client.withProvider { it.getAudioSpecs(media.toIPC()) } } ?: listOf()
         var aSource: ProgressiveMediaSource? = null
         if (audioSpecs.isNotEmpty()) {
             Logd(TAG) { "mediaSourceFromClient audioSpecs ${audioSpecs.size}" }
@@ -761,12 +770,12 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
             }
         } else Logt(TAG, localizedString(R.string.message_client_provided_no_audio_stream_trying_with_muxed_video_stream))
 
-        if ((aSource == null || needVideo) && curClient?.attributes?.hasVideo == true) {
+        if ((aSource == null || needVideo) && client.attributes?.hasVideo == true) {
             if (aSource == null) {
                 setMuxedVideo()
                 return mSource
             }
-            if (!sameMedia || videoSpecs.isEmpty()) videoSpecs = curClient?.withProviderBlocking { it.getVideoOnlySpecs(media.toIPC()) } ?: listOf()
+            if (!sameMedia || videoSpecs.isEmpty()) videoSpecs = withContext(Dispatchers.IO) { client.withProvider { it.getVideoOnlySpecs(media.toIPC()) } } ?: listOf()
             Logd(TAG) { "mediaSourceFromClient videoSpecs ${videoSpecs.size}" }
             if (videoSpecs.isNotEmpty()) {
                 curVideoSpec = chooseVideoSpec(videoSpecs, media)
@@ -783,8 +792,17 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
         return mSource
     }
 
+    private fun clearStreamSpecs() {
+        curAudioSpec = null
+        curVideoSpec = null
+        curMuxedSpec = null
+        audioSpecs = emptyList()
+        videoSpecs = emptyList()
+        muxedSpecs = emptyList()
+    }
+
     @Throws(IllegalArgumentException::class, IllegalStateException::class)
-    override fun prepareDataSource(sameMedia: Boolean, audioOnly: Boolean) {
+    override suspend fun prepareDataSource(sameMedia: Boolean, audioOnly: Boolean) {
         val media = curMediaFlow.value ?: return
         Logd(TAG) { "prepareDataSource called ${media.title}" }
         Logd(TAG) { "prepareDataSource url [${media.downloadUrl}]" }
@@ -814,6 +832,8 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                 prepareDataSource(url, user, password)
             }
             mediaItem?.let { deferredMediaItem?.complete(it) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             LogsFor(TAG, media.id, "prepareDataSource: ${e.message}")
             runOnIOScope { upsertBlk(media) { it.setPlayState(EpisodeState.ERROR) } }
@@ -945,7 +965,10 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
             val manager = GlanceAppWidgetManager(getAppContext())
             val glanceId = manager.getGlanceIds(PodciniWidget::class.java).find { it.toString() == widgetId }
             glanceId?.let { id ->
-                val episodes = actQueueFlow.value.episodesSorted.take(40).map { it.toWidget() }
+                val ids = ac.mdiq.podcini.storage.database.realm.query(ac.mdiq.podcini.storage.model.QueueEntry::class,
+                    "queueId == $0 SORT(position ASC)", actQueueFlow.value.id).limit(40).find().map { it.episodeId }
+                val episodesById = ac.mdiq.podcini.storage.database.realm.query(Episode::class, "id IN $0", ids).find().associateBy { it.id }
+                val episodes = ids.mapNotNull { episodesById[it]?.toWidget() }
                 val json = Json.encodeToString(episodes)
                 updateAppWidgetState(context, PreferencesGlanceStateDefinition, id) { prefs ->
                     prefs.toMutablePreferences().apply {
@@ -1055,11 +1078,11 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
 
     override fun recordClip(startPositionMs: Long, endPositionMs: Long?) {
         val mediaItem = exoPlayer!!.currentMediaItem ?: run {
-            Loge(TAG, localizedString(R.string.message_recordclip_failed_no_current_media_item))
+            UserError.Clip.report(TAG, localizedString(R.string.message_recordclip_failed_no_current_media_item))
             return
         }
         val uri = mediaItem.localConfiguration?.uri ?: run {
-            Loge(TAG, localizedString(R.string.message_recordclip_failed_no_uri_in_mediaitem))
+            UserError.Clip.report(TAG, localizedString(R.string.message_recordclip_failed_no_uri_in_mediaitem))
             return
         }
         val tracks = exoPlayer!!.currentTracks
@@ -1067,14 +1090,14 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
             .flatMap { group -> (0 until group.length).map { group.getTrackFormat(it) } }
             .firstOrNull { it.sampleMimeType?.startsWith("audio/") == true }
         if (audioFormat == null) {
-            Loge(TAG,  localizedString(R.string.message_recordclip_failed_no_audio_track_found))
+            UserError.Clip.report(TAG,  localizedString(R.string.message_recordclip_failed_no_audio_track_found))
             return
         }
         val mimeType = audioFormat.sampleMimeType
         Logd(TAG) { "mimeType: [$mimeType]" }
         val ext = getFileExtensionFromMimeType(mimeType)
         if (ext == null) {
-            Loge(TAG, localizedString(R.string.message_recordclip_failed_audio_format_not_supported_for_recording, (ext).toString()))
+            UserError.Clip.report(TAG, localizedString(R.string.message_recordclip_failed_audio_format_not_supported_for_recording, (ext).toString()))
             return
         }
         if (endPositionMs == null) {
@@ -1117,8 +1140,8 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                             outputFile.writeBytes(adjustedSegment)
                             upsert(curMediaFlow.value!!) { it.clips.add(clipname) }
                             Logd(TAG) { "Saved local clip to: ${outputFile.absPath}" }
-                        } else Loge(TAG, localizedString(R.string.message_recordclip_failed_to_extract_segment_from_local_media))
-                    } catch (e: Exception) { Loge(TAG, e, localizedString(R.string.message_recordclip_failed_filekit_operation_failed)) } finally { tempFile.delete() }
+                        } else UserError.Clip.report(TAG, localizedString(R.string.message_recordclip_failed_to_extract_segment_from_local_media))
+                    } catch (e: Exception) { UserError.Clip.report(TAG, e, localizedString(R.string.message_recordclip_failed_filekit_operation_failed)) } finally { tempFile.delete() }
                 }
                 else -> {   // streaming
                     Logd(TAG) { "curDataSource==null: ${curDataSource==null}" }
@@ -1140,7 +1163,7 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                                 tempOutput.writeBytes(segmentData)
                                 Logd(TAG) { "Total written: $totalRead bytes" }
                             }
-                        } catch (e: Exception) { Loge(TAG, e, localizedString(R.string.message_recordclip_failed_to_extract_from_temp_files)) }
+                        } catch (e: Exception) { UserError.Clip.report(TAG, e, localizedString(R.string.message_recordclip_failed_to_extract_from_temp_files)) }
                         val segment = tempOutput.readBytes()
                         tempOutput.delete()
                         if (segment.isNotEmpty()) {
@@ -1154,9 +1177,9 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                             outputFile.writeBytes(adjustedSegment)
                             upsert(curMediaFlow.value!!) { it.clips.add(clipname) }
                             Logd(TAG) { "Saved clip to: ${outputFile.absPath}" }
-                        } else Loge(TAG, localizedString(R.string.message_recordclip_failed_to_extract_segment_from_temp_file))
+                        } else UserError.Clip.report(TAG, localizedString(R.string.message_recordclip_failed_to_extract_segment_from_temp_file))
                         tempFileDS.delete()
-                    } else Loge(TAG, localizedString(R.string.message_recordclip_failed_saving_clip_no_temp_file_available_after_stoppi))
+                    } else UserError.Clip.report(TAG, localizedString(R.string.message_recordclip_failed_saving_clip_no_temp_file_available_after_stoppi))
                 }
             }
         }
@@ -1262,6 +1285,7 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
         var httpEngine: HttpEngine? = null
         var cronetEngine: CronetEngine? = null
 
+        private val cacheMutex = Mutex()
         var simpleCache: SimpleCache? = null
 
         fun getCache(): SimpleCache {
@@ -1273,11 +1297,22 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
             simpleCache = null
         }
 
-        fun nuclearCacheWipe() {
-            val cacheDir = File(getAppContext().cacheDir, "media_cache")
-            if (cacheDir.exists()) {
-                val success = cacheDir.deleteRecursively()
-                Logt(TAG, localizedString(R.string.message_physical_cache_folder_deleted, (success).toString()))
+        suspend fun clearMediaCache(key: String? = null) {
+            withContext(Dispatchers.Main) {
+                theatres.forEach { theatre ->
+                    val player = theatre.mPlayerFlow.value
+                    if (key == null || player?.curMediaFlow?.value?.id?.toString() == key) {
+                        player?.pause(false)
+                        player?.castPlayer?.stop()
+                    }
+                }
+            }
+            withContext(Dispatchers.IO) {
+                cacheMutex.withLock {
+                    val cache = simpleCache ?: return@withLock
+                    if (key == null) cache.keys.toList().forEach { cache.removeResource(it) }
+                    else cache.removeResource(key)
+                }
             }
         }
 

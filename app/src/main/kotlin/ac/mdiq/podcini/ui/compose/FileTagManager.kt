@@ -130,7 +130,7 @@ private fun RetroImportDialog(initial: RetroImportSession, onDismiss: () -> Unit
                 Column {
                     Text(song.title.ifBlank { song.path }, style = MaterialTheme.typography.titleSmall)
                     Text(song.path, style = MaterialTheme.typography.bodySmall)
-                    song.paths(session.nested, session.split).forEach { Text(tagLabel(it), style = MaterialTheme.typography.bodySmall) }
+                    ac.mdiq.podcini.storage.model.visibleTags(song.paths(session.nested, session.split)).forEach { Text(tagLabel(it), style = MaterialTheme.typography.bodySmall) }
                     when {
                         index in session.completed -> Text(stringResource(R.string.file_tags_retro_done))
                         candidate != null -> Row(verticalAlignment = Alignment.CenterVertically) {

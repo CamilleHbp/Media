@@ -1,7 +1,21 @@
 package ac.mdiq.podcini.ui.compose
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+
+import androidx.compose.foundation.layout.size
+
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+
 import ac.mdiq.podcini.utils.localizedString
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
+import ac.mdiq.podcini.lyrics.LyricsPanel
+import ac.mdiq.podcini.storage.database.libraryKind
+import ac.mdiq.podcini.ui.screens.actPlayerId
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import ac.mdiq.podcini.playback.PlayerStatusSimple
 import ac.mdiq.podcini.playback.playerOf
 import ac.mdiq.podcini.playback.isPlaying
@@ -24,6 +38,7 @@ import ac.mdiq.podcini.storage.utils.div
 import ac.mdiq.podcini.storage.utils.durationStringFull
 import ac.mdiq.podcini.storage.utils.durationStringShort
 import ac.mdiq.podcini.storage.utils.internalDir
+import ac.mdiq.podcini.ui.actions.singlePlaybackType
 import ac.mdiq.podcini.ui.actions.ActionButton
 import ac.mdiq.podcini.ui.actions.ButtonTypes
 import ac.mdiq.podcini.ui.actions.Combo
@@ -154,7 +169,6 @@ fun EpisodeScreen(episode_: Episode, listFlow: StateFlow<List<Episode>> = Mutabl
     var showHomeScreen by remember { mutableStateOf(false) }
 
     val comboAction = remember { Combo() }
-    comboAction.ActionOptions()
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -227,7 +241,7 @@ fun EpisodeScreen(episode_: Episode, listFlow: StateFlow<List<Episode>> = Mutabl
         if (showTransMetaDialog) CommonPopupCard(onDismiss = { showTransMetaDialog = false }) {
             val client = remember(episode.id) { clientByEpisode(episode) }
             if (client == null) {
-                Logt(TAG, localizedString(R.string.message_can_not_find_service_app_for_episode))
+                UserError.ExternalApp.report(TAG, localizedString(R.string.message_can_not_find_service_app_for_episode))
                 return@CommonPopupCard
             }
             LaunchedEffect(Unit) {
@@ -244,12 +258,35 @@ fun EpisodeScreen(episode_: Episode, listFlow: StateFlow<List<Episode>> = Mutabl
     }
 
     OpenDialogs()
+    comboAction.ActionOptions(onTimer = {
+        if (timers.isEmpty()) showAddTimerDialog = true else showTimetableDialog = true
+    })
 
-    var showAltActionsDialog by remember { mutableStateOf(false) }
     var actionButton by remember { mutableStateOf<ActionButton?>(null) }
-    if (showAltActionsDialog) actionButton?.AltActionsDialog(onDismiss = { showAltActionsDialog = false })
     val player0 by theatres[0].mPlayerFlow.collectAsStateWithLifecycle()
     val player1 by theatres[1].mPlayerFlow.collectAsStateWithLifecycle()
+    val isSong = episode.libraryKind == "music"
+    var showLyrics by rememberSaveable(episode.id, isSong) { mutableStateOf(isSong) }
+    if (showLyrics) {
+        val current0 by player0?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
+        val current1 by player1?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
+        val songPlayer = when (episode.id) {
+            current0?.id -> player0
+            current1?.id -> player1
+            else -> null
+        }
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Box(Modifier.statusBarsPadding()) {
+                key(episode.id) {
+                    LyricsPanel(episode, songPlayer, songPlayer?.playerId ?: actPlayerId,
+                        onDetails = { showLyrics = false }, closeLabel = R.string.archive_back) {
+                        if (showClose) episodeForInfo = null else navBack()
+                    }
+                }
+            }
+        }
+        return
+    }
     val status0 by player0?.statusSimpleFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf( PlayerStatusSimple.OTHER) }
     val status1 by player1?.statusSimpleFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(PlayerStatusSimple.OTHER) }
     LaunchedEffect(key1 = status0, status1, episode) {
@@ -266,113 +303,85 @@ fun EpisodeScreen(episode_: Episode, listFlow: StateFlow<List<Episode>> = Mutabl
     @Composable
     fun TopBar() {
         var expanded by remember { mutableStateOf(false) }
-        val buttonAltColor = lerp(MaterialTheme.colorScheme.tertiary, Color.Green, 0.5f)
-        Box(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
-            AsyncImage(model = (episode.images.firstOrNull() ?: episodeFeed?.images?.firstOrNull())?.href, imageLoader = imageLoader, contentDescription = null, contentScale = ContentScale.FillBounds, error = painterResource(R.drawable.teaser), modifier = Modifier.matchParentSize().blur(radiusX = 5.dp, radiusY = 5.dp))
-            Box(modifier = Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)))
-            Column {
-                Row(modifier = Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (showClose) Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.ui_close), modifier = Modifier.padding(7.dp).clickable { episodeForInfo = null })
-                    Spacer(Modifier.weight(1f))
-                    if (episode.captionCues.isNotEmpty()) {
-                        IconButton(onClick = { showTransDialog = true }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.outline_description_24), contentDescription = stringResource(R.string.transcript)) }
-                        Spacer(Modifier.weight(1f))
-                    }
-                    if (episode.transcriptMetas.isEmpty() && isExtFeed(episode.feed)) {
-                        IconButton(onClick = { showTransMetaDialog = true }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.outline_closed_caption_add_24), contentDescription = stringResource(R.string.ui_fetch_transcript)) }
-                        Spacer(Modifier.weight(1f))
-                    }
+        val podcastTitle = if (episodeFeed?.isSynthetic() == true && episode.origFeedTitle != null) episode.origFeedTitle.orEmpty() else episodeFeed?.title.orEmpty()
+        val states by downloadStatesFlow.collectAsStateWithLifecycle()
+        val download = states[episode.downloadUrl]
+        if (download != null) {
+            actionButton?.processing?.intValue = download.progress
+            if (download.state == DownloadStatus.State.COMPLETED.code) actionButton?.type = ButtonTypes.PLAY
+        }
+        Column(Modifier.fillMaxWidth().statusBarsPadding().background(MaterialTheme.colorScheme.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ArchiveArtwork(episode, Modifier.size(48.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (allowOpenFeed && episodeFeed != null) {
-                        IconButton(onClick = {
+                        TextButton(onClick = {
                             navTo(FeedDetails(feedId = episodeFeed.id))
                             episodeForInfo = null
                             psState = PSState.PartiallyExpanded
-                        }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_feed), tint = MaterialTheme.colorScheme.tertiary, contentDescription = stringResource(R.string.ui_open_podcast), modifier = Modifier.background(MaterialTheme.colorScheme.tertiaryContainer)) }
-                        Spacer(Modifier.weight(1f))
-                    }
-                    IconButton(onClick = { comboAction.performAction(episode) }) { Icon(imageVector = ImageVector.vectorResource(comboAction.iconRes), tint = MaterialTheme.colorScheme.tertiary, contentDescription = stringResource(R.string.ui_episode_action), modifier = Modifier.background(MaterialTheme.colorScheme.tertiaryContainer)) }
-                    Spacer(Modifier.weight(1f))
-                    if (!isExtFeed(episode.feed) && !episode.link.isNullOrEmpty()) {
-                        IconButton(onClick = { showHomeScreen = true }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.outline_article_shortcut_24), contentDescription = stringResource(R.string.ui_home)) }
-                        Spacer(Modifier.weight(1f))
-                    }
-                    IconButton(onClick = { episode.linkOrFeedlink?.let { openInSystemDefault(it) } }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_web), contentDescription = stringResource(R.string.ui_web)) }
-                    Spacer(Modifier.weight(1f))
-                    Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                        IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.archive_more)) }
-                        DropdownMenu(expanded = expanded, border = BorderStroke(1.dp, borderColor), onDismissRequest = { expanded = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.share_label)) }, onClick = {
-                                showShareDialog = true
-                                expanded = false
-                            })
-                        }
-                    }
+                        }) { Text(podcastTitle.ifBlank { stringResource(R.string.ui_open_podcast) }) }
+                    } else if (podcastTitle.isNotBlank()) Text(podcastTitle, style = MaterialTheme.typography.titleSmall)
+                    val metadata = listOfNotNull(formatDateTimeFlex(episode.pubDate).takeIf { episode.pubDate > 0L },
+                        durationStringFull(episode.duration).takeIf { episode.duration > 0 }).joinToString(" · ")
+                    if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) {
-                    SelectionContainer { Text(episode.title?:"", color = textColor, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.fillMaxWidth()) }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (episode.downloadUrl.isNullOrBlank()) Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_error), tint = Color.Red, contentDescription = stringResource(R.string.error_label))
-                        val playState = remember(episode.playState) { EpisodeState.fromCode(episode.playState) }
-                        Icon(imageVector = ImageVector.vectorResource(playState.res), tint = playState.color ?: MaterialTheme.colorScheme.tertiary, contentDescription = stringResource(R.string.ui_play_status), modifier = Modifier.background(if (episode.playState >= EpisodeState.SKIPPED.code) Color.Green.copy(alpha = 0.6f) else MaterialTheme.colorScheme.surface).width(16.dp).height(16.dp))
-                        if (episode.rating != Rating.UNRATED.code) Icon(imageVector = ImageVector.vectorResource(Rating.fromCode(episode.rating).res), tint = MaterialTheme.colorScheme.tertiary, contentDescription = stringResource(R.string.ui_rating), modifier = Modifier.background(MaterialTheme.colorScheme.tertiaryContainer).width(16.dp).height(16.dp))
-                        val pubTimeText = remember(episode.id) { formatDateTimeFlex(episode.pubDate) }
-                        val txtvDuration = remember(episode.id) { if (episode.duration > 0) durationStringFull(episode.duration) else "" }
-                        var txtvSize by remember(episode.id) { mutableStateOf("") }
-                        LaunchedEffect(episode.id) {
-                            Logd(TAG) { "LaunchedEffect(episode.id)" }
-                            when {
-                                episode.size > 0 -> txtvSize = formatShortFileSize(episode.size)
-                                isImageDownloadAllowed && canCheckMediaSize(episode) && !episode.isSizeSetUnknown() ->
-                                    runOnIOScope {
-                                        val sizeValue = if (episodeFeed?.prefStreamOverDownload == false) episode.fetchMediaSize() else 0L
-                                        txtvSize = if (sizeValue <= 0) "" else formatShortFileSize(sizeValue)
-                                    }
-                                else -> txtvSize = ""
-                            }
-                            Logd(TAG) { "LaunchedEffect(episode.id) ended" }
-                        }
-                        Text("$pubTimeText · $txtvDuration · $txtvSize", color = textColor, style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.weight(1f))
-                        Icon(imageVector = ImageVector.vectorResource(R.drawable.outline_timer_24), tint = if (timers.isEmpty()) buttonColor else buttonAltColor, contentDescription = stringResource(R.string.browse_timers), modifier = Modifier.width(28.dp).height(32.dp).combinedClickable(
-                            onClick = {
-                                if (timers.isEmpty()) showAddTimerDialog = true
-                                else showTimetableDialog = true
-                            },
-                            onLongClick = { showAddTimerDialog = true  }))
-                        Spacer(Modifier.weight(0.5f))
-                        if (actionButton != null) {
-                            val states by downloadStatesFlow.collectAsStateWithLifecycle()
-                            val dlStats = states[episode.downloadUrl]
-                            if (dlStats != null) {
-                                actionButton!!.processing.intValue = dlStats.progress
-                                if (dlStats.state == DownloadStatus.State.COMPLETED.code) actionButton!!.type = ButtonTypes.PLAY
-                            }
-                            Icon(imageVector = ImageVector.vectorResource(actionButton!!.drawable), tint = buttonColor, contentDescription = null, modifier = Modifier.width(28.dp).height(32.dp).combinedClickable(onClick = { actionButton?.onClick() }, onLongClick = { showAltActionsDialog = true }))
-                        }
-                    }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    val txtvPodcast = remember(episodeFeed?.id, episode.origFeedTitle) {  if (episodeFeed != null) (if (episodeFeed.isSynthetic() && episode.origFeedTitle != null) episode.origFeedTitle!! else episodeFeed.title ?: "") else "" }
-                    SelectionContainer { Text(txtvPodcast, color = textColor, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                IconButton(onClick = { if (showClose) episodeForInfo = null else navBack() }) {
+                    Icon(if (showClose) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack, stringResource(if (showClose) R.string.ui_close else R.string.archive_back))
                 }
             }
+            SelectionContainer { Text(episode.title ?: stringResource(R.string.archive_no_title), style = MaterialTheme.typography.titleLarge) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    actionButton?.let { action ->
+                        if (action.type != ButtonTypes.NULL) FilledTonalButton(onClick = { action.onClick() }) {
+                            Icon(ImageVector.vectorResource(action.drawable), null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(action.type.labelRes))
+                        }
+                    }
+                }
+                if (isSong) FilledTonalButton(onClick = { showLyrics = true }) { Text(stringResource(R.string.lyrics_title)) }
+                EpisodeQueueButton(episode)
+                Box {
+                    IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.archive_more)) }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.episode_library_actions)) }, onClick = { expanded = false; comboAction.performAction(episode) })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.share_label)) }, onClick = { showShareDialog = true; expanded = false })
+                        episode.singlePlaybackType?.let { type ->
+                            DropdownMenuItem(text = { Text(stringResource(R.string.play_only_item)) }, onClick = {
+                                expanded = false
+                                ActionButton(episode, typeInit = type).onClick()
+                            })
+                        }
+
+                    }
+                }
+            }
+            HorizontalDivider()
         }
     }
 
     if (showHomeScreen) EpisodeWebView(episode)
     else {
-        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth().padding(3.dp), border = BorderStroke(3.dp, borderColor)) {
+        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.surface)) {
                 TopBar()
-                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 50.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
+                    if (episode.captionCues.isNotEmpty()) TextButton(onClick = { showTransDialog = true }) { Text(stringResource(R.string.transcript)) }
+                    if (episode.transcriptMetas.isEmpty() && isExtFeed(episode.feed)) TextButton(onClick = { showTransMetaDialog = true }) { Text(stringResource(R.string.ui_fetch_transcript)) }
                     EpisodeDetails(episode)
-                    AsyncImage(model = ImageRequest.Builder(context).data((episode.images.firstOrNull() ?: episodeFeed?.images?.firstOrNull())?.href).memoryCachePolicy(CachePolicy.ENABLED).build(), imageLoader = imageLoader, placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), contentDescription = stringResource(R.string.ui_cover), contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().padding(10.dp))
-                    Text(episode.link ?: stringResource(R.string.ui_link_missing), color = textColor, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 15.dp).combinedClickable(
-                        onClick = { if (!episode.link.isNullOrBlank()) openInSystemDefault(episode.link!!) },
-                        onLongClick = { if (!episode.link.isNullOrBlank()) context.shareText(episode.link!!, R.string.share_url_label) }
-                    ) )
-                    Text(stringResource(R.string.ui_time_spent, durationStringShort(episode.timeSpent, true)))
-                    Text(stringResource(R.string.ui_played_duration, durationStringShort(episode.playedDuration.toLong(), true)))
+                    if (!isExtFeed(episode.feed) && !episode.link.isNullOrBlank()) TextButton(onClick = { showHomeScreen = true }) {
+                        Text(stringResource(R.string.context_episode_website))
+                    }
+
+                    episode.linkOrFeedlink?.takeIf { it.isNotBlank() }?.let { url ->
+                        Text(url, color = textColor, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 15.dp).combinedClickable(
+                        onClick = { openInSystemDefault(url) },
+                        onLongClick = { context.shareText(url, R.string.share_url_label) }
+                        ))
+                    }
+                    if (episode.timeSpent > 0) Text(stringResource(R.string.ui_time_spent, durationStringShort(episode.timeSpent, true)))
+                    if (episode.playedDuration > 0) Text(stringResource(R.string.ui_played_duration, durationStringShort(episode.playedDuration.toLong(), true)))
                 }
             }
         }
@@ -440,21 +449,21 @@ fun EpisodeWebView(episode: Episode) {
                                         val lang = episodeFeed.langSet.first()
                                         val result = tts?.setLanguage(Locale.forLanguageTag(lang))
                                         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED)
-                                            Loge(TAG, context.getString(R.string.language_not_supported_by_tts) + lang)
+                                            UserError.Speech.report(TAG, context.getString(R.string.language_not_supported_by_tts) + lang)
                                     }
                                     Logt(TAG, localizedString(R.string.message_tts_init_success))
-                                } else Loge(TAG, context.getString(R.string.tts_init_failed))
+                                } else UserError.Speech.report(TAG, context.getString(R.string.tts_init_failed))
                             }
                         }
                         withContext(Dispatchers.Main) { readMode = true }
-                    } else Loge(TAG, context.getString(R.string.web_content_not_available))
+                    } else UserError.Content.report(TAG, context.getString(R.string.web_content_not_available))
                 }
             }
             !episode.link.isNullOrEmpty() -> {
                 webUrl = episode.link!!
                 readMode = false
             }
-            else -> Loge(TAG, context.getString(R.string.web_content_not_available))
+            else -> UserError.Content.report(TAG, context.getString(R.string.web_content_not_available))
         }
     }
 
@@ -463,7 +472,7 @@ fun EpisodeWebView(episode: Episode) {
             when (event) {
                 Lifecycle.Event.ON_CREATE -> {
                     if (!episode.link.isNullOrEmpty()) prepareContent()
-                    else Loge(TAG, context.getString(R.string.web_content_not_available))
+                    else UserError.Content.report(TAG, context.getString(R.string.web_content_not_available))
                 }
                 Lifecycle.Event.ON_START -> {}
                 Lifecycle.Event.ON_RESUME -> {}
@@ -536,7 +545,7 @@ fun EpisodeWebView(episode: Episode) {
         return "#$red$green$blue"
     }
 
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth().padding(3.dp), border = BorderStroke(3.dp, borderColor)) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.surface)) {
             Toolbar()
             if (readMode) {
@@ -565,7 +574,7 @@ fun EpisodeWebView(episode: Episode) {
                                         (v.parent as? ViewGroup)?.removeView(v)
                                         v.destroy()
                                     }
-                                    Loge(TAG, localizedString(R.string.message_webviewclient_failure))
+                                    UserError.Content.report(TAG, localizedString(R.string.message_webviewclient_failure))
                                     return true
                                 }
                             }
@@ -615,7 +624,7 @@ fun EpisodeWebView(episode: Episode) {
                                         (v.parent as? ViewGroup)?.removeView(v)
                                         v.destroy()
                                     }
-                                    Loge(TAG, localizedString(R.string.message_webviewclient_failure))
+                                    UserError.Content.report(TAG, localizedString(R.string.message_webviewclient_failure))
                                     return true
                                 }
                             }

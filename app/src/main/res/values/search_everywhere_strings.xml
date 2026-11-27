@@ -5,7 +5,7 @@
     <string name="search_added">Added to your library. New episodes will appear here.</string>
     <string name="search_add_failed">Could not add this podcast. Check your connection and try again.</string>
     <string name="search_view_podcast">View podcast</string>
-    <string name="search_everywhere_hint">Search your library and podcasts</string>
+    <string name="search_everywhere_hint">Search library</string>
     <string name="search_clear">Clear search</string>
     <string name="search_advanced">Advanced search</string>
     <string name="search_directories">Podcast directories</string>
@@ -16,7 +16,7 @@
     <string name="search_include_online">Include online</string>
     <string name="search_library_only">Library only</string>
     <string name="search_start_title">Find your next listen</string>
-    <string name="search_start_body">Search a podcast, episode or playlist. Your library appears first, with online podcasts in the same results.</string>
+    <string name="search_start_body">Find saved media or search online for podcasts.</string>
     <string name="search_add_url">Add by URL</string>
     <string name="search_browse">Browse podcasts</string>
     <string name="search_recent">Recent searches</string>
@@ -24,8 +24,8 @@
     <string name="search_url_body">Open this address to check the podcast and its episodes before adding it to your library.</string>
     <string name="search_preview">Preview</string>
     <string name="search_in_your_library">In your library</string>
-    <string name="search_local_failed">Could not search your library. Try changing the search.</string>
-    <string name="search_no_local">No matching items in your library.</string>
+    <string name="search_local_failed">Could not search your library.</string>
+    <string name="search_no_local">No library items match “%1$s”.</string>
     <string name="search_show_podcasts">Show all podcasts (%1$d)</string>
     <string name="search_show_episodes">Show all episodes (%1$d)</string>
     <string name="search_show_playlists">Show all playlists (%1$d)</string>
@@ -58,11 +58,24 @@
     <string name="search_library_organize">Organize library</string>
     <string name="search_read_more">Read more</string>
     <string name="search_read_less">Show less</string>
-    <string name="search_query_hint">Search everywhere</string>
+    <string name="search_query_hint">Search</string>
     <string name="search_related_podcasts">Related podcasts</string>
     <plurals name="search_episode_count">
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
     </plurals>
     <string name="search_settings">Search settings</string>
+    <string name="search_start_library">Search your library for podcasts, episodes or playlists.</string>
+    <string name="search_start_saved_podcasts">Search podcasts in your library.</string>
+    <string name="search_start_podcasts">Search your saved podcasts and find shows online.</string>
+    <string name="search_start_episodes">Search episodes in your library.</string>
+    <string name="search_start_playlists">Search playlists in your library.</string>
+    <string name="search_no_saved_podcasts">No saved podcasts match “%1$s”.</string>
+    <string name="search_no_saved_episodes">No episodes match “%1$s”.</string>
+    <string name="search_no_saved_playlists">No playlists match “%1$s”.</string>
+    <string name="search_show_library_matches">Show matches in my library</string>
+    <string name="chart_unavailable">Couldn’t load the podcast chart</string>
+    <string name="chart_retry_hint">Check your connection and try again.</string>
+    <string name="chart_empty">No podcasts in this chart</string>
+    <string name="chart_empty_hint">Try another genre or country.</string>
 </resources>

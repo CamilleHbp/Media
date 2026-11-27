@@ -14,7 +14,7 @@
     <string name="pafeeds" translatable="false">PAFeeds</string>
 
     <string name="preferred_languages">Preferred languages</string>
-    <string name="preferred_languages_sum">When media contains multiple language tracks, the player uses this setting to select proper tracks. The player checks on this feed setting first, if not set, uses the global setting, if still not set, default to [en-US, en-GB, en].</string>
+    <string name="preferred_languages_sum">Preferred audio-track languages, in order, separated by commas (for example: fr, en). Source settings take priority; English is used when neither is set.</string>
 
     <string name="statistics_label">Statistics</string>
     <string name="add_feed_label">Add source</string>
@@ -218,10 +218,10 @@
 
     <string name="recent_episode">Recent episode</string>
 
-    <string name="episode_cleanup_limit_by">Limit by</string>
-    <string name="episode_cleanup_never">Never</string>
-    <string name="episode_cleanup_except_favorite">When not favorited</string>
-    <string name="episode_cleanup_not_in_queue">When not in queue</string>
+    <string name="episode_cleanup_limit_by">Finished, after this many hours</string>
+    <string name="episode_cleanup_never">Never delete downloads to make room</string>
+    <string name="episode_cleanup_except_favorite">Any download except favourites</string>
+    <string name="episode_cleanup_not_in_queue">Outside manual playlists and the listening queue</string>
 
     <!-- Actions on feeds -->
     <string name="max_episodes_cache">Max episodes allowed</string>
@@ -528,8 +528,8 @@
     <string name="interruptions">Interruptions</string>
     <string name="playback_control">Playback control</string>
     <string name="reassign_hardware_buttons">Headphone buttons</string>
-    <string name="pref_episode_cleanup_title">Episode cleanup</string>
-    <string name="pref_episode_cleanup_summary">Episodes that should be eligible for removal if Auto Download needs space for new episodes</string>
+    <string name="pref_episode_cleanup_title">Make room for new downloads</string>
+    <string name="pref_episode_cleanup_summary">Choose which downloaded files may be deleted when automatic downloads reach the limit. Playlist membership and listening order are kept.</string>
     <string name="pref_pauseOnDisconnect_sum">Pause when headphones or Bluetooth disconnect.</string>
     <string name="pref_unpauseOnHeadsetReconnect_sum">Resume when wired headphones reconnect.</string>
     <string name="pref_unpauseOnBluetoothReconnect_sum">Resume when a Bluetooth device reconnects.</string>
@@ -543,24 +543,24 @@
     <string name="button_action_restart_episode">Restart episode</string>
     <string name="pref_custom_media_dir_title">Media folder</string>
     <string name="pref_custom_media_dir_sum">Choose where downloaded media is stored. Moving files restarts the app.</string>
-    <string name="pref_custom_media_dir_sum1">Move downloaded media to a different folder? Choose an empty folder: its existing contents will be deleted. The app restarts when the move finishes.</string>
+    <string name="pref_custom_media_dir_sum1">Move downloaded media to an empty folder? Existing files are never removed. The app restarts when the move finishes.</string>
     <string name="pref_custom_media_dir_sum2">Move downloaded media back to app storage? The app restarts when the move finishes.</string>
 
-    <string name="pref_auto_delete_sum">Delete episode when playback completes</string>
+    <string name="pref_auto_delete_sum">Delete media files after playback marks an episode finished. Each source can override this setting.</string>
     <string name="auto_delete">Auto delete</string>
-    <string name="pref_auto_local_delete_title">Auto delete from local folders</string>
-    <string name="pref_auto_local_delete_sum">Include local folders in Auto delete functionality</string>
-    <string name="pref_auto_local_delete_dialog_body">Note that for local folders this will remove episodes from Podcini and delete their media files from your device storage. They cannot be downloaded again through Podcini. Enable auto delete\?</string>
+    <string name="pref_auto_local_delete_title">Include files from local folders</string>
+    <string name="pref_auto_local_delete_sum">Apply automatic deletion after playback to local sources too. This deletes the original files from your device.</string>
+    <string name="pref_auto_local_delete_dialog_body">Deleting from a local source removes the episode from Media and deletes its original file from your device. It cannot be downloaded again through the app. Include local files in automatic deletion?</string>
     <string name="pref_mark_played_removes_from_queue_title">Remove played episodes from queues</string>
     <string name="pref_mark_played_removes_from_queue_sum">Remove episodes from all queues when you mark them as played.</string>
 
-    <string name="pref_skip_keeps_episodes_sum">Keep episodes when they are skipped</string>
-    <string name="pref_skip_keeps_episodes_title">Keep skipped episodes</string>
+    <string name="pref_skip_keeps_episodes_sum">Skipping does not mark an episode finished unless it has reached the completion percentage.</string>
+    <string name="pref_skip_keeps_episodes_title">Keep skipped episodes unfinished</string>
 
-    <string name="pref_keeps_important_episodes_sum">Keep episodes rated Super or scheduled for repeated listening.</string>
-    <string name="pref_keeps_important_episodes_title">Keep important episodes</string>
+    <string name="pref_keeps_important_episodes_sum">Keep media files for favourites and episodes scheduled for repeated listening when deleting after playback.</string>
+    <string name="pref_keeps_important_episodes_title">Protect favourites and repeat listening</string>
     <string name="playback_pref">Playback</string>
-    <string name="playback_pref_sum">Players, streaming, headphone controls, and queue behavior</string>
+    <string name="playback_pref_sum">Headphones, playback sounds, streaming, video and listening progress</string>
     <string name="network_storage_pref">Network and Storage</string>
     <string name="downloads_pref_sum">Update interval, Mobile data, Automatic download, Automatic deletion</string>
 
@@ -605,7 +605,7 @@
     <string name="pref_dynamic_theme_message">Adapt the app palette to your Android wallpaper.</string>
 
     <string name="pref_automatic_download_title">Enable automatic downloads</string>
-    <string name="pref_automatic_download_sum">Download episodes using each feed’s automation settings.</string>
+    <string name="pref_automatic_download_sum">Download episodes using each source’s automation rules, within the limit below.</string>
     <string name="pref_automatic_download_on_battery_title">Download when not charging</string>
     <string name="pref_automatic_download_on_battery_sum">Allow automatic download when the battery is not charging</string>
 
@@ -633,8 +633,8 @@
     <string name="pref_auto_download_include_soon_title">Include "Soon"</string>
     <string name="pref_auto_download_include_soon_summary">Set to first include episodes with play status set to Soon.</string>
 
-    <string name="pref_episode_cache_title">Episode cache</string>
-    <string name="pref_episode_cache_summary">Maximum episodes to download or add to queues automatically. Use 0 for no limit.</string>
+    <string name="pref_episode_cache_title">Automatic download limit</string>
+    <string name="pref_episode_cache_summary">Maximum number of downloaded episodes to keep when downloading automatically. Use 0 for no limit. Saved playlists and the listening queue are not limited by this setting.</string>
     <string name="pref_auto_download_counting_played_title">Counting played</string>
     <string name="pref_auto_download_counting_played_summary">Count played downloads toward the automatic download limit. This does not affect automatic queueing.</string>
     <string name="pref_episode_cover_title">Episode artwork</string>
@@ -713,8 +713,8 @@
     <string name="pref_proxy_title">Proxy</string>
     <string name="pref_proxy_sum">Set a network proxy</string>
     <string name="pref_no_browser_found">No web browser found.</string>
-    <string name="pref_enqueue_downloaded_title">Add downloads to queue</string>
-    <string name="pref_enqueue_downloaded_summary">Add downloaded episodes to the queue</string>
+    <string name="pref_enqueue_downloaded_title">Add downloads to saved playlists</string>
+    <string name="pref_enqueue_downloaded_summary">Add downloaded episodes to the playlist selected for their source. This does not start playback or replace the listening queue.</string>
 
     <string name="pref_skip_silence_title">Skip silence in audio</string>
     <string name="pref_skip_silence_sum">Whether silence in playback is skipped</string>
@@ -727,7 +727,7 @@
     <string name="pref_back_button_opens_drawer_summary">Pressing the back button on the default page opens the navigation drawer</string>
 
     <string name="pref_show_log_level">On-screen messages</string>
-    <string name="pref_show_log_level_sum">Choose which app messages appear while you use Podcini.C.</string>
+    <string name="pref_show_log_level_sum">Choose which app messages appear while you use Media.</string>
 
     <string name="pref_dont_ask_restricted">Hide background access reminders</string>
     <string name="pref_dont_ask_restricted_sum">Stop reminders about battery restrictions. Allow background activity in Android settings for reliable playback and feed updates.</string>
@@ -959,7 +959,7 @@
     <string name="deep_search_itunes">Deep search Apple Podcasts</string>
     <string name="search_podcastindex_label">Search Podcast Index</string>
 
-    <string name="top_chart">TopChart</string>
+    <string name="top_chart">Podcast charts</string>
 
     <string name="Arts">Arts</string>
     <string name="Business">Business</string>
@@ -1060,7 +1060,7 @@
     <string name="ratio">Ratio</string>
 
     <string name="use_ring_tone">Play a sound between episodes</string>
-    <string name="use_ring_tone_sum">Play the selected sound when a new episode starts in the queue.</string>
+    <string name="use_ring_tone_sum">Play the selected sound when a new episode starts in the listening queue.</string>
 
     <string name="disable_ring_tone_on_music">Disable ringtone on music</string>
     <string name="disable_ring_tone_on_music_sum">When set, ringtone is not played before a music episode (as set in the feed).</string>

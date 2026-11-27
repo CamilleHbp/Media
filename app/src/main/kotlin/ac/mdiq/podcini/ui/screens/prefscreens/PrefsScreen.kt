@@ -1,5 +1,13 @@
 package ac.mdiq.podcini.ui.screens.prefscreens
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.semantics.Role
+
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import ac.mdiq.podcini.BuildConfig
@@ -9,6 +17,7 @@ import androidx.compose.material3.*
 import ac.mdiq.podcini.ui.screens.navBack
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import ac.mdiq.podcini.ui.screens.ReceiveContentDialog
+import ac.mdiq.podcini.ui.screens.navTo
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.activity.BugReportActivity
 import ac.mdiq.podcini.config.settings.getCopyrightNoticeText
@@ -79,6 +88,7 @@ val pfBackStack = mutableStateListOf<PFNavKey>(PFNav.Portal)
 fun pfNavBack(): Boolean {
     if (pfBackStack.size > 1) {
         pfBackStack.removeLastOrNull()
+        settingsSearchTarget = 0
         return true
     }
     return false
@@ -164,7 +174,7 @@ fun PrefsScreen() {
         PFNav.Sync -> R.string.archive_sync_backup
         PFNav.ImportExport -> R.string.import_export_pref
         PFNav.Notification -> R.string.notification_pref_fragment
-        PFNav.About -> R.string.about_pref
+        PFNav.About -> R.string.settings_about_help
         PFNav.Licenses -> R.string.licenses
         else -> R.string.archive_settings
     }
@@ -175,45 +185,69 @@ fun PrefsScreen() {
         })
     }) { padding ->
         CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-            NavDisplay(backStack = pfBackStack, onBack = { if (!pfNavBack()) navBack() }, entryProvider = pfAnyEntryProvider, modifier = Modifier.padding(padding))
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                if (maxWidth >= 840.dp) Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.width(300.dp).fillMaxHeight()) { PrefPortalScreen(inPane = true) }
+                    VerticalDivider()
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        if (pfBackStack.lastOrNull() == PFNav.Portal) Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(stringResource(R.string.ux_settings_choose), style = MaterialTheme.typography.titleLarge)
+                            Text(stringResource(R.string.ux_settings_choose_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else NavDisplay(backStack = pfBackStack, onBack = { pfNavBack() }, entryProvider = pfAnyEntryProvider)
+                    }
+                } else NavDisplay(backStack = pfBackStack, onBack = { if (!pfNavBack()) navBack() }, entryProvider = pfAnyEntryProvider)
+            }
         }
     }
 }
 
 @Composable
-fun PrefPortalScreen() {
+fun PrefPortalScreen(inPane: Boolean = false) {
     val context = LocalContext.current
     var search by rememberSaveable { mutableStateOf("") }
-    BackHandler { navBack() }
+    BackHandler(enabled = !inPane) {
+        if (search.isNotEmpty()) search = "" else navBack()
+    }
+    fun openSetting(destination: PFNavKey, anchor: Int = 0) {
+        settingsSearchTarget = anchor
+        if (inPane) while (pfBackStack.size > 1) pfBackStack.removeLastOrNull()
+        pfBackStack.add(destination)
+    }
     SettingsPage {
         OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true,
-            label = { Text(stringResource(R.string.archive_search_settings)) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-        @Composable fun Setting(title: Int, summary: Int, icon: Int, action: () -> Unit) {
-            val name = stringResource(title)
-            val detail = if(summary != 0) stringResource(summary) else ""
-            if (search.isBlank() || (name + detail).contains(search, ignoreCase = true)) ListItem(
-                headlineContent = { Text(name) }, supportingContent = if(detail.isNotBlank()) {{ Text(detail) }} else null,
-                leadingContent = { Icon(ImageVector.vectorResource(icon), null) },
-                modifier = Modifier.clickable(onClick = action).heightIn(min = 72.dp))
+            label = { Text(stringResource(R.string.archive_search_settings)) },
+            trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, stringResource(R.string.ux_clear_search)) } },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+        if (search.isNotBlank()) {
+            val matches = remember(search, context) { settingsSearchEntries.filter { it.matches(context, search) } }
+            if (matches.isEmpty()) {
+                SettingsDescription(stringResource(R.string.ux_settings_no_results, search))
+                SettingsDescription(stringResource(R.string.ux_settings_search_hint))
+            } else matches.groupBy { it.category }.forEach { (category, entries) ->
+                SettingsSection(category)
+                entries.forEach { entry ->
+                    SettingsAction(entry.title) { openSetting(entry.destination, entry.anchor) }
+                }
+            }
+            return@SettingsPage
         }
-        Setting(R.string.playback_pref, R.string.playback_pref_sum, R.drawable.ic_play_24dp) { pfBackStack.add(PFNav.Playback) }
-        Setting(R.string.archive_storage, R.string.archive_storage_summary, R.drawable.ic_download) { pfBackStack.add(PFNav.NetworkStorage) }
-        Setting(R.string.archive_library_automation, R.string.archive_automation_summary, R.drawable.ic_subscriptions) { pfBackStack.add(PFNav.Automation) }
-        Setting(R.string.archive_appearance, R.string.archive_appearance_summary, R.drawable.ic_appearance) { pfBackStack.add(PFNav.Interface) }
-        Setting(R.string.archive_providers, R.string.archive_provider_summary, R.drawable.archive_explore) { pfBackStack.add(PFNav.Providers) }
-        Setting(R.string.import_export_pref, R.string.settings_backup_summary, R.drawable.ic_storage) { pfBackStack.add(PFNav.ImportExport) }
-        Setting(R.string.archive_sync_backup, R.string.archive_sync_summary, R.drawable.ic_storage) { pfBackStack.add(PFNav.Sync) }
-        Setting(R.string.notification_pref_fragment, 0, R.drawable.ic_notifications) { pfBackStack.add(PFNav.Notification) }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Setting(R.string.about_pref, 0, R.drawable.ic_info) { pfBackStack.add(PFNav.About) }
-        Setting(R.string.documentation_support, 0, R.drawable.ic_questionmark) { openInSystemDefault(githubAddress) }
-        Setting(R.string.archive_help_diagnostics, 0, R.drawable.ic_bug) { context.startActivity(Intent(context, BugReportActivity::class.java)) }
-        Setting(R.string.whats_new, 0, R.drawable.ic_questionmark) { openInSystemDefault("${githubAddress}/blob/main/changelog.md") }
-        Setting(R.string.pref_contribute, 0, R.drawable.ic_contribute) { openInSystemDefault(githubAddress) }
-        if (search.isBlank()) {
-            val notice = remember { getCopyrightNoticeText() }
-            if(notice.isNotBlank()) Text(notice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
-        }
+        SettingsSection(R.string.settings_listening)
+        SettingsAction(R.string.playback_pref) { openSetting(PFNav.Playback) }
+        SettingsAction(R.string.archive_appearance, R.string.archive_appearance_summary) { openSetting(PFNav.Interface) }
+        SettingsAction(R.string.notification_pref_fragment) { openSetting(PFNav.Notification) }
+
+        SettingsSection(R.string.library)
+        SettingsAction(R.string.archive_storage) { openSetting(PFNav.NetworkStorage) }
+        SettingsAction(R.string.archive_library_automation, R.string.settings_automation_hint) { openSetting(PFNav.Automation) }
+        SettingsAction(R.string.archive_providers, R.string.archive_provider_summary) { openSetting(PFNav.Providers) }
+
+        SettingsSection(R.string.settings_data)
+        SettingsAction(R.string.import_export_pref) { openSetting(PFNav.ImportExport) }
+        SettingsAction(R.string.archive_sync_backup) { openSetting(PFNav.Sync) }
+
+        SettingsSection(R.string.ux_settings_support)
+        SettingsAction(R.string.settings_about_help) { openSetting(PFNav.About) }
+        SettingsAction(R.string.diagnostics_title, R.string.diagnostics_settings_summary) { navTo(ac.mdiq.podcini.ui.screens.Diagnostics) }
     }
 }
 
@@ -221,17 +255,29 @@ fun PrefPortalScreen() {
 fun AboutScreen() {
     val context = LocalContext.current
     BackHandler { pfNavBack() }
+    var helpOpen by remember { mutableStateOf(false) }
+    if (helpOpen) AlertDialog(onDismissRequest = { helpOpen = false }, title = { Text(stringResource(R.string.online_help)) }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(R.string.ux_help_listen to R.string.ux_help_listen_body,
+                R.string.ux_help_library to R.string.ux_help_library_body,
+                R.string.ux_help_backup to R.string.ux_help_backup_body,
+                R.string.settings_label to R.string.ux_help_settings_body).forEach { (title, body) ->
+                Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(body), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }, confirmButton = { TextButton(onClick = { helpOpen = false }) { Text(stringResource(R.string.close)) } })
     SettingsPage {
         SettingsSection(R.string.settings_app_information)
         SettingsAction(stringResource(R.string.podcini_version), stringResource(R.string.settings_copy_version),
-            value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") {
+            value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", opensPage = false) {
             val clipboard = context.getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-            val versionText = "Podcini.C ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+            val versionText = "${context.getString(R.string.app_name)} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
             clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.podcini_version), versionText))
             if (Build.VERSION.SDK_INT <= 32) Logt(TAG, context.getString(R.string.copied_to_clipboard))
         }
         SettingsAction(stringResource(R.string.app_check_updates),
-            stringResource(R.string.app_installed_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) {
+            stringResource(R.string.app_installed_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), opensPage = false) {
             var owner = context
             while (owner is android.content.ContextWrapper && owner !is android.app.Activity) owner = owner.baseContext
             (owner as? android.app.Activity)?.let { studio.camille.updater.CamilleUpdater.checkNow(it) }
@@ -239,8 +285,10 @@ fun AboutScreen() {
         SettingsAction(R.string.privacy_policy, R.string.settings_privacy_summary) { openInSystemDefault("${githubAddress}/blob/main/PrivacyPolicy.md") }
         SettingsAction(R.string.licenses, R.string.licenses_summary) { pfBackStack.add(PFNav.Licenses) }
         SettingsSection(R.string.settings_help_feedback)
-        SettingsAction(R.string.online_help, R.string.online_help_sum) { openInSystemDefault(githubAddress) }
+        SettingsAction(R.string.online_help, R.string.online_help_sum) { helpOpen = true }
         SettingsAction(R.string.settings_report_issue, R.string.settings_report_issue_summary) { openInSystemDefault("${githubAddress}/issues") }
+        SettingsAction(R.string.whats_new) { openInSystemDefault("${githubAddress}/blob/main/changelog.md") }
+        SettingsAction(R.string.pref_contribute) { openInSystemDefault(githubAddress) }
         SettingsAction(R.string.settings_upstream_project, R.string.settings_upstream_summary) { openInSystemDefault("https://github.com/XilinJia/Podcini.A") }
         val notice = remember { getCopyrightNoticeText() }
         if (notice.isNotBlank()) SettingsDescription(notice)
@@ -317,6 +365,8 @@ fun NotificationPrefScreen() {
     BackHandler { pfNavBack() }
     val appPrefs by ac.mdiq.podcini.storage.database.appPrefsFlow!!.collectAsStateWithLifecycle()
     SettingsPage {
+        SettingsSection(R.string.notice_in_app)
+        SettingsAction(R.string.notice_title, R.string.notice_settings_summary) { navTo(ac.mdiq.podcini.ui.screens.Notifications) }
         SettingsSection(R.string.settings_android_notifications)
         SettingsAction(R.string.settings_manage_notifications, R.string.settings_notifications_summary) {
             context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {

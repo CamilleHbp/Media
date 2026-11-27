@@ -22,10 +22,13 @@ class PodciniApp : Application() {
     override fun onCreate() {
         super.onCreate()
         podciniApp = this
+        ac.mdiq.podcini.utils.AppDiagnostics.initialize()
+        ac.mdiq.podcini.utils.UserErrors.initialize()
         startTiming()
         Log.d("PodciniApp", "PodciniApp onCreate")
 
         Thread.setDefaultUncaughtExceptionHandler(CrashReportWriter())
+        AppConfig.prewarm()
         if (BuildConfig.DEBUG) {
             val builder: StrictMode.VmPolicy.Builder = StrictMode.VmPolicy.Builder().detectAll().penaltyLog().penaltyDropBox()
             StrictMode.setVmPolicy(builder.build())

@@ -27,7 +27,7 @@ fun openInSystemDefault(url: String) {
         val myIntent = Intent(Intent.ACTION_VIEW, url.toSafeUri())
         myIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(myIntent)
-    } catch (e: ActivityNotFoundException) { Logs(TAG, e, context.getString(R.string.pref_no_browser_found)) }
+    } catch (e: ActivityNotFoundException) { UserError.ExternalApp.report(TAG, e, context.getString(R.string.pref_no_browser_found)) }
 }
 
 fun Context.shareText(text: String, titleRes: Int? = null) {

@@ -40,6 +40,7 @@ fun initQueues() {
     migrateListeningLibrary()
     queuesLive = realm.query(PlayQueue::class).sort("name").find()
     refreshListeningQueue()
+    startPlaylistQueueSync()
     if (queuesJob == null) queuesJob = runOnIOScope {
         queuesFlow.collect { changes ->
             queuesLive = changes.list
@@ -50,6 +51,8 @@ fun initQueues() {
 
 fun cancelQueuesJob() {
     queuesJob?.cancel()
+    queuesJob = null
+    stopPlaylistQueueSync()
 }
 
 var curIndexInActQueue = -1
@@ -69,6 +72,11 @@ suspend fun persistOrdered(episodes: List<Episode>, queueEntries: List<QueueEntr
                 continue
             }
             findLatest(qe)?.position = (i+1) * QUEUE_POSITION_DELTA
+        }
+        if (queueEntries.firstOrNull()?.queueId == LISTENING_QUEUE_ID) {
+            query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()?.let {
+                it.playlistOrderOverridden = true; it.update()
+            }
         }
     }
 }
@@ -91,8 +99,35 @@ suspend fun addToQueue(episodes: List<Episode>, queue: PlayQueue, location: Enqu
     if (queue.smart) return
     val curPlaying = if (queue.id == actQueueFlow.value.id) theatres[0].mPlayerFlow.value?.curMediaFlow?.value else null
     realm.write {
-        episodes.forEach { item -> if (query(Episode::class, "id == $0", item.id).first().find() == null) copyToRealm(item) }
-        if (location != null) {
+        for (item in episodes) {
+            val stored = query(Episode::class, "id == $0", item.id).first().find() ?: copyToRealm(item)
+            if (stored.playState < EpisodeState.QUEUE.code) stored.setPlayState(EpisodeState.QUEUE, false)
+        }
+        if (queue.id == LISTENING_QUEUE_ID) {
+            val ordered = query(QueueEntry::class, "queueId == $0 SORT(position ASC)", queue.id).find().toMutableList()
+            val index = when (location) {
+                EnqueueLocation.FRONT -> 0
+                EnqueueLocation.AFTER_CURRENTLY_PLAYING -> (ordered.indexOfFirst { it.id == queue.currentEntryId } + 1).coerceAtLeast(0)
+                EnqueueLocation.RANDOM -> Random.nextInt(ordered.size + 1)
+                else -> ordered.size
+            }
+            val added = episodes.map { episode -> copyToRealm(QueueEntry().apply {
+                id = getEntityId(); queueId = queue.id; episodeId = episode.id
+            }) }
+            ordered.addAll(index, added)
+            ordered.forEachIndexed { i, entry -> entry.position = (i + 1L) * QUEUE_POSITION_DELTA }
+            findLatest(queue)?.let { session ->
+                ordered.firstOrNull { it.id == session.currentEntryId }?.let { session.currentEntryPosition = it.position }
+                val explicitInsertion = location != null && location != EnqueueLocation.BACK
+                if (explicitInsertion) session.playlistOrderOverridden = true
+                if (session.unshuffledEntryIds.isNotEmpty()) {
+                    if (explicitInsertion) {
+                        session.unshuffledEntryIds.clear(); session.unshuffledEntryIds.addAll(ordered.map { it.id })
+                    } else session.unshuffledEntryIds.addAll(added.map { it.id })
+                }
+                session.update()
+            }
+        } else if (location != null) {
             val existing = query(QueueEntry::class, "queueId == $0 SORT(position ASC)", queue.id).find().toList()
             val chosen = episodes.map { it.id }.distinct()
             val ordered = existing.map { it.episodeId }.filterNot { it in chosen }.toMutableList()
@@ -124,14 +159,57 @@ suspend fun addToQueue(episodes: List<Episode>, queue: PlayQueue, location: Enqu
             })
         }
     }
-    val toSetStat = episodes.filter { it.playState < EpisodeState.QUEUE.code }
-    if (toSetStat.isNotEmpty()) realm.write { for (e in toSetStat) findLatest(e)?.setPlayState(EpisodeState.QUEUE, false) }
-    if (queue.autoSort && location == null) queue.sort()
+    if (queue.id != LISTENING_QUEUE_ID && queue.autoSort && location == null) queue.sort()
+}
+
+suspend fun movePlaylistEntry(queueId: Long, entryId: Long, targetId: Long) {
+    realm.write {
+        val order = query(QueueEntry::class, "queueId == $0 SORT(position ASC)", queueId).find().map { it.id }.toMutableList()
+        val target = order.indexOf(targetId)
+        if (target < 0 || entryId == targetId || !order.remove(entryId)) return@write
+        order.add(target, entryId)
+        writeEntryOrder(order)
+    }
+}
+
+suspend fun persistEntryOrder(entryIds: List<Long>) {
+    realm.write { writeEntryOrder(entryIds) }
+}
+
+private fun io.github.xilinjia.krdb.MutableRealm.writeEntryOrder(entryIds: List<Long>) {
+    var listening = false
+    entryIds.forEachIndexed { index, id ->
+        query(QueueEntry::class, "id == $0", id).first().find()?.let {
+            it.position = (index + 1L) * QUEUE_POSITION_DELTA
+            if (it.queueId == LISTENING_QUEUE_ID) listening = true
+        }
+    }
+    if (listening) query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()?.let { session ->
+        session.playlistOrderOverridden = true
+        if (session.unshuffledEntryIds.isNotEmpty()) {
+            session.unshuffledEntryIds.clear(); session.unshuffledEntryIds.addAll(entryIds)
+        }
+        query(QueueEntry::class, "id == $0", session.currentEntryId).first().find()?.let { session.currentEntryPosition = it.position }
+        session.update()
+    }
+}
+
+suspend fun removeQueueEntry(entryId: Long) {
+    realm.write {
+        val entry = query(QueueEntry::class, "id == $0", entryId).first().find() ?: return@write
+        val queue = query(PlayQueue::class, "id == $0", entry.queueId).first().find()
+        if (queue?.currentEntryId == entryId) queue.currentEntryPosition = entry.position
+        if (queue?.id == LISTENING_QUEUE_ID && queue.linkedPlaylistId != -1L && entry.originPlaylistId == queue.linkedPlaylistId)
+            queue.playlistExcludedIds.add(entry.episodeId)
+        queue?.unshuffledEntryIds?.remove(entryId)
+        delete(entry)
+        queue?.update()
+    }
 }
 
 suspend fun queueToVirtual(episode: Episode, episodes: List<Episode>, listIdentity: String, sortOrder: EpisodeSortOrder, playInSequence: Boolean = true) {
     val origin = episode.feed?.title ?: localizedString(R.string.library_items)
-    replaceListeningQueue(episodes, episode.id, origin, continuous = playInSequence)
+    replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(episodes), episode.id, origin, continuous = playInSequence)
 }
 
 suspend fun smartRemoveFromQueues(item_: Episode, queues_: List<PlayQueue> = listOf()) {
@@ -165,6 +243,9 @@ internal suspend fun removeFromQueue(queue_: PlayQueue?, episodes: Collection<Ep
                     val id = qe.episodeId
                     it.idsBinList.remove(id)
                     it.idsBinList.add(id)
+                    if (it.id == LISTENING_QUEUE_ID && it.linkedPlaylistId != -1L && qe.originPlaylistId == it.linkedPlaylistId)
+                        it.playlistExcludedIds.add(id)
+                    it.unshuffledEntryIds.remove(qe.id)
                 }
                 it.trimBin()
                 it.update()

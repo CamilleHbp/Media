@@ -35,11 +35,11 @@ import coil3.compose.AsyncImage
 fun PodcastArtwork(url: String?, modifier: Modifier = Modifier, finished: Boolean = false) {
     var fallback by remember(url) { mutableStateOf(true) }
     Box(modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-        AsyncImage(model = url, imageLoader = imageLoader, contentDescription = null, contentScale = ContentScale.Fit,
+        if (!url.isNullOrBlank()) AsyncImage(model = url, imageLoader = imageLoader, contentDescription = null, contentScale = ContentScale.Fit,
             onState = { fallback = it !is coil3.compose.AsyncImagePainter.State.Success },
             colorFilter = if (finished) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null,
             modifier = Modifier.matchParentSize())
-        if (fallback) Icon(painterResource(R.drawable.archive_headphones), null, Modifier.fillMaxSize().padding(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (fallback) Icon(episodeRowPainter(R.drawable.archive_headphones), null, Modifier.fillMaxSize().padding(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_settings_decrease">Diminuer la valeur</string>
+    <string name="ux_settings_increase">Augmenter la valeur</string>
+    <string name="ux_settings_pins_hint">Choisissez les raccourcis à afficher dans la bibliothèque.</string>
+</resources>

@@ -2,6 +2,7 @@ package ac.mdiq.podcini.playback
 
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.utils.NetworkUtils
 import ac.mdiq.podcini.storage.database.realm
@@ -69,7 +70,7 @@ object TTSEngine {
                 if (status == TextToSpeech.SUCCESS) {
                     ttsReady = true
                     Logt(TAG, localizedString(R.string.message_tts_init_success))
-                } else Loge(TAG, context.getString(R.string.tts_init_failed))
+                } else UserError.Speech.report(TAG, context.getString(R.string.tts_init_failed))
             }
         }
     }
@@ -103,7 +104,7 @@ object TTSEngine {
                 }
             }
             Logd(TAG) { "readerText: $readerText" }
-            commonMessage = CommonMessageAttrib(
+            val reader = CommonMessageAttrib(
                 title = "",
                 message = readerText!!,
                 okRes = R.string.stop,
@@ -112,13 +113,18 @@ object TTSEngine {
                     commonMessage = null
                 }
             )
-            while (!ttsReady) delay(200.milliseconds)
+            commonMessage = reader
+            while (!ttsReady && commonMessage === reader) delay(200.milliseconds)
+            if (commonMessage !== reader) return@runOnIOScope
+            withContext(Dispatchers.Main) {
+                for (theatre in theatres) theatre.mPlayerFlow.value?.takeIf { it.isPlaying }?.pause(false)
+            }
             if (tts?.isSpeaking == true) tts?.stop()
             speakCB(true)
             if (!item.feed?.langSet.isNullOrEmpty()) {
                 val lang = item.feed!!.langSet.first()
                 val result = tts?.setLanguage(Locale.forLanguageTag(lang))
-                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) Loge(TAG, getAppContext().getString(R.string.language_not_supported_by_tts) + lang)
+                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) UserError.Speech.report(TAG, getAppContext().getString(R.string.language_not_supported_by_tts) + lang)
             }
             var startIndex = 0
             tts?.setSpeechRate(item.feed?.playSpeed ?: 1.0f)
@@ -169,7 +175,7 @@ object TTSEngine {
                 if (!item.feed?.langSet.isNullOrEmpty()) {
                     val lang = item.feed!!.langSet.first()
                     val result = tts?.setLanguage(Locale.forLanguageTag(lang))
-                    if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) Loge(TAG, getAppContext().getString(R.string.language_not_supported_by_tts) + " $lang $result")
+                    if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) UserError.Speech.report(TAG, getAppContext().getString(R.string.language_not_supported_by_tts) + " $lang $result")
                 }
 
                 var engineIndex = 0
@@ -198,7 +204,7 @@ object TTSEngine {
                         status = tts?.synthesizeToFile(chunk, null, tempFile, tempFile.absolutePath) ?: 0
                         Logd(TAG) { "status: $status chunk: ${chunk.take(min(80, chunk.length))}" }
                         if (status == TextToSpeech.ERROR) {
-                            Loge(TAG, localizedString(R.string.message_error_generating_audio_file, (tempFile.absolutePath).toString()))
+                            UserError.Speech.report(TAG, localizedString(R.string.message_error_generating_audio_file, (tempFile.absolutePath).toString()))
                             break
                         }
                     } catch (e: Exception) { Logs(TAG, e, "writing temp file error")}
@@ -243,7 +249,7 @@ object TTSEngine {
                 item = upsertBlk(item) { it.setPlayState(EpisodeState.UNPLAYED) }
                 withContext(Dispatchers.Main) { processCB(-1) }
             } else {
-                Loge(TAG, getAppContext().getString(R.string.episode_has_no_content))
+                UserError.Content.report(TAG, getAppContext().getString(R.string.episode_has_no_content))
                 withContext(Dispatchers.Main) {
                     processCB(-1)
                     update(item)
@@ -284,7 +290,7 @@ object TTSEngine {
                         dataBytes[1] = mergeFilesStream[b]!!.readByte()
                     } catch (e: EOFException) {
                         amplifyOutputStream.close()
-                        Loge(TAG, e, localizedString(R.string.message_mergeaudios_error))
+                        UserError.Speech.report(TAG, e, localizedString(R.string.message_mergeaudios_error))
                     }
 
                     val dataInShort = ByteBuffer.wrap(dataBytes).order(ByteOrder.LITTLE_ENDIAN).getShort()

@@ -53,11 +53,11 @@ object MediaTagRepository {
         WorkManager.getInstance(getAppContext()).enqueueUniqueWork("embedded-media-tags", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
-    suspend fun refresh(id: Long, force: Boolean = false) = withContext(Dispatchers.IO) {
-        lock.withLock { refreshLocked(id, force) }
+    suspend fun refresh(id: Long, force: Boolean = false, localAudio: Boolean = false) = withContext(Dispatchers.IO) {
+        lock.withLock { refreshLocked(id, force, localAudio) }
     }
 
-    private suspend fun refreshLocked(id: Long, force: Boolean) {
+    private suspend fun refreshLocked(id: Long, force: Boolean, localAudio: Boolean = false) {
         val item = realm.query(Episode::class, "id == $0", id).first().find() ?: return
         val uri = location(item)
         if (uri.isBlank()) return
@@ -69,7 +69,7 @@ object MediaTagRepository {
             require(item.mimeType?.startsWith("video/") != true) { "Unsupported video container" }
             val access = TagFileAccess(uri)
             val stat = access.stat()
-            require(stat.name.substringAfterLast('.', "").lowercase() in setOf("mp3", "flac", "ogg", "oga", "opus", "m4a", "m4b")) { "Unsupported audio container" }
+            require(stat.name.substringAfterLast('.', "").lowercase() in setOf("mp3", "flac", "ogg", "oga", "opus", "m4a", "m4b", "aif", "aiff", "aifc")) { "Unsupported audio container" }
             if (!force && old != null && old.baseline.isNotEmpty() && old.size == stat.size && old.modified == stat.modified &&
                 old.generation == stat.generation && old.status == TagSaveStatus.SAVED.name) return
             val current = access.read()
@@ -88,25 +88,56 @@ object MediaTagRepository {
                     query(MediaTagState::class, "key == $0", waiting.key).first().find()?.let { delete(it) }
                 }
                 if (saved.desired.isNotBlank() && saved.status != TagSaveStatus.SAVED.name) {
-                    if (saved.baseline.isNotBlank() && saved.baseline != raw) {
-                        saved.external = raw; saved.status = TagSaveStatus.CONFLICT.name
+                    if (saved.baseline.isNotBlank() && values(saved.baseline).copy(metadata = current.metadata + values(saved.baseline).metadata) != current) {
+                        val baseline = values(saved.baseline)
+                        val desired = values(saved.desired)
+                        val basePaths = baseline.paths().groupBy { TagPath.parse(it)?.kind }
+                        val localPaths = desired.paths().groupBy { TagPath.parse(it)?.kind }
+                        val filePaths = current.paths().groupBy { TagPath.parse(it)?.kind }
+                        val overlaps = TagKind.entries.any { kind ->
+                            localPaths[kind] != basePaths[kind] && filePaths[kind] != basePaths[kind] && localPaths[kind] != filePaths[kind]
+                        }
+                        val edits = desired.metadata.filter { (key, value) -> value != baseline.metadata[key] }
+                        if (overlaps || edits.any { (key, value) -> current.metadata[key] != baseline.metadata[key] && current.metadata[key] != value }) {
+                            saved.external = raw; saved.status = TagSaveStatus.CONFLICT.name
+                        } else {
+                            val merged = TagKind.entries.flatMap { kind ->
+                                if (localPaths[kind] != basePaths[kind]) localPaths[kind].orEmpty() else filePaths[kind].orEmpty()
+                            }
+                            saved.baseline = raw
+                            saved.desired = encoded(current.withPaths(merged).copy(metadata = current.metadata + edits))
+                            saved.external = ""
+                            saved.status = TagSaveStatus.PENDING.name
+                        }
                     } else if (saved.baseline.isBlank()) {
                         val removed = values(saved.previous).paths().map(::tagIdentity).toSet() - values(saved.desired).paths().map(::tagIdentity).toSet()
                         val merged = canonicalTags(current.paths().filterNot { tagIdentity(it) in removed } + values(saved.desired).paths())
-                        saved.desired = encoded(FileTagValues.fromPaths(merged)); saved.baseline = raw
+                        saved.desired = encoded(current.withPaths(merged).copy(metadata = current.metadata + values(saved.desired).metadata)); saved.baseline = raw
                         saved.status = TagSaveStatus.PENDING.name
-                        target.tags.clear(); target.tags.addAll(merged)
                     }
                 } else {
                     val imported = if (saved.baseline.isBlank()) canonicalTags(current.paths() + target.tags) else current.paths()
-                    target.tags.clear(); target.tags.addAll(imported)
-                    saved.baseline = raw; saved.desired = encoded(FileTagValues.fromPaths(imported))
+                    saved.baseline = raw; saved.desired = encoded(current.withPaths(imported))
                     // Existing database-only labels are retained, but migration never writes files.
                     saved.status = if (canonicalTags(imported) == canonicalTags(current.paths())) TagSaveStatus.SAVED.name else TagSaveStatus.PENDING.name
                 }
+                saved.baseline = if (saved.baseline.isBlank()) saved.baseline else encoded(values(saved.baseline).copy(metadata = current.metadata + values(saved.baseline).metadata))
+                saved.desired = encoded(values(saved.desired).copy(metadata = current.metadata + values(saved.desired).metadata))
                 saved.size = stat.size; saved.modified = stat.modified; saved.generation = stat.generation; saved.error = ""
                 val indexed = if (saved.status == TagSaveStatus.SAVED.name) current.paths() else values(saved.desired).paths()
-                query(Episode::class).find().filter { key(it) == saved.key }.forEach { it.tags.clear(); it.tags.addAll(indexed) }
+                if (localAudio) {
+                    val metadata = values(saved.desired).metadata.filterValues { it.any(String::isNotBlank) }
+                    applyMetadata(target, metadata)
+                    if (target.contentKind == "audio" && (target.artist.isNotBlank() || target.album.isNotBlank() || target.albumArtist.isNotBlank()))
+                        target.contentKind = "music"
+                }
+                val paths = indexed.toSet()
+                query(Episode::class, "fileUrl != nil AND fileUrl != ''").find().forEach { alias ->
+                    if (key(alias) == saved.key && alias.tags.toSet() != paths) {
+                        alias.tags.clear()
+                        alias.tags.addAll(paths)
+                    }
+                }
                 query(AppAttribs::class).first().find()?.episodeTagSet?.addAll(indexed)
             }
         } catch (error: Exception) {
@@ -121,13 +152,15 @@ object MediaTagRepository {
     }
 
     suspend fun edit(ids: Collection<Long>, add: Collection<String> = emptyList(), remove: Collection<String> = emptyList(),
-                     replace: Collection<String>? = null) = withContext(Dispatchers.IO) {
+                     replace: Collection<String>? = null, metadata: Map<String, List<String>> = emptyMap(),
+                     librarySelection: Boolean = false) = withContext(Dispatchers.IO) {
         lock.withLock {
             ids.distinct().forEach { refreshLocked(it, true) }
             realm.write {
                 ids.distinct().forEach { id -> query(Episode::class, "id == $0", id).first().find()?.let { item ->
-                    val desired = replace ?: (item.tags.filterNot { existing -> remove.any { tagMatches(existing, it) } } + add)
-                    queue(this, item, desired)
+                    val desired = replace ?: if (librarySelection) applyTagSelection(item.tags, add, remove)
+                        else (item.tags.filterNot { existing -> remove.any { storedTagMatches(existing, it) } } + add)
+                    queue(this, item, desired, metadata)
                 } }
                 query(AppPrefs::class).first().find()?.let { prefs ->
                     val recent = runCatching { libraryJson.decodeFromString<List<String>>(prefs.recentMediaTags) }.getOrDefault(emptyList())
@@ -139,14 +172,15 @@ object MediaTagRepository {
     }
 
     /** Called inside the branch transaction too, so index and pending writes cannot diverge. */
-    fun queue(db: MutableRealm, item: Episode, paths: Collection<String>) = with(db) {
+    fun queue(db: MutableRealm, item: Episode, paths: Collection<String>, metadata: Map<String, List<String>> = emptyMap()) = with(db) {
         val tags = canonicalTags(paths)
         val state = query(MediaTagState::class, "key == $0", key(item)).first().find() ?: copyToRealm(MediaTagState().apply {
             key = key(item); episodeId = item.id; uri = location(item)
         })
-        if (canonicalTags(item.tags) == tags && state.desired.isNotBlank()) return@with
-        state.previous = encoded(FileTagValues.fromPaths(item.tags))
-        state.desired = encoded(FileTagValues.fromPaths(tags)); state.revision++; state.error = ""
+        if (canonicalTags(item.tags) == tags && state.desired.isNotBlank() && metadata.isEmpty()) return@with
+        val previous = values(state.desired.ifBlank { state.baseline }).withPaths(item.tags)
+        state.previous = encoded(previous)
+        state.desired = encoded(previous.withPaths(tags).copy(metadata = previous.metadata + metadata)); state.revision++; state.error = ""
         if (!state.writing) state.status = when {
             state.uri.isBlank() -> TagSaveStatus.WAITING_FOR_FILE
             state.status == TagSaveStatus.UNSUPPORTED.name -> TagSaveStatus.UNSUPPORTED
@@ -155,11 +189,20 @@ object MediaTagRepository {
             else -> TagSaveStatus.PENDING
         }.name
         val aliases = if (state.uri.isBlank()) listOf(item) else query(Episode::class).find().filter { key(it) == state.key }
-        aliases.forEach { it.tags.clear(); it.tags.addAll(tags) }
+        aliases.forEach { it.tags.clear(); it.tags.addAll(tags); applyMetadata(it, metadata) }
         query(AppAttribs::class).first().find()?.episodeTagSet?.addAll(tags)
     }
 
-    suspend fun resolve(key: String, paths: Collection<String>, reviewedExternal: String) = withContext(Dispatchers.IO) {
+    private fun applyMetadata(item: Episode, fields: Map<String, List<String>>) {
+        fields["TITLE"]?.let { item.title = it.firstOrNull().orEmpty() }
+        fields["ARTIST"]?.let { item.artist = it.joinToString("; ") }
+        fields["ALBUM"]?.let { item.album = it.firstOrNull().orEmpty() }
+        fields["ALBUMARTIST"]?.let { item.albumArtist = it.joinToString("; ") }
+        fields["TRACKNUMBER"]?.let { item.trackNumber = it.firstOrNull()?.substringBefore('/')?.toIntOrNull() ?: 0 }
+        fields["DISCNUMBER"]?.let { item.discNumber = it.firstOrNull()?.substringBefore('/')?.toIntOrNull() ?: 0 }
+    }
+
+    suspend fun resolve(key: String, paths: Collection<String>, reviewedExternal: String, useFileMetadata: Boolean = false) = withContext(Dispatchers.IO) {
         lock.withLock {
             val saved = realm.query(MediaTagState::class, "key == $0", key).first().find()?.let(::unmanaged) ?: return@withLock
             require(!saved.writing) { "Recovery is required before editing this file" }
@@ -171,9 +214,13 @@ object MediaTagRepository {
             realm.write {
                 val state = query(MediaTagState::class, "key == $0", key).first().find() ?: return@write
                 state.baseline = encoded(current); state.external = ""; state.error = ""
-                state.previous = state.desired; state.desired = encoded(FileTagValues.fromPaths(paths)); state.revision++
+                val pending = values(state.desired)
+                val baseline = values(saved.baseline)
+                val patch = pending.metadata.filter { (key, value) -> value != baseline.metadata[key] }
+                val metadata = if (useFileMetadata) current.metadata else current.metadata + patch
+                state.previous = state.desired; state.desired = encoded(current.withPaths(paths).copy(metadata = metadata)); state.revision++
                 state.status = TagSaveStatus.PENDING.name
-                query(Episode::class).find().filter { key(it) == state.key }.forEach { it.tags.clear(); it.tags.addAll(canonicalTags(paths)) }
+                query(Episode::class).find().filter { key(it) == state.key }.forEach { it.tags.clear(); it.tags.addAll(canonicalTags(paths)); applyMetadata(it, metadata) }
             }
         }
         schedule()
@@ -215,7 +262,7 @@ object MediaTagRepository {
     suspend fun undo(id: Long) {
         val item = realm.query(Episode::class, "id == $0", id).first().find() ?: return
         val previous = state(item)?.previous?.takeIf { it.isNotBlank() } ?: return
-        edit(listOf(id), replace = values(previous).paths())
+        edit(listOf(id), replace = values(previous).paths(), metadata = values(previous).metadata)
     }
 
     private fun classify(error: Exception): TagSaveStatus = when {
@@ -249,12 +296,17 @@ object MediaTagRepository {
         val current = access.read()
         val raw = encoded(current)
         if (state.baseline.isBlank()) { refreshLocked(state.episodeId, true); schedule(); return }
-        if (raw != state.baseline) {
+        val baseline = values(state.baseline).copy(metadata = current.metadata + values(state.baseline).metadata)
+        if (current != baseline) {
             realm.write { query(MediaTagState::class, "key == $0", state.key).first().find()?.let {
                 it.external = raw; it.status = TagSaveStatus.CONFLICT.name
             } }
             return
         }
+        state.desired = encoded(values(state.desired).copy(metadata = current.metadata + values(state.desired).metadata))
+        realm.write { query(MediaTagState::class, "key == $0", state.key).first().find()?.let {
+            it.baseline = raw; it.desired = state.desired
+        } }
         require(current.convention.isEmpty() || current.convention == "1") { "Unsupported tag path version" }
         val directory = File(getAppContext().filesDir, "tag-writes/${UUID.randomUUID()}").apply { mkdirs() }
         val stat = access.stat()
@@ -340,10 +392,11 @@ object MediaTagRepository {
             val stage = File.createTempFile("tag-copy-", ".media", getAppContext().cacheDir)
             try {
                 TagFileAccess(location(item)).copyTo(stage)
-                NativeTagCodec.write(stage, FileTagValues.fromPaths(item.tags))
+                val desired = NativeTagCodec.read(stage).withPaths(item.tags).copy(metadata = NativeTagCodec.read(stage).metadata + values(state(item)?.desired.orEmpty()).metadata)
+                NativeTagCodec.write(stage, desired)
                 val target = TagFileAccess(destination.toString())
                 target.writeFrom(stage)
-                require(target.hash() == stage.tagHash() && target.read() == FileTagValues.fromPaths(item.tags))
+                require(target.hash() == stage.tagHash() && target.read() == desired)
             } finally { stage.delete() }
         }
     }
@@ -351,7 +404,7 @@ object MediaTagRepository {
 
 class MediaTagWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        AppConfig.initialize()
+        AppConfig.awaitInitialized()
         return if (MediaTagRepository.runWrites()) Result.retry() else Result.success()
     }
 }

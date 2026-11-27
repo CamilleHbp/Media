@@ -57,6 +57,7 @@ def unrelated(path):
 def seed(path):
     file = mutagen.File(path)
     if path.suffix == ".mp3":
+        file.tags.add(TXXX(encoding=3, desc="LABEL", text=["Original label"]))
         file.tags.add(TALB(encoding=3, text=["Preserved album"]))
         file.tags.add(TXXX(encoding=3, desc="REPLAYGAIN_TRACK_GAIN", text=["-2.10 dB"]))
         file.tags.add(TXXX(encoding=3, desc="MusicBrainz Album Id", text=["test-album-id"]))
@@ -67,6 +68,8 @@ def seed(path):
         file.save(v2_version=3)
     elif path.suffix in (".m4a", ".m4b"):
         file["©alb"] = ["Preserved album"]
+        file["----:com.apple.iTunes:ALBUM_COMPOSER"] = [MP4FreeForm(b"One"), MP4FreeForm(b"Two")]
+        file["----:com.apple.iTunes:Encoding Params"] = [MP4FreeForm(bytes(range(32)), dataformat=0)]
         file["©lyr"] = ["Preserved lyrics"]
         file["covr"] = [MP4Cover(PNG, imageformat=MP4Cover.FORMAT_PNG)]
         file["----:com.apple.iTunes:REPLAYGAIN_TRACK_GAIN"] = [MP4FreeForm(b"-2.10 dB")]
@@ -134,7 +137,7 @@ with tempfile.TemporaryDirectory(prefix="podcini-tags-") as folder:
         desktop.save()
         assert "GENRE=Desktop/Édit" in run(str(CODEC), str(path)).decode()
         run(str(CODEC), str(path), "clear")
-        assert run(str(CODEC), str(path)).decode().strip() == "PODCINI_PATHS=1"
+        assert [line for line in run(str(CODEC), str(path)).decode().splitlines() if line.split("=")[0] in ("GENRE", "MOOD", "TAGS", "PODCINI_PATHS")] == ["PODCINI_PATHS=1"]
         assert packets(path) == audio
         assert chapters(path) == original_chapters
         print(extension + ": independent tags, unchanged audio, artwork, chapters/lyrics/identifiers and repeat save passed")

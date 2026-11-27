@@ -70,11 +70,8 @@ val mediaDir: UnifiedFile
                 return d
             } else {
                 Loge(TAG, localizedString(R.string.message_the_chosen_custom_media_folder_is_not_valid_reset, (appPrefsFlow!!.value.customMediaUri).toString()))
-                upsertBlk(appPrefsFlow!!.value) {
-                    it.useCustomMediaFolder = false
-                    it.customMediaUri = ""
-                    it.customFolderUnavailable = true
-                }
+                upsertBlk(appPrefsFlow!!.value) { it.customFolderUnavailable = true }
+                throw java.io.IOException(localizedString(R.string.folders_download_unavailable))
             }
         }
         Logd(TAG) { "mediaDir use internal media folder" }
@@ -110,19 +107,13 @@ fun setupStorage() {
     CoroutineScope(Dispatchers.IO).launch {
         if (!cacheDir.exists()) internalDir.createDirectory("cache")
         // Create a .nomedia file to prevent scanning by the media scanner.
-        val nomediaFile = mediaDir / ".nomedia"
-        if (!nomediaFile.exists()) {
-            try { mediaDir.createFile("", ".nomedia")
-            } catch (e: Exception) {
-                Logs(TAG, e, "failed creating .nomedia file")
-                if (customMediaUriString.isNotBlank()) {
-                    upsert(appPrefsFlow!!.value) {
-                        it.useCustomMediaFolder = false
-                        it.customMediaUri = ""
-                        it.customFolderUnavailable = true
-                    }
-                }
-            }
+        try {
+            val destination = mediaDir
+            val nomediaFile = destination / ".nomedia"
+            if (!nomediaFile.exists()) destination.createFile("", ".nomedia")
+        } catch (e: Exception) {
+            Logs(TAG, e, "Download folder unavailable")
+            if (customMediaUriString.isNotBlank()) upsert(appPrefsFlow!!.value) { it.customFolderUnavailable = true }
         }
     }
 }
@@ -362,7 +353,12 @@ class ContentUriFile(
         return outputStream.sink()
     }
 
-    override suspend fun delete(): Boolean = docFile?.delete() ?: false
+    override suspend fun delete(): Boolean {
+        // DocumentFile only supports DocumentsProvider URIs. MediaStore and other
+        // content providers require deletion through ContentResolver instead.
+        return if (isTreeRoot || DocumentsContract.isDocumentUri(context, uri)) docFile?.delete() ?: false
+        else context.contentResolver.delete(uri, null, null) > 0
+    }
 
     override suspend fun createFile(mimeType: String, name: String): UnifiedFile {
         Logd(TAG) { "createFile" }

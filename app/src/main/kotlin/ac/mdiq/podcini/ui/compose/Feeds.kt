@@ -1,6 +1,7 @@
 package ac.mdiq.podcini.ui.compose
 
 import ac.mdiq.podcini.utils.localizedString
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.config.settings.OpmlTransporter
 import ac.mdiq.podcini.sourcing.feed.FeedBuilder
@@ -165,7 +166,7 @@ fun RemoveFeedDialog(feeds: List<Feed>, onDismiss: () -> Unit, callback: ()->Uni
                             deleteFeed(f.id, preserve)
                         }
                         feedLogsMap = null
-                    } catch (e: Throwable) { Logs("RemoveFeedDialog", e) }
+                    } catch (e: Throwable) { UserError.Save.report("RemoveFeedDialog", e) }
                 }
                 callback()
                 onDismiss()
@@ -259,7 +260,7 @@ fun OpmlImportSelectionDialog(readElements: List<OpmlTransporter.OpmlElement>, o
                                 }
                             }
                         }
-                    } catch (e: Throwable) { Logs("OpmlImportSelectionDialog", e) }
+                    } catch (e: Throwable) { UserError.Import.report("OpmlImportSelectionDialog", e) }
                 }
                 onDismiss()
             }) { Text(stringResource(R.string.confirm_label)) }

@@ -162,6 +162,7 @@ class Episode : RealmObject {
         get() = tags.joinToString(TAG_SEPARATOR)
     var tags: RealmSet<String> = realmSetOf()
 
+    var clipStorageUri: String = ""
     var clips: RealmSet<String> = realmSetOf()
 
     var marks: RealmSet<Long> = realmSetOf()
@@ -475,7 +476,10 @@ class Episode : RealmObject {
     }
 
     fun getClipFile(clipname: String): UnifiedFile {
-        return clipsDir / "recorded_${id}_$clipname"
+        val moved = realm.query(LibraryFileMove::class, "episodeId == $0 AND asset == true AND name == $1", id, "recorded_${id}_$clipname")
+            .find().filter { it.state == "committed" || it.state == "done" }.maxByOrNull { it.createdAt }
+        if (moved != null) return moved.destination.toUF()
+        return (if (clipStorageUri.isNotBlank()) clipStorageUri.toUF() else clipsDir) / "recorded_${id}_$clipname"
     }
 
     fun isSizeSetUnknown(): Boolean = (size == CHECKED_ON_SIZE_BUT_UNKNOWN.toLong())

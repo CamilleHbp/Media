@@ -2,10 +2,11 @@ package ac.mdiq.podcini.ui.screens
 
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.R
+import ac.mdiq.podcini.storage.database.libraryKind
 import ac.mdiq.podcini.activity.MainActivity.Companion.findActivity
 import ac.mdiq.podcini.playback.PlaybackStarter
 import ac.mdiq.podcini.playback.Media3Player.Companion.getCache
-import ac.mdiq.podcini.playback.Media3Player.Companion.nuclearCacheWipe
+import ac.mdiq.podcini.playback.Media3Player.Companion.clearMediaCache
 import ac.mdiq.podcini.playback.PlayerStatusSimple
 import ac.mdiq.podcini.playback.SleepManager.Companion.isSleepTimerActive
 import ac.mdiq.podcini.playback.actQueueFlow
@@ -37,10 +38,9 @@ import ac.mdiq.podcini.storage.specs.VolumeAdaptionSetting
 import ac.mdiq.podcini.storage.utils.durationStringAdapt
 import ac.mdiq.podcini.storage.utils.durationStringFull
 import ac.mdiq.podcini.ui.actions.Combo
-import ac.mdiq.podcini.ui.compose.ArchiveCompactPlayer
+import ac.mdiq.podcini.ui.compose.CurrentItemPlayerSize
+import ac.mdiq.podcini.ui.compose.CurrentItemPlayer
 import ac.mdiq.podcini.ui.compose.ArchiveExpandedPlayer
-import ac.mdiq.podcini.ui.compose.ArchiveSeekBar
-import ac.mdiq.podcini.ui.compose.ArchiveTransport
 import androidx.activity.compose.BackHandler
 import ac.mdiq.podcini.ui.compose.ChooseRatingDialog
 import ac.mdiq.podcini.ui.compose.CommonPopupCard
@@ -82,6 +82,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -106,6 +107,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreVert
@@ -126,7 +128,9 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -380,12 +384,6 @@ fun VolumeDialog(vm: AVPlayerVM, onDismiss: () -> Unit) {
 
 }
 
-@Composable
-fun ControlUI(vm: AVPlayerVM) { ArchiveTransport(vm) }
-
-@Composable
-fun ProgressBar(vm: AVPlayerVM) { ArchiveSeekBar(vm) }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AVPlayerScreen(embedded: Boolean = false) {
@@ -541,6 +539,16 @@ fun AVPlayerScreen(embedded: Boolean = false) {
 
     var showAVChooser by remember { mutableStateOf(false) }
 
+    val readerVisible = psState == PSState.Expanded || embedded
+    val readerSongId = curMedia?.takeIf { readerVisible && !playingVideo && it.libraryKind == "music" }?.id
+    var lyricsOpen by androidx.compose.runtime.saveable.rememberSaveable(actPlayerId, readerSongId) {
+        mutableStateOf(readerSongId != null)
+    }
+    @Composable
+    fun LyricsButton() {
+        TextButton(onClick = { lyricsOpen = true }) { Text(stringResource(R.string.lyrics_title)) }
+    }
+
     @Composable
     fun VideoToolBar(vm: AVPlayerVM, modifier: Modifier = Modifier) {
         var expanded by remember { mutableStateOf(false) }
@@ -549,7 +557,7 @@ fun AVPlayerScreen(embedded: Boolean = false) {
         val episode = episode_ ?: return
         val client = remember(episode.id) { clientByEpisode(episode) }
         if (vm.showActionBar) Row(modifier = modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { psState = PSState.PartiallyExpanded }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_down), contentDescription = stringResource(R.string.archive_close_player)) }
+            IconButton(onClick = { psState = PSState.PartiallyExpanded }) { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.archive_close_player)) }
             Text(stringResource(R.string.archive_now_playing), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (vm0.landscape) Column {
                 Text(text = episode.title?:"", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -628,7 +636,7 @@ fun AVPlayerScreen(embedded: Boolean = false) {
         val mediaType = remember(episode.id) { episode.mediaType }
         val client = remember(episode.id) { clientByEpisode(episode) }
         Row(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { psState = PSState.PartiallyExpanded }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_down), contentDescription = stringResource(R.string.archive_close_player)) }
+            IconButton(onClick = { psState = PSState.PartiallyExpanded }) { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.archive_close_player)) }
             Text(stringResource(R.string.archive_now_playing), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (episode.captionCues.isNotEmpty()) Icon(imageVector = ImageVector.vectorResource(R.drawable.outline_description_24), contentDescription = stringResource(R.string.transcript), modifier = Modifier.clickable { showTransDialog = true })
             if (mediaType == MediaType.VIDEO && client?.attributes?.hasSeparateAVs == true) Icon(imageVector = ImageVector.vectorResource(R.drawable.baseline_fullscreen_24), tint = textColor, contentDescription = stringResource(R.string.ui_play_video),
@@ -662,11 +670,11 @@ fun AVPlayerScreen(embedded: Boolean = false) {
                         expanded = false
                     })
                     DropdownMenuItem(text = { Text(stringResource(R.string.clear_cache)) }, onClick = {
-                        runOnIOScope { getCache().removeResource(episode.id.toString()) }
+                        runOnIOScope { clearMediaCache(episode.id.toString()) }
                         expanded = false
                     })
                     DropdownMenuItem(text = { Text(stringResource(R.string.clear_all_cache)) }, onClick = {
-                        runOnIOScope { nuclearCacheWipe() }
+                        runOnIOScope { clearMediaCache() }
                         expanded = false
                     })
 //                    DropdownMenuItem(text = { Text(stringResource(R.string.reset_player)) }, onClick = {
@@ -1048,7 +1056,7 @@ fun AVPlayerScreen(embedded: Boolean = false) {
         AndroidView(modifier = Modifier.fillMaxWidth(),
             factory = { ctx ->
                 PlayerView(ctx).apply {
-                    useController = true
+                    useController = false
 //                    findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 }
@@ -1074,31 +1082,41 @@ fun AVPlayerScreen(embedded: Boolean = false) {
 //    Logd(TAG) { "landscape: ${vm.landscape}" }
 //    if ((landscape || curVideoMode == VideoMode.FULL_SCREEN || (curVideoMode == VideoMode.DEFAULT && appPrefs.videoPlaybackMode == VideoMode.FULL_SCREEN.code)) && playVideo && bsState == BSState.Expanded) {
     var reading by remember(curMedia?.id) { mutableStateOf(false) }
+    var playerPreviewTab by androidx.compose.runtime.saveable.rememberSaveable(actPlayerId, curMedia?.id) { mutableIntStateOf(-1) }
     DisposableEffect(reading) {
         if (reading) handleBackSubScreens.add("ArchiveReader")
         onDispose { handleBackSubScreens.remove("ArchiveReader") }
     }
     BackHandler(enabled = psState == PSState.Expanded) {
-        if (reading) reading = false else psState = PSState.PartiallyExpanded
+        if (lyricsOpen) lyricsOpen = false else if (reading) reading = false else psState = PSState.PartiallyExpanded
     }
-    if (vm0.landscape && playingVideo && psState == PSState.Expanded) {
+    if (lyricsOpen && curMedia != null && (psState == PSState.Expanded || embedded)) {
+        BackHandler { lyricsOpen = false }
+        Surface(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().systemBarsPadding()) {
+                key(actPlayerId, curMedia.id) {
+                    ac.mdiq.podcini.lyrics.LyricsPanel(curMedia, player, actPlayerId) { lyricsOpen = false }
+                }
+            }
+        }
+    } else if (vm0.landscape && playingVideo && psState == PSState.Expanded) {
         Box {
             FullScreenVideoPlayer(vms[actPlayerId])
             VideoToolBar(vms[actPlayerId], modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter))
         }
     } else if (psState != PSState.Expanded && !embedded) {
-        ArchiveCompactPlayer(vms[actPlayerId])
+        CurrentItemPlayer(playerId = actPlayerId, size = CurrentItemPlayerSize.Medium)
     } else {
         Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (embedded || curMedia == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (!embedded) IconButton(onClick = { psState = PSState.PartiallyExpanded }) { Icon(ImageVector.vectorResource(R.drawable.ic_arrow_down), stringResource(R.string.archive_close_player)) }
+                if (!embedded) IconButton(onClick = { psState = PSState.PartiallyExpanded }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_close_player)) }
                 Text(stringResource(R.string.archive_now_playing), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
                 if (embedded) TextButton(onClick = { psState = PSState.Expanded }) { Text(stringResource(R.string.archive_open_player)) }
             } else if (playingVideo) VideoToolBar(vms[actPlayerId]) else Toolbar(vms[actPlayerId])
             if (reading) {
                 TextButton(onClick = { reading = false }) { Text(stringResource(R.string.archive_now_playing)) }
                 DetailUI(vms[actPlayerId], Modifier.weight(1f).navigationBarsPadding())
-            } else ArchiveExpandedPlayer(vms[actPlayerId], singleColumn = embedded, onDetails = { reading = true }, video = if (playingVideo) ({ VideoPlayer(vms[actPlayerId]) }) else null)
+            } else ArchiveExpandedPlayer(vms[actPlayerId], previewTab = playerPreviewTab, onPreviewTabChange = { playerPreviewTab = it }, singleColumn = embedded, onLyrics = { lyricsOpen = true }, onDetails = { reading = true }, video = if (playingVideo) ({ VideoPlayer(vms[actPlayerId]) }) else null)
         }
     }
 }

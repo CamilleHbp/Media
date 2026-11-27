@@ -5,12 +5,14 @@ int main(int argc, char **argv) {
     try {
         if(argc < 2) return 2;
         if(argc > 2 && std::string(argv[2]) == "clear") {
-            PodciniTags::Fields fields;
+            auto fields = PodciniTags::read(argv[1]);
+            for(size_t i = 0; i < 4; ++i) fields[i].clear();
             fields[3].append("1");
             PodciniTags::write(argv[1], fields);
             if(PodciniTags::read(argv[1]) != fields) return 3;
         } else if(argc > 2) {
-            PodciniTags::Fields fields;
+            auto fields = PodciniTags::read(argv[1]);
+            for(size_t i = 0; i < 4; ++i) fields[i].clear();
             fields[0].append(TagLib::String("Rock/Alternative", TagLib::String::UTF8));
             fields[0].append(TagLib::String("Jazz", TagLib::String::UTF8));
             fields[1].append(TagLib::String("Calm", TagLib::String::UTF8));

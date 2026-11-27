@@ -1,362 +1,187 @@
 package ac.mdiq.podcini.ui.screens
 
-import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
 import ac.mdiq.podcini.R
-import ac.mdiq.podcini.shared.PodciniHttpClient.getKtorClient
 import ac.mdiq.podcini.shared.FeedSearchResult
+import ac.mdiq.podcini.shared.PodciniHttpClient.getKtorClient
 import ac.mdiq.podcini.storage.database.appAttribsFlow
 import ac.mdiq.podcini.storage.database.upsertBlk
-import ac.mdiq.podcini.ui.compose.CustomTextStyles
+import ac.mdiq.podcini.ui.compose.ArchiveChoiceDialog
+import ac.mdiq.podcini.ui.compose.ArchiveEmpty
+import ac.mdiq.podcini.ui.compose.ArchiveTopBar
 import ac.mdiq.podcini.ui.compose.OnlineFeedItem
-import ac.mdiq.podcini.ui.compose.borderColor
-import ac.mdiq.podcini.ui.compose.filterChipBorder
-import ac.mdiq.podcini.ui.compose.textColor
-import ac.mdiq.podcini.utils.Logd
-import ac.mdiq.podcini.utils.Logs
-import ac.mdiq.podcini.utils.timeIt
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import ac.mdiq.podcini.utils.UserError
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DividerDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
-import androidx.constraintlayout.compose.ConstraintLayout
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.text.Collator
 import java.util.Locale
-import kotlin.time.Duration.Companion.milliseconds
 
-class DiscoveryVM: ViewModel() {
-    val countryNameCodeMap: MutableMap<String, String> = hashMapOf()
-    val countryCodeNameMap: MutableMap<String?, String> = hashMapOf()
-    var countryNamesSort by  mutableStateOf<List<String>>(listOf())
-    var selectedCountry by mutableStateOf("")
-    var textInput by mutableStateOf("")
+class DiscoveryVM : ViewModel() {
+    var countryCode by mutableStateOf(appAttribsFlow!!.value.topChartCountryCode
+        .takeIf { it in Locale.getISOCountries() } ?: Locale.getDefault().country.ifBlank { "US" })
+        private set
+    var genre by mutableIntStateOf(0)
+        private set
+    var results by mutableStateOf(emptyList<FeedSearchResult>())
+        private set
+    var loading by mutableStateOf(true)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    private var request: Job? = null
 
-    var countryCode by mutableStateOf("US")
-    var curGenre by mutableIntStateOf(0)
+    init { load() }
 
-    val spinnerTexts = genres.keys.map { getAppContext().getString(it) }
-    var curIndex by  mutableIntStateOf(0)
-
-    var topList = listOf<FeedSearchResult>()
-    var searchResults by mutableStateOf<List<FeedSearchResult>>(listOf())
-    var errorText by mutableStateOf("")
-    var retryQerry by  mutableStateOf("")
-    var showProgress by  mutableStateOf(true)
-    var noResultText by  mutableStateOf("")
-
-    init {
-        timeIt("$TAG start of init")
-        countryCode = appAttribsFlow!!.value.topChartCountryCode
-        Logd(TAG) { "init countryCode: $countryCode" }
-        for (code in Locale.getISOCountries()) {
-            val countryName = Locale.Builder().setRegion(code).build().displayCountry
-//            Logd(TAG) { "code: $code countryName: $countryName" }
-            countryCodeNameMap[code] = countryName
-            countryNameCodeMap[countryName] = code
-        }
-        countryNamesSort = countryCodeNameMap.values.sorted()
-        selectedCountry = countryCodeNameMap[countryCode] ?: ""
-        textInput = selectedCountry
-
-        loadToplist(countryCode)
-        timeIt("$TAG end of init")
+    fun selectCountry(code: String) {
+        if (code == countryCode) return
+        countryCode = code
+        upsertBlk(appAttribsFlow!!.value) { it.topChartCountryCode = code }
+        load()
     }
 
-    fun loadToplist(loadCountry_: String) {
-        searchResults = listOf()
-        errorText = ""
-        retryQerry = ""
-        noResultText = ""
-        showProgress = true
+    fun selectGenre(value: Int) {
+        if (value == genre) return
+        genre = value
+        load()
+    }
 
-        viewModelScope.launch(Dispatchers.IO) {
+    fun load() {
+        request?.cancel()
+        loading = true
+        failed = false
+        results = emptyList()
+        val category = if (genre == 0) "" else "/genre=$genre"
+        val url = "https://itunes.apple.com/$countryCode/rss/toppodcasts/limit=$NUM_OF_TOP_PODCASTS$category/json"
+        request = viewModelScope.launch {
             try {
-                val NUM_LOADED = 100
-                val COUNTRY_CODE_UNSET = "99"
-                var loadCountry = loadCountry_
-                Logd(TAG) { "loadToplist0 loadCountry: $loadCountry countryCode: $countryCode" }
-                if (countryCode == COUNTRY_CODE_UNSET) loadCountry = Locale.getDefault().country
-                Logd(TAG) { "loadToplist loadCountry: $loadCountry countryCode: $countryCode" }
-                val reqStr = if (curGenre > 0) "https://itunes.apple.com/$loadCountry/rss/toppodcasts/limit=$NUM_LOADED/genre=$curGenre/json" else "https://itunes.apple.com/$loadCountry/rss/toppodcasts/limit=$NUM_LOADED/json"
-                Logd(TAG) { "loadToplist reqStr: $reqStr" }
-
-                val feedString = try {
-                    val response = getKtorClient().get(reqStr) { header(HttpHeaders.CacheControl, "max-stale=86400") }
-                    when {
-                        response.status.isSuccess() -> response.bodyAsText()
-                        response.status == HttpStatusCode.BadRequest -> throw IOException("iTunes does not have data for the selected country.")
-                        else -> throw IOException("${getAppContext().getString(R.string.error_msg_prefix)} ${response.status}")
-                    }
-                } catch (e: Exception) {
-                    Logs(TAG, e, "loadToplist get feedString error")
-                    ""
+                results = withContext(Dispatchers.IO) {
+                    val response = getKtorClient().get(url) { header(HttpHeaders.CacheControl, "max-stale=86400") }
+                    if (!response.status.isSuccess()) throw IOException("Apple chart HTTP ${response.status.value}")
+                    parseFeed(response.bodyAsText()).take(NUM_OF_TOP_PODCASTS)
                 }
-                @Throws(JSONException::class)
-                fun parseFeed(jsonString: String): List<FeedSearchResult> {
-                    @Throws(JSONException::class)
-                    fun fromItunesToplist(json: JSONObject): FeedSearchResult {
-                        val title = json.getJSONObject("title").getString("label")
-                        var imageUrl: String? = null
-                        val images = json.getJSONArray("im:image")
-                        var i = 0
-                        while (imageUrl == null && i < images.length()) {
-                            val image = images.getJSONObject(i)
-                            val height = image.getJSONObject("attributes").getString("height")
-                            if (height.toInt() >= 100) imageUrl = image.getString("label")
-                            i++
-                        }
-                        val feedUrl = "https://itunes.apple.com/lookup?id=" + json.getJSONObject("id").getJSONObject("attributes").getString("im:id")
-
-                        var author: String? = null
-                        try { author = json.getJSONObject("im:artist").getString("label") } catch (e: Exception) {/* Some feeds have empty artist */ }
-                        return FeedSearchResult(title, imageUrl, feedUrl, author, null, null, -1, "Toplist")
-                    }
-
-                    val result = JSONObject(jsonString)
-                    val feed: JSONObject
-                    val entries: JSONArray
-                    try {
-                        feed = result.getJSONObject("feed")
-                        entries = feed.getJSONArray("entry")
-                    } catch (_: JSONException) { return mutableListOf() }
-                    val results: MutableList<FeedSearchResult> = mutableListOf()
-                    for (i in 0 until entries.length()) {
-                        val json = entries.getJSONObject(i)
-                        results.add(fromItunesToplist(json))
-                    }
-                    return results
-                }
-                val podcasts = parseFeed(feedString).take(NUM_OF_TOP_PODCASTS)
-
-                withContext(Dispatchers.Main) {
-                    showProgress = false
-                    topList = podcasts
-                    searchResults = topList
-                    noResultText = if (topList.isNotEmpty()) "" else getAppContext().getString(R.string.no_results_for_query)
-                    showProgress = false
-                }
-            } catch (e: Throwable) {
-                Logs(TAG, e)
-                searchResults = listOf()
-                errorText = e.message ?: "no error message"
-                retryQerry = " retry"
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                failed = true
+                UserError.Search.report(TAG, "Podcast chart", e, background = true)
             }
+            loading = false
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Throws(JSONException::class)
+private fun parseFeed(jsonString: String): List<FeedSearchResult> {
+    @Throws(JSONException::class)
+    fun fromItunesToplist(json: JSONObject): FeedSearchResult {
+        val title = json.optJSONObject("im:name")?.optString("label")?.takeIf { it.isNotBlank() }
+            ?: json.getJSONObject("title").getString("label")
+        var imageUrl: String? = null
+        val images = json.getJSONArray("im:image")
+        var i = 0
+        while (imageUrl == null && i < images.length()) {
+            val image = images.getJSONObject(i)
+            val height = image.getJSONObject("attributes").getString("height")
+            if (height.toInt() >= 100) imageUrl = image.getString("label")
+            i++
+        }
+        val feedUrl = "https://itunes.apple.com/lookup?id=" + json.getJSONObject("id").getJSONObject("attributes").getString("im:id")
+
+        var author: String? = null
+        try { author = json.getJSONObject("im:artist").getString("label") } catch (e: Exception) {/* Some feeds have empty artist */ }
+        return FeedSearchResult(title, imageUrl, feedUrl, author, null, null, -1, "Toplist")
+    }
+
+    val result = JSONObject(jsonString)
+    val feed: JSONObject
+    val entries: JSONArray
+    try {
+        feed = result.getJSONObject("feed")
+        entries = feed.getJSONArray("entry")
+    } catch (_: JSONException) { return mutableListOf() }
+    val results: MutableList<FeedSearchResult> = mutableListOf()
+    for (i in 0 until entries.length()) {
+        val json = entries.getJSONObject(i)
+        results.add(fromItunesToplist(json))
+    }
+    return results
+}
+
 @Composable
 fun TopChartScreen() {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val context by rememberUpdatedState(LocalContext.current)
-    val drawerController = LocalDrawerController.current
-
     val vm: DiscoveryVM = viewModel()
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_CREATE -> {}
-                Lifecycle.Event.ON_START -> {}
-                Lifecycle.Event.ON_STOP -> {}
-                Lifecycle.Event.ON_DESTROY -> {}
-                else -> {}
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+    val locale = LocalConfiguration.current.locales[0]
+    val countries = remember(locale) {
+        val collator = Collator.getInstance(locale)
+        Locale.getISOCountries().map { code ->
+            code to Locale.Builder().setRegion(code).build().getDisplayCountry(locale)
+        }.sortedWith { a, b -> collator.compare(a.second, b.second) }
     }
-
-    @Composable
-    fun SelectCountryDialog(onDismiss: () -> Unit) {
-        @Composable
-        fun CountrySelection() {
-            var filteredCountries by remember { mutableStateOf(vm.countryNamesSort) }
-            var expanded by remember { mutableStateOf(false) }
-            var debouncedText by remember { mutableStateOf("") }
-
-            LaunchedEffect(key1 = vm.textInput) {
-                snapshotFlow { vm.textInput }.debounce(500L.milliseconds).distinctUntilChanged().collectLatest { query ->
-                    if (query.length > 1 && debouncedText != query) {
-                        debouncedText = query
-                        filteredCountries = vm.countryNamesSort.filter { it.contains(query, ignoreCase = true) }.take(5)
-                        Logd(TAG) { "input: $query filteredCountries: ${filteredCountries.size}" }
-                        expanded = filteredCountries.isNotEmpty()
+    val countryIndex = countries.indexOfFirst { it.first == vm.countryCode }
+    val genreLabels = genres.keys.map { stringResource(it) }
+    val genreIndex = genres.values.indexOf(vm.genre)
+    var picker by rememberSaveable { mutableStateOf<String?>(null) }
+    if (picker == "country") {
+        ArchiveChoiceDialog(stringResource(R.string.select_country), countries.map { it.second }, countryIndex,
+            onDismiss = { picker = null }) { index -> picker = null; vm.selectCountry(countries[index].first) }
+    } else if (picker == "genre") {
+        ArchiveChoiceDialog(stringResource(R.string.ux_choose_genre), genreLabels, genreIndex,
+            onDismiss = { picker = null }) { index -> picker = null; vm.selectGenre(genres.values.elementAt(index)) }
+    }
+    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), topBar = {
+        ArchiveTopBar(stringResource(R.string.top_chart), back = true)
+    }) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { picker = "genre" }) {
+                        Text(genreLabels[genreIndex])
+                        Icon(Icons.Default.ArrowDropDown, stringResource(R.string.ux_choose_genre))
+                    }
+                    OutlinedButton(onClick = { picker = "country" }) {
+                        Text(countries.getOrNull(countryIndex)?.second ?: vm.countryCode)
+                        Icon(Icons.Default.ArrowDropDown, stringResource(R.string.select_country))
                     }
                 }
-            }
-            ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
-                TextField(value = vm.textInput, modifier = Modifier.fillMaxWidth().padding(20.dp).menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, false), readOnly = false,
-                    onValueChange = { input -> vm.textInput = input },
-                    label = { Text(stringResource(id = R.string.select_country)) })
-                ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    filteredCountries.forEach { country ->
-                        DropdownMenuItem(text = { Text(text = country) }, onClick = {
-                            vm.selectedCountry = country
-                            debouncedText = country
-                            vm.textInput = country
-                            expanded = false
-                        })
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    when {
+                        vm.loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+                        vm.failed -> ArchiveEmpty(R.string.chart_unavailable, R.string.chart_retry_hint, R.string.archive_retry, onAction = vm::load)
+                        vm.results.isEmpty() -> ArchiveEmpty(R.string.chart_empty, R.string.chart_empty_hint)
+                        else -> LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(vm.results) { OnlineFeedItem(it) }
+                        }
                     }
                 }
+                Text(stringResource(R.string.search_powered_by, "Apple"), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        AlertDialog(modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.extraLarge), onDismissRequest = { onDismiss() },
-            title = { Text(stringResource(R.string.pref_custom_media_dir_title), style = CustomTextStyles.titleCustom) },
-            text = { CountrySelection() },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (vm.countryNameCodeMap.containsKey(vm.selectedCountry)) vm.countryCode = vm.countryNameCodeMap[vm.selectedCountry]!!
-                    upsertBlk(appAttribsFlow!!.value) { it.topChartCountryCode = vm.countryCode }
-//                    EventFlow.postEvent(FlowEvent.DiscoveryDefaultUpdateEvent())
-                    vm.loadToplist(vm.countryCode)
-                    onDismiss()
-                }) { Text(stringResource(R.string.confirm_label)) }
-            },
-            dismissButton = { TextButton(onClick = { onDismiss() }) { Text(stringResource(R.string.cancel_label)) } }
-        )
-    }
-
-    var showSelectCounrty by remember { mutableStateOf(false) }
-    if (showSelectCounrty) SelectCountryDialog { showSelectCounrty = false }
-
-    var showChooseGenre by remember { mutableStateOf(false) }
-    @Composable
-    fun ChooseGenre() {
-        Popup(onDismissRequest = { showChooseGenre = false }, alignment = Alignment.TopStart, offset = IntOffset(100, 100), properties = PopupProperties(focusable = true)) {
-            Card(modifier = Modifier.width(300.dp), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, borderColor), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(10.dp)) {
-                    for (index in vm.spinnerTexts.indices) {
-                        FilterChip(label = { Text(vm.spinnerTexts[index]) }, selected = vm.curIndex == index, border = filterChipBorder(vm.curIndex == index),
-                            onClick = {
-                                vm.curIndex = index
-                                vm.curGenre = genres[genres.keys.toList()[index]] ?: 0
-                                Logd(TAG) { "SpinnerExternalSet ${vm.curIndex} curGenre: ${vm.curGenre}" }
-                                vm.loadToplist(vm.countryCode)
-                                showChooseGenre = false
-                            })
-                    }
-                }
-            }
-        }
-    }
-    if (showChooseGenre) ChooseGenre()
-
-    
-    @Composable
-    fun MyTopAppBar() {
-        Box {
-            TopAppBar(title = {
-                Row {
-                    Text(vm.spinnerTexts[vm.curIndex], maxLines=1, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.clickable { showChooseGenre = true })
-                    Spacer(Modifier.weight(1f))
-                    Text(vm.countryCode, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end=20.dp).clickable { showSelectCounrty = true })
-                } },
-                navigationIcon = { Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.archive_back), modifier = Modifier.padding(7.dp).clickable { if (!navBack()) drawerController?.open() }) })
-            HorizontalDivider(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(), thickness = DividerDefaults.Thickness, color = MaterialTheme.colorScheme.outlineVariant)
-        }
-    }
-    
-    Scaffold(topBar = { MyTopAppBar() }) { innerPadding ->
-        ConstraintLayout(modifier = Modifier.padding(innerPadding).fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-            val (gridView, progressBar, empty, txtvError, butRetry, powered) = createRefs()
-            if (vm.showProgress) CircularProgressIndicator(strokeWidth = 10.dp, modifier = Modifier.size(50.dp).constrainAs(progressBar) { centerTo(parent) })
-            val lazyListState = rememberLazyListState()
-            if (vm.searchResults.isNotEmpty()) LazyColumn(state = lazyListState, modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)
-                .constrainAs(gridView) {
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                    start.linkTo(parent.start)
-                },
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(vm.searchResults) { result -> OnlineFeedItem(result) }
-            }
-            if (vm.searchResults.isEmpty()) Text(vm.noResultText, color = textColor, modifier = Modifier.constrainAs(empty) { centerTo(parent) })
-            if (vm.errorText.isNotEmpty()) Text(vm.errorText, color = textColor, modifier = Modifier.constrainAs(txtvError) { centerTo(parent) })
-            if (vm.retryQerry.isNotEmpty()) Button(modifier = Modifier.padding(16.dp).constrainAs(butRetry) { top.linkTo(txtvError.bottom) }, onClick = { vm.loadToplist(vm.countryCode) } ) { Text(vm.retryQerry) }
-            Text(context.getString(R.string.search_powered_by, "Apple"), color = Color.Black, style = MaterialTheme.typography.labelSmall, modifier = Modifier.background(Color.LightGray)
-                .constrainAs(powered) {
-                    bottom.linkTo(parent.bottom)
-                    end.linkTo(parent.end)
-                })
         }
     }
 }

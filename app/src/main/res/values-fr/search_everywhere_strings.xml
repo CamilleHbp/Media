@@ -5,7 +5,7 @@
     <string name="search_added">Ajouté à votre bibliothèque. Les nouveaux épisodes apparaîtront ici.</string>
     <string name="search_add_failed">Impossible d’ajouter ce podcast. Vérifiez votre connexion et réessayez.</string>
     <string name="search_view_podcast">Voir le podcast</string>
-    <string name="search_everywhere_hint">Rechercher dans la bibliothèque et les podcasts</string>
+    <string name="search_everywhere_hint">Rechercher dans la bibliothèque</string>
     <string name="search_clear">Effacer la recherche</string>
     <string name="search_advanced">Recherche avancée</string>
     <string name="search_directories">Annuaires de podcasts</string>
@@ -16,7 +16,7 @@
     <string name="search_include_online">Inclure Internet</string>
     <string name="search_library_only">Bibliothèque seule</string>
     <string name="search_start_title">Votre prochaine écoute</string>
-    <string name="search_start_body">Recherchez un podcast, un épisode ou une liste de lecture. Votre bibliothèque apparaît en premier, puis les podcasts en ligne.</string>
+    <string name="search_start_body">Retrouvez vos médias ou cherchez des podcasts en ligne.</string>
     <string name="search_add_url">Ajouter une URL</string>
     <string name="search_browse">Explorer les podcasts</string>
     <string name="search_recent">Recherches récentes</string>
@@ -24,8 +24,8 @@
     <string name="search_url_body">Ouvrez cette adresse pour consulter le podcast et ses épisodes avant de l’ajouter à votre bibliothèque.</string>
     <string name="search_preview">Aperçu</string>
     <string name="search_in_your_library">Dans votre bibliothèque</string>
-    <string name="search_local_failed">Impossible de rechercher dans votre bibliothèque. Essayez de modifier la recherche.</string>
-    <string name="search_no_local">Aucun élément correspondant dans votre bibliothèque.</string>
+    <string name="search_local_failed">Impossible de rechercher dans votre bibliothèque.</string>
+    <string name="search_no_local">Aucun élément de votre bibliothèque ne correspond à « %1$s ».</string>
     <string name="search_show_podcasts">Voir tous les podcasts (%1$d)</string>
     <string name="search_show_episodes">Voir tous les épisodes (%1$d)</string>
     <string name="search_show_playlists">Voir toutes les listes (%1$d)</string>
@@ -58,12 +58,25 @@
     <string name="search_library_organize">Organiser la bibliothèque</string>
     <string name="search_read_more">Lire la suite</string>
     <string name="search_read_less">Réduire</string>
-    <string name="search_query_hint">Rechercher partout</string>
+    <string name="search_query_hint">Rechercher</string>
     <string name="search_related_podcasts">Podcasts associés</string>
     <plurals name="search_episode_count">
         <item quantity="one">%1$d épisode</item>
         <item quantity="other">%1$d épisodes</item>
     </plurals>
     <string name="search_settings">Paramètres de recherche</string>
+    <string name="search_start_library">Recherchez des podcasts, des épisodes ou des listes de lecture dans votre bibliothèque.</string>
+    <string name="search_start_saved_podcasts">Recherchez un podcast dans votre bibliothèque.</string>
+    <string name="search_start_podcasts">Recherchez des podcasts dans votre bibliothèque et en ligne.</string>
+    <string name="search_start_episodes">Recherchez un épisode dans votre bibliothèque.</string>
+    <string name="search_start_playlists">Recherchez une liste de lecture dans votre bibliothèque.</string>
+    <string name="search_no_saved_podcasts">Aucun podcast de votre bibliothèque ne correspond à « %1$s ».</string>
+    <string name="search_no_saved_episodes">Aucun épisode ne correspond à « %1$s ».</string>
+    <string name="search_no_saved_playlists">Aucune liste de lecture ne correspond à « %1$s ».</string>
+    <string name="search_show_library_matches">Voir les résultats dans ma bibliothèque</string>
+    <string name="chart_unavailable">Impossible de charger le classement</string>
+    <string name="chart_retry_hint">Vérifiez votre connexion et réessayez.</string>
+    <string name="chart_empty">Aucun podcast dans ce classement</string>
+    <string name="chart_empty_hint">Essayez un autre genre ou un autre pays.</string>
 </resources>
 

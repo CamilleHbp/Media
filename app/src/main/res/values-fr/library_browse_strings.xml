@@ -35,8 +35,11 @@
     <string name="browse_clear_search">Effacer la recherche</string>
     <string name="browse_list_view">Vue en liste</string>
     <string name="browse_grid_view">Vue en grille</string>
-    <string name="browse_subtags">Sous-étiquettes</string>
+    <string name="browse_subtags">Sous-dossiers</string>
     <string name="browse_all_subtags">Toutes les sous-étiquettes</string>
+    <string name="browse_first_show_title">Trouvez votre premier podcast</string>
+    <string name="browse_first_tracks_title">Ajoutez vos premiers morceaux</string>
+    <string name="browse_include_nested">Inclure les sous-étiquettes</string>
     <string name="browse_including_subtags">Sous-étiquettes incluses</string>
     <string name="browse_this_tag_only">Cette étiquette uniquement</string>
     <string name="browse_new_tag">Nouvelle étiquette</string>
@@ -48,7 +51,7 @@
     <string name="browse_tag_new_hint">Utilisez un nom ou un chemin comme Science/Astronomie. Vous pouvez attribuer des étiquettes depuis le menu Organiser d’un média.</string>
     <string name="browse_remove_tag_hint">Retirer « %1$s » et ses sous-étiquettes ? %2$d médias correspondent actuellement à cette branche. Les médias, fichiers et notes restent dans la bibliothèque. Les vues enregistrées conservent leurs critères.</string>
     <string name="browse_no_tags">Aucune étiquette ici</string>
-    <string name="browse_no_tags_hint">Ajoutez une étiquette avec le menu + ou modifiez votre recherche. Attribuez des étiquettes à un podcast ou à un média depuis son menu Organiser.</string>
+    <string name="browse_no_tags_hint">Ajoutez une étiquette avec le menu +. Attribuez des étiquettes à un podcast ou à un média depuis son menu Organiser.</string>
     <string name="browse_no_creators">Aucun créateur correspondant</string>
     <string name="browse_no_creators_hint">Modifiez votre recherche ou vos filtres. Les noms proviennent des podcasts et des métadonnées de vos médias.</string>
     <string name="browse_no_matches_hint">Modifiez votre recherche ou effacez les filtres. Ajoutez des podcasts et des fichiers avec le menu +.</string>
@@ -86,4 +89,17 @@
     </plurals>
     <string name="browse_inherited_tags">Héritées de ce podcast</string>
     <string name="browse_playlist_filters_paused">Les filtres des médias sont suspendus pour les listes de lecture. Ils seront réactivés à votre retour aux médias ou aux podcasts.</string>
+    <string name="browse_tag_folders">Étiquettes</string>
+    <string name="tag_folder_jump">Trouver une étiquette</string>
+    <string name="tag_folder_search">Rechercher des étiquettes</string>
+    <string name="tag_folder_no_matches">Aucune étiquette ne correspond à « %1$s »</string>
+    <string name="browse_tracks">Pistes</string>
+    <string name="browse_music_hint">Parcourir les pistes, les artistes et les albums</string>
+    <string name="browse_device_folders">Dossiers de l’appareil</string>
+    <string name="browse_music_empty_hint">Essayez une autre recherche ou ajoutez un dossier de musique depuis la bibliothèque.</string>
+    <string name="music_tag_folder_hint">Ajoutez une étiquette à une piste depuis son menu Organiser.</string>
+    <string name="podcast_tag_folder_hint">Ajoutez une étiquette à un podcast ou à un épisode depuis son menu Organiser.</string>
+    <string name="tag_filters_empty">Aucune étiquette ne correspond à ces filtres</string>
+    <string name="browse_empty_moods">Aucune humeur pour le moment</string>
+    <string name="browse_empty_moods_hint">Ajoutez ou actualisez un dossier de l’appareil pour lire les étiquettes d’humeur de vos fichiers audio.</string>
 </resources>

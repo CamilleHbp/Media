@@ -39,7 +39,7 @@
     <string name="playlist_cleanup_hint">Terminer un élément lancé depuis cette liste le retire uniquement de celle-ci. Fichiers, notes et autres listes sont conservés.</string>
     <string name="playlist_keep_hint">Les éléments restent dans cette liste après la lecture. La file d’écoute peut être modifiée séparément.</string>
     <string name="playlist_tags_hint">Séparez les étiquettes par des virgules. Elles décrivent cette liste, pas ses éléments.</string>
-    <string name="playlist_empty_library">Préparez votre prochaine écoute</string>
+    <string name="playlist_empty_library">Aucune liste de lecture ici</string>
     <string name="playlist_empty_library_hint">Enregistrez une liste ordonnée ou créez une liste intelligente avec des règles.</string>
     <string name="playlist_save_filter">Enregistrer en liste</string>
     <string name="playlist_save_queue">Enregistrer la file en liste</string>
@@ -55,13 +55,15 @@
     <string name="playlist_remove_item">Retirer %1$s de cette liste</string>
     <string name="play_only_item">Lire uniquement cet élément</string>
     <string name="media_available_from">Disponible depuis…</string>
-    <string name="media_locations_hint">Un fichier local valide est privilégié. La lecture distante respecte vos réglages réseau. Ces emplacements désignent le même enregistrement.</string>
     <string name="media_remove_location">Retirer cet emplacement</string>
     <string name="media_add_url">Ajouter une URL de média</string>
     <string name="media_title">Titre</string>
     <string name="media_url">URL du média</string>
     <string name="listening_queue">File d’écoute</string>
-    <string name="listening_from">Lecture depuis : %1$s</string>
+    <string name="listening_hide_player">Réduire le lecteur</string>
+    <string name="listening_show_player">Développer le lecteur</string>
+    <string name="listening_player_time">%1$s / %2$s</string>
+    <string name="listening_from">Playlist : %1$s</string>
     <string name="listening_resume">Reprendre l’écoute</string>
     <string name="listening_repeat">Répéter</string>
     <string name="listening_continue">Passer à l’élément suivant</string>
@@ -74,4 +76,15 @@
     <string name="media_attach_file">Associer un fichier local</string>
     <string name="media_album">Album</string>
     <string name="playlist_completion_summary">Éléments terminés retirés</string>
+    <string name="listening_now_playing">Lecture en cours</string>
+    <string name="listening_repeat_off">Répétition désactivée</string>
+    <string name="listening_repeat_all">Répéter la playlist</string>
+    <string name="listening_repeat_one">Répéter l’élément en cours</string>
+    <string name="listening_repeat_disable">Désactiver la répétition</string>
+    <string name="listening_shuffle_on">Lecture aléatoire activée</string>
+    <string name="listening_shuffle_off">Lecture aléatoire désactivée</string>
+    <string name="playlist_remove">Retirer de la playlist</string>
+    <string name="playlist_remove_named">Retirer de %1$s</string>
+    <string name="playlist_remove_choose">Retirer d’une playlist…</string>
+    <string name="browse_search_episodes">Rechercher des épisodes</string>
 </resources>

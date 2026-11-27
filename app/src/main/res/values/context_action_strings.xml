@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="context_destination_options">%1$s options</string>
+    <string name="context_remove_later">Remove from Listen later</string>
+    <string name="context_mark_unplayed">Mark unplayed</string>
+    <string name="context_episode_website">Episode website</string>
+    <string name="context_open_browser">Open in browser</string>
+    <string name="context_sign_out_hint">Disconnect this synchronization account? Your library and downloaded media will stay on this device.</string>
+    <string name="context_enable_cleanup_first">Enable automatic file deletion to include local files.</string>
+    <string name="context_enable_local_deletion">Enable local file deletion</string>
+</resources>

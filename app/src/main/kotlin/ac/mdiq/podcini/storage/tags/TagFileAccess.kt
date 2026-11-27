@@ -57,10 +57,21 @@ class TagFileAccess(val location: String) {
     fun read(): FileTagValues {
         localFile?.let { return NativeTagCodec.read(it) }
         resolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-            // TagLib detects containers from their contents when the descriptor has no extension.
-            return NativeTagCodec.read(File("/proc/self/fd/${descriptor.fd}"))
+            if (runCatching { Os.lseek(descriptor.fileDescriptor, 0, OsConstants.SEEK_CUR) }.isSuccess) {
+                try {
+                    return NativeTagCodec.read(File("/proc/self/fd/${descriptor.fd}"))
+                } catch (_: IOException) {
+                    // Some providers grant a descriptor that cannot be reopened by pathname.
+                }
+            }
         }
-        throw IOException("File unavailable")
+        val staged = File.createTempFile("podcini-read-tags-", "." + stat().name.substringAfterLast('.', "tmp"), getAppContext().cacheDir)
+        try {
+            input().use { source -> staged.outputStream().use { source.copyTo(it) } }
+            return NativeTagCodec.read(staged)
+        } finally {
+            staged.delete()
+        }
     }
 
     fun writeFrom(source: File) {

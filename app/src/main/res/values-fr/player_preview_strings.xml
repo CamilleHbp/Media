@@ -1,0 +1,12 @@
+<resources>
+    <string name="player_details_notes">Détails et notes</string>
+    <string name="player_open_details">Ouvrir les détails</string>
+    <string name="player_open_lyrics">Ouvrir les paroles</string>
+    <string name="player_sleep">Minuterie</string>
+    <string name="player_bookmark">Repère</string>
+    <string name="player_album">Album</string>
+    <string name="player_album_artist">Artiste de l’album</string>
+    <string name="player_source">Source</string>
+    <string name="player_duration">Durée</string>
+    <string name="player_time_of_total">%1$s sur %2$s</string>
+</resources>

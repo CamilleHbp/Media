@@ -44,19 +44,9 @@ fun AppLanguageSetting() {
         text = {
             Column(Modifier.selectableGroup()) {
                 choices.forEach { (tag, label) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().selectable(
-                            selected = selected == tag,
-                            role = Role.RadioButton,
-                            onClick = {
-                                showPicker = false
-                                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
-                            }
-                        ).padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = selected == tag, onClick = null)
-                        Text(label, Modifier.padding(start = 12.dp))
+                    SettingsChoice(label, selected == tag) {
+                        showPicker = false
+                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
                     }
                 }
             }

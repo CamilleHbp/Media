@@ -1,14 +1,17 @@
 package ac.mdiq.podcini.activity
 
-import ac.mdiq.podcini.config.AppConfig.initialize
 import ac.mdiq.podcini.ui.compose.CommonConfirmDialog
-import ac.mdiq.podcini.ui.compose.CommonToast
+import ac.mdiq.podcini.ui.compose.ErrorSnackbarHost
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
 import ac.mdiq.podcini.ui.compose.LargePoster
 import ac.mdiq.podcini.ui.compose.PodciniTheme
 import ac.mdiq.podcini.ui.compose.commonConfirms
 import ac.mdiq.podcini.ui.compose.commonMessage
-import ac.mdiq.podcini.ui.screens.EpisodeInfo
-import ac.mdiq.podcini.ui.screens.navTo
+import ac.mdiq.podcini.ui.compose.EpisodeScreen
+import ac.mdiq.podcini.storage.database.episodeById
+import androidx.compose.runtime.remember
 import ac.mdiq.podcini.utils.Logd
 import android.content.Intent
 import android.os.Bundle
@@ -34,7 +37,10 @@ class EpisodeInfoActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawableResource(android.R.color.transparent)
 
-        initialize()
+        ac.mdiq.podcini.config.AppConfig.whenInitialized(this) { onInitialized(savedInstanceState) }
+    }
+
+    private fun onInitialized(savedInstanceState: Bundle?) {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -46,10 +52,17 @@ class EpisodeInfoActivity : AppCompatActivity() {
             PodciniTheme {
                 val episodeId by currentEpisodeId.collectAsStateWithLifecycle()
                 Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
-                    CommonToast(onDismiss = { })
                     if (commonConfirms.isNotEmpty()) CommonConfirmDialog(commonConfirms[0])
                     if (commonMessage != null) LargePoster(commonMessage!!)
-                    episodeId?.let { navTo(EpisodeInfo(episodeId = episodeId!!)) }
+                    Box(Modifier.fillMaxSize()) {
+                    episodeId?.let { id ->
+                        val episode = remember(id) { episodeById(id) }
+                        if (episode != null) EpisodeScreen(episode, allowOpenFeed = true, showClose = false)
+                    }
+                    ErrorSnackbarHost(Modifier.align(Alignment.BottomCenter)) {
+                        startActivity(Intent(this@EpisodeInfoActivity, MainActivity::class.java).putExtra("shortcut_route", "Notifications"))
+                    }
+                    }
                 }
             }
         }

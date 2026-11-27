@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="ux_browse_results"><item quantity="one">%d résultat</item><item quantity="other">%d résultats</item></plurals>
+</resources>

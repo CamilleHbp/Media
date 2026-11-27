@@ -1,0 +1,20 @@
+<resources>
+    <string name="browse_show_list">Afficher en liste</string>
+    <string name="browse_show_cards">Afficher en cartes</string>
+    <string name="browse_add_files">Ajouter des fichiers locaux</string>
+    <string name="browse_import_subscriptions">Importer des abonnements</string>
+    <string name="browse_save_later">Enregistrer dans « À écouter »</string>
+    <string name="browse_drag_item">Faire glisser pour déplacer %1$s</string>
+    <string name="browse_temp_playlist">Playlist temporaire</string>
+    <string name="browse_saved_queue">File enregistrée</string>
+    <string name="browse_save_prompt">Enregistrer la file actuelle ?</string>
+    <string name="browse_switch_without_saving">Changer sans enregistrer</string>
+    <string name="browse_save_switch">Enregistrer et changer</string>
+    <string name="browse_queue_changed">File d’écoute modifiée</string>
+    <string name="browse_permanent_playlist">Playlist permanente</string>
+    <string name="browse_show_earlier">Afficher les éléments précédents (%1$d)</string>
+    <string name="browse_hide_earlier">Masquer les éléments précédents</string>
+    <string name="browse_first_podcast">Trouvez une émission pour commencer votre bibliothèque de podcasts.</string>
+    <string name="browse_first_music">Choisissez un dossier de fichiers audio pour commencer votre bibliothèque musicale.</string>
+    <string name="browse_switch_open">Ouvrez Médias pour choisir comment changer de file.</string>
+</resources>

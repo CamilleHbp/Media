@@ -1,5 +1,6 @@
 package ac.mdiq.podcini.sourcing.feed
 
+import ac.mdiq.podcini.utils.UserError
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.sourcing.download.DownloadRequest.Companion.requestFor
@@ -77,7 +78,7 @@ class FeedBuilder(val showError: (String?, String)->Unit) {
                     else -> type
                 }
             } catch (e: Exception) {
-                Loge(TAG, e, localizedString(R.string.message_feed_detection_failed))
+                UserError.AddPodcast.report(TAG, e, localizedString(R.string.message_feed_detection_failed))
                 null
             }
         }
@@ -99,7 +100,7 @@ class FeedBuilder(val showError: (String?, String)->Unit) {
             }
             "XML" -> {}
             else -> {
-                Loge(TAG, localizedString(R.string.message_buildpodcast_unknown_url_type, (urlType).toString()))
+                UserError.AddPodcast.report(TAG, localizedString(R.string.message_buildpodcast_unknown_url_type, (urlType).toString()))
                 showError(localizedString(R.string.message_buildpodcast_unknown_url_type, (urlType).toString()), "")
                 return
             }
@@ -117,7 +118,7 @@ class FeedBuilder(val showError: (String?, String)->Unit) {
                 if (result != null) withContext(Dispatchers.Main) { handleFeed(result.feed, result.alternateFeedUrls) }
             }
         } catch (e: Throwable) {
-            Logs(TAG, e)
+            UserError.AddPodcast.report(TAG, e)
             withContext(Dispatchers.Main) { showError("buildPodcast ${e.message}", "") }
         }
     }

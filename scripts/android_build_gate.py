@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import fnmatch
 import hashlib
 import json
 import os
@@ -25,6 +26,7 @@ STATE_DIR = ".gradle/codex-apk"
 EXCLUDED = {".git", ".gradle", ".kotlin", ".idea", ".serena", ".codex",
             ".impeccable", "__pycache__", "build", "node_modules", "output"}
 CONTINUATION = "Android APK completion check:"
+STATE_VERSION = 2
 
 
 def write_json(path, value):
@@ -88,11 +90,38 @@ def source_files(root):
 
 def fingerprint(root):
     digest = hashlib.sha256()
-    for name in source_files(root):
+    for name in android_source_files(root):
         path = root / name
         value = sha256(path) if path.is_file() else "missing"
         digest.update(os.fsencode(name) + b"\0" + value.encode() + b"\0")
     return digest.hexdigest()
+
+
+def android_source_files(root):
+    """Fingerprint Android inputs rather than every app in a monorepo."""
+    config = read_json(root / CONFIG, {})
+    patterns = config.get("source_globs")
+    excludes = config.get("exclude_globs", [])
+    if not isinstance(excludes, list) or not all(isinstance(p, str) for p in excludes):
+        raise ValueError("exclude_globs must be a list of patterns")
+    if patterns is not None and (not isinstance(patterns, list) or not patterns
+            or not all(isinstance(p, str) and p for p in patterns)):
+        raise ValueError("source_globs must be a nonempty list of Android input patterns")
+    for name in source_files(root):
+        parts = Path(name).parts
+        if (name.endswith((".md", "_test.go"))
+                or set(parts) & {"test", "tests", "androidTest", "testFixtures", "docs"}
+                or any(fnmatch.fnmatchcase(name, pattern) for pattern in excludes)):
+            continue
+        if name == CONFIG:
+            yield name
+        elif patterns is not None:
+            if any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns):
+                yield name
+        else:
+            # Explicit builds without a configured scope retain conservative
+            # verification. The automatic hook never uses this fallback.
+            yield name
 
 
 def is_android(root):
@@ -103,6 +132,7 @@ def is_android(root):
 def config_at(root):
     config = read_json(root / CONFIG, {})
     config.setdefault("tasks", ["assembleDebug", "assembleRelease"])
+    config.setdefault("clean_tasks", ["clean"])
     config.setdefault("gradle_args", [])
     config.setdefault("required_variants", {})
     return config
@@ -196,12 +226,12 @@ def build(root, extra_args):
         log = state / (time.strftime("build-%Y%m%d-%H%M%S") + ".log")
         receipt = {"status": "running", "project": str(root), "started": started,
                    "source_sha256": fingerprint(root), "log": str(log),
-                   "tasks": ["clean", *config["tasks"]],
+                   "tasks": [*config["clean_tasks"], *config["tasks"]],
                    "rerun_tasks": True, "build_cache": False}
         receipt_path = state / "receipt.json"
         write_json(receipt_path, receipt)
         gradle_root = gradle_directory(root)
-        command = [str(gradle_root / "gradlew"), "clean", *config["tasks"],
+        command = [str(gradle_root / "gradlew"), *config["clean_tasks"], *config["tasks"],
                    "--continue", "--rerun-tasks", "--no-build-cache", "--console=plain",
                    *config["gradle_args"]]
         for key, value in config.get("gradle_properties_files", {}).items():
@@ -239,14 +269,53 @@ def print_receipt(root, receipt):
     print(f"Receipt: {root / STATE_DIR / 'receipt.json'}")
 
 
-def requests_rebuild(prompt):
-    return bool(re.search(r"\b(?:rebuild|assemble)\b|\bbuild\b.{0,80}\b(?:app|apk|debug|release)\b",
-                          prompt, flags=re.I | re.S))
+def is_planning_turn(payload):
+    if payload.get("permission_mode") == "plan":
+        return True
+    # Codex can report permission_mode=default for Plan collaboration mode:
+    # permission_mode is derived from the approval policy, not collaboration.
+    # Read only metadata for this exact turn, never prose or prior turns. The
+    # transcript is a compatibility fallback; unknown formats do not disable
+    # enforcement, and the retry guard below still bounds failures.
+    turn_id = payload.get("turn_id")
+    transcript = payload.get("transcript_path")
+    if not turn_id or not transcript:
+        return False
+    mode = None
+    try:
+        with Path(transcript).open() as stream:
+            for line in stream:
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(record, dict):
+                    continue
+                data = record.get("payload")
+                if not isinstance(data, dict) or data.get("turn_id") != turn_id:
+                    continue
+                if record.get("type") == "turn_context":
+                    collaboration = data.get("collaboration_mode")
+                    if isinstance(collaboration, dict):
+                        mode = collaboration.get("mode")
+                elif record.get("type") == "event_msg" and data.get("type") == "task_started":
+                    mode = data.get("collaboration_mode_kind")
+    except (OSError, ValueError):
+        return False
+    return mode == "plan"
 
 
 def hook(payload, state_home=None):
+    # Planning cannot change application inputs. Another task's writes to the
+    # shared checkout must not turn a planning conversation into a build loop.
+    if is_planning_turn(payload):
+        return {}
     root = project_at(payload.get("cwd", os.getcwd()))
     if root is None or not is_android(root):
+        return {}
+    # Automatic enforcement requires an explicit dependency scope. Guessing at
+    # Gradle's module graph can include unrelated apps or omit shared modules.
+    if not read_json(root / CONFIG, {}).get("source_globs"):
         return {}
     event = payload.get("hook_event_name")
     if event not in ("UserPromptSubmit", "Stop"):
@@ -255,34 +324,40 @@ def hook(payload, state_home=None):
     identity = str(root) + "\0" + payload.get("session_id", "default")
     state_path = state_home / (hashlib.sha256(identity.encode()).hexdigest() + ".json")
     current = fingerprint(root)
-    state = read_json(state_path, {"baseline": current, "required_after": 0,
-                                   "observed_at": time.time()})
-    if event == "Stop" and state.get("suppressed"):
+    prompt = payload.get("prompt", "")
+    continuation = bool(re.match(r"\s*<hook_prompt(?:\s[^>]*)?>", prompt)) and CONTINUATION in prompt
+    if event == "UserPromptSubmit" and not continuation:
+        # A new user turn owns only changes made after it starts. Old dirty
+        # files and other tasks must not latch this session indefinitely.
+        write_json(state_path, {"version": STATE_VERSION, "baseline": current, "required_after": 0,
+                               "observed_at": time.time()})
         return {}
-    if state["baseline"] != current and not state["required_after"]:
-        state["required_after"] = state["observed_at"]
+    state = read_json(state_path, {"version": STATE_VERSION, "baseline": current, "required_after": 0,
+                                   "observed_at": time.time()})
+    if state.get("version") != STATE_VERSION:
+        # Fingerprints from earlier scope rules are not comparable. Establish
+        # a new baseline instead of mistaking a gate upgrade for an app edit.
+        write_json(state_path, {"version": STATE_VERSION, "baseline": current,
+                               "required_after": 0, "observed_at": time.time()})
+        return {}
+    # Only changed Android inputs arm the automatic completion gate. Prompt
+    # text (including injected instructions and our own continuation) is not
+    # evidence of an app edit. Clear legacy keyword-triggered requirements
+    # when the source fingerprint still matches the session baseline.
+    changed = state["baseline"] != current
+    if not changed:
+        state["required_after"] = 0
+    else:
+        state.pop("suppressed", None)
+        if not state["required_after"]:
+            state["required_after"] = state["observed_at"]
+    if event == "Stop" and not changed:
+        write_json(state_path, state)
+        return {}
     command = f"python3 {shlex.quote(str(Path(__file__).resolve()))} build --project {shlex.quote(str(root))}"
     if event == "UserPromptSubmit":
-        prompt = payload.get("prompt", "")
-        cancelled = re.fullmatch(
-            r"\s*(?:stop|cancel|abort|pause)(?:\s+(?:now|here|this(?: task)?|the task|working|work|the rebuild|the build))?\s*[.!]?\s*",
-            prompt, flags=re.I)
-        skip_build = re.search(r"\b(?:don't|don’t|do not)\s+(?:rebuild|build|continue)\b", prompt, flags=re.I)
-        if cancelled or skip_build:
-            write_json(state_path, {"baseline": current, "required_after": 0,
-                                   "observed_at": time.time(), "suppressed": True})
-            return {}
-        state.pop("suppressed", None)
-        if requests_rebuild(prompt) and not prompt.startswith(CONTINUATION):
-            state["required_after"] = time.time()
         write_json(state_path, state)
-        return {"hookSpecificOutput": {"hookEventName": event, "additionalContext":
-                "Android completion requirement: after final changes or any rebuild request, run "
-                + command + ". It performs clean debug AND release builds, then checks source and APK "
-                "hashes. Configure scripts/android-build.json if project-specific variants/signing "
-                "are needed. Never count an earlier or still-running build as completion. "
-                "If the build fails, fix it when possible; otherwise report 'Android build blocked:' "
-                "with the actual blocker and absolute build log path."}}
+        return {}
     if not state["required_after"]:
         return {}
     try:
@@ -298,12 +373,22 @@ def hook(payload, state_home=None):
                 and receipt.get("log") and receipt["log"] in message
                 and Path(receipt["log"]).is_file()):
             return {}
-        write_json(state_path, state)
-        return {"decision": "block", "reason": f"{CONTINUATION} {error}. Run {command} "
+        reason = (f"{CONTINUATION} {error}. Run {command} "
                 "after all edits finish, then verify and provide existing debug and release APK paths. "
                 "If a real build attempt fails and cannot be fixed, explicitly report "
-                "'Android build blocked:' and include its absolute log path."}
-    write_json(state_path, {"baseline": current, "required_after": 0, "observed_at": time.time()})
+                "'Android build blocked:' and include its absolute log path.")
+        # A Stop block starts another model turn; it is not a terminal failure.
+        # Never keep generating identical work indefinitely. Keep the pending
+        # requirement and invalid receipt intact, but surface a terminal warning
+        # after one continuation. A fresh user task gets its own baseline above.
+        already_continued = payload.get("stop_hook_active", False) or state.get("continuation_requested", False)
+        state["continuation_requested"] = True
+        write_json(state_path, state)
+        if already_continued:
+            warning = f"{CONTINUATION} Verification is still unresolved: {error}. Automatic retries stopped; no build success is recorded."
+            return {"continue": False, "stopReason": warning, "systemMessage": warning}
+        return {"decision": "block", "reason": reason}
+    write_json(state_path, {"version": STATE_VERSION, "baseline": current, "required_after": 0, "observed_at": time.time()})
     return {}
 
 
@@ -311,6 +396,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("build", "verify", "hook"))
     parser.add_argument("--project", type=Path, default=Path.cwd())
+    parser.add_argument("--scoped", action="store_true", help="use the reviewed application-scoped hook configuration")
     args, extra = parser.parse_known_args()
     if args.action == "hook":
         try:

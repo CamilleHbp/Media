@@ -1,5 +1,6 @@
 package ac.mdiq.podcini.storage.database
 
+import ac.mdiq.podcini.storage.library.orderedFlow
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
 import ac.mdiq.podcini.R
@@ -36,6 +37,7 @@ import androidx.core.app.NotificationManagerCompat
 import io.github.xilinjia.krdb.notifications.ResultsChange
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -49,17 +51,14 @@ fun getEpisodes(filter: EpisodeFilter?, sortOrder: EpisodeSortOrder?, feedId: Lo
     var queryString = filter?.queryString()?:"id > 0"
     if (feedId >= 0) queryString += " AND feedId == $feedId "
     Logd(TAG) { "getEpisodes called with: offset=$offset, limit=$limit queryString: $queryString" }
-    if (offset > 0) {
-        var episodes = realm.query(Episode::class).query(queryString).sort(sortPairOf(sortOrder)).find().toMutableList()
-        val size = episodes.size
-        if (offset < size) {
-            episodes = episodes.subList(offset, min(size, offset + limit))
-            return if (copy) realm.copyFromRealm(episodes) else episodes
-        } else return listOf()
-    } else {
-        val episodes = realm.query(Episode::class).query(queryString).sort(sortPairOf(sortOrder)).limit(limit).find()
-        return if (copy) realm.copyFromRealm(episodes) else episodes
-    }
+    require(offset >= 0 && limit >= 0)
+    if (limit == 0) return emptyList()
+    val results = realm.query(Episode::class).query(queryString).sort(sortPairOf(sortOrder)).find()
+    if (offset >= results.size) return emptyList()
+    val end = min(results.size.toLong(), offset.toLong() + limit).toInt()
+    // Realm results are lazy; map only the requested window, never the full library.
+    val page = (offset until end).map { results[it] }
+    return if (copy) realm.copyFromRealm(page) else page
 }
 
 fun getEpisodesAsFlow(filter: EpisodeFilter?, sortOrder: EpisodeSortOrder?, feedId: Long = -1): Flow<ResultsChange<Episode>> {
@@ -76,13 +75,9 @@ fun getEpisodesAsListFlow(filter: EpisodeFilter?, sortOrder: EpisodeSortOrder?, 
     if (feedId >= 0) queryString += " AND feedId == $feedId "
     if (!scopeQuery.isNullOrBlank()) queryString = "($queryString) AND ($scopeQuery)"
     Logd(TAG) { "getEpisodesAsFlow queryString: $queryString sortOrder: $sortOrder" }
-    if (sortOrder != null && sortOrder != DATE_DESC)
-        return realm.query(Episode::class).query(queryString).asFlow().map { result ->
-            val list = result.list.toMutableList()
-            list.reorderWith(sortOrder)
-            list.toMutableList()
-        }
-    return realm.query(Episode::class).query(queryString).sort(sortPairOf(sortOrder)).asFlow().map { it.list }
+    if (sortOrder != null && sortOrder !in ac.mdiq.podcini.storage.library.databaseSorts)
+        return realm.query(Episode::class).query(queryString).orderedFlow(sortOrder)
+    return realm.query(Episode::class).query(queryString).sort(sortPairOf(sortOrder), "id" to io.github.xilinjia.krdb.query.Sort.ASCENDING).asFlow(ac.mdiq.podcini.storage.library.episodeObservationKeys(sortOrder ?: DATE_DESC)).map { sortPairOf(sortOrder).let { sort -> ac.mdiq.podcini.storage.library.NativeEpisodeSnapshot(it.list, sort.first, sort.second) } }
 }
 
 fun getEpisodesCount(filter: EpisodeFilter?, feedId: Long = -1): Int {
@@ -120,9 +115,8 @@ suspend fun deleteEpisodesWarnLocalRepeat(items: Iterable<Episode>) {
         for (episode in items_) {
             if (episode.feed?.isLocal == true) {
                 if (!episode.fileUrl.isNullOrBlank()) deleteMedia(episode)
-            } else if (episode.feed != null) {
+            } else {
                 EpisodeAdrDLManager.manager.cancel(episode)
-                if (episode.downloaded) deleteMedia(episode)
             }
         }
         // Removing file availability leaves the listening session and playlists intact.
@@ -193,44 +187,47 @@ suspend fun eraseEpisodes(episodes: List<Episode>, msg: String = "") {
         }
         feedLogsMap = null
     }
-    for (e in episodes) if (e.feed?.isLocal != true) deleteMedia(e)
-    removeFromAllQueues(episodes)
-    Logd(TAG) { "eraseEpisodes deleting episodes: ${episodes.size}" }
-    val feeds = allFeeds.filter { it.id in episodes.map { e-> e.feedId } }
-    realm.write { for (e in episodes) findLatest(e)?.let { delete(it) } }
+    val removable = episodes.filter { it.feed?.isLocal == true || deleteMedia(it).fileUrl.isNullOrBlank() }
+    removeFromAllQueues(removable)
+    Logd(TAG) { "eraseEpisodes deleting episodes: ${removable.size}" }
+    val feeds = allFeeds.filter { it.id in removable.map { e-> e.feedId } }
+    realm.write { for (e in removable) findLatest(e)?.let { delete(it) } }
     for (f in feeds) sumup(f)
     EventFlow.postStickyEvent(FlowEvent.FeedUpdatingEvent(false))
 }
 
 suspend fun deleteMedia(episode: Episode): Episode {
     val context = getAppContext()
-    val url = episode.fileUrl
-    Logd(TAG) { "deleteMedia [id=${episode.id}, title=${episode.getEpisodeTitle()}, downloaded=${episode.downloaded} $url" }
-    var episode = episode
-    if (!url.isNullOrBlank()) {
-        try {
-            url.toUF().delete()
-            episode = upsertBlk(episode) {
-                it.fileUrl = null
-                it.hasEmbeddedPicture = false
-                if (it.playState < EpisodeState.SKIPPED.code && !shouldPreserve(it.playState)) it.setPlayState(EpisodeState.SKIPPED)
-            }
-            EventFlow.postEvent(FlowEvent.EpisodeMediaEvent.removed(episode))
-        } catch (e: Throwable) { Logs(TAG, e, "deleteMedia failed") }
+    var current = episodeById(episode.id) ?: episode
+    val url = current.fileUrl
+    if (url.isNullOrBlank()) return current
+    Logd(TAG) { "deleteMedia [id=${current.id}, title=${current.getEpisodeTitle()} $url" }
+    try {
+        // A false result is a storage failure, not permission to forget the file.
+        if (!url.toUF().delete()) throw java.io.IOException("Storage refused to delete $url")
+        current = upsertBlk(current) {
+            it.fileUrl = null
+            it.hasEmbeddedPicture = false
+            if (it.playState < EpisodeState.SKIPPED.code && !shouldPreserve(it.playState)) it.setPlayState(EpisodeState.SKIPPED)
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        ac.mdiq.podcini.utils.UserError.Storage.report(TAG, "Unable to delete episode media", e, episodeId = current.id)
+        return current
     }
+    EventFlow.postEvent(FlowEvent.EpisodeMediaEvent.removed(current))
     for (i in 0..1) {
-        if (episode.id == theatres[i].mPlayerFlow.value?.curState?.curMediaId) {
+        if (current.id == theatres[i].mPlayerFlow.value?.curState?.curMediaId) {
             theatres[i].mPlayerFlow.value?.saveCurState()
-            val nm = NotificationManagerCompat.from(context)
-            nm.cancel(NotificationIds.playing)
+            NotificationManagerCompat.from(context).cancel(NotificationIds.playing)
         }
     }
     if (isSyncProviderConnected) {
-        // Gpodder: queue delete action for synchronization
-        val action = EpisodeAction.Builder(episode, EpisodeAction.DELETE).currentTimestamp().build()
+        val action = EpisodeAction.Builder(current, EpisodeAction.DELETE).currentTimestamp().build()
         SynchronizationQueueSink.enqueueEpisodeActionIfSyncActive(action)
     }
-    return episode
+    return current
 }
 
 fun isMediaDownloadable(media: Episode): Boolean {

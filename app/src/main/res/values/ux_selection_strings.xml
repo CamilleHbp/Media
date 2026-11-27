@@ -1,0 +1,6 @@
+<resources>
+    <string name="ux_selection_actions">Actions for selected items</string>
+    <string name="ux_selection_range">Select range</string>
+    <string name="ux_sort_ascending">Ascending</string>
+    <string name="ux_sort_descending">Descending</string>
+</resources>

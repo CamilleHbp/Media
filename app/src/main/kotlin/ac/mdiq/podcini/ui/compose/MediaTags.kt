@@ -11,6 +11,9 @@ import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
@@ -43,15 +47,18 @@ import kotlinx.coroutines.flow.map
 
 @Composable
 fun tagLabel(path: String): String {
-    val parts = decodeTagSegments(path).orEmpty()
+    val parts = decodeTagSegments(libraryTagPath(path)).orEmpty()
+    if (parts.firstOrNull() == TagKind.CUSTOM.root && parts.size > 1) return parts.drop(1).joinToString(" › ")
     val root = when (parts.firstOrNull()) {
-        "Genre" -> stringResource(R.string.file_tags_genre)
         "Mood" -> stringResource(R.string.file_tags_mood)
         "Tags" -> stringResource(R.string.tags_label)
         else -> parts.firstOrNull().orEmpty()
     }
     return (listOf(root) + parts.drop(1)).joinToString(" › ")
 }
+
+@Composable
+fun tagLabels(paths: Collection<String>): List<String> = visibleTags(paths).map { tagLabel(it) }
 
 @Composable
 fun tagLeafLabel(path: String): String = if (decodeTagSegments(path).orEmpty().size == 1) tagLabel(path) else decodeTagSegments(path)?.last().orEmpty()
@@ -67,28 +74,95 @@ fun tagStatusLabel(status: String): String = stringResource(when (status) {
     else -> R.string.file_tags_failed
 })
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TagSuggestionField(
+    options: List<Pair<String, String>>,
+    selection: (String) -> ToggleableState,
+    onPick: (String) -> Unit,
+) {
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val field = rememberTextFieldState()
+    val query = field.text.toString()
+    var expanded by remember { mutableStateOf(false) }
+    LaunchedEffect(query) { if (query.isNotEmpty()) expanded = true }
+    var limit by remember(query) { mutableIntStateOf(20) }
+    val matches = remember(options, query) {
+        val term = query.trim()
+        options.filter { (_, label) -> label.contains(term, ignoreCase = true) }
+            .sortedBy { (_, label) -> !label.substringAfterLast(" › ").startsWith(term, ignoreCase = true) }
+    }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(state = field,
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+            label = { Text(stringResource(R.string.file_tags_search)) }, lineLimits = TextFieldLineLimits.SingleLine,
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = { Box(Modifier.menuAnchor(ExposedDropdownMenuAnchorType.SecondaryEditable)) {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded)
+            } })
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 256.dp)) {
+            matches.take(limit).forEach { (path, label) ->
+                DropdownMenuItem(text = { Text(label) }, leadingIcon = {
+                    TriStateCheckbox(selection(path), onClick = null)
+                }, modifier = Modifier.semantics { toggleableState = selection(path) }, onClick = {
+                    onPick(path)
+                    field.clearText()
+                    expanded = false
+                    keyboard?.hide()
+                })
+            }
+            if (matches.size > limit) DropdownMenuItem(text = { Text(stringResource(R.string.browse_show_more)) }, onClick = { limit += 20 })
+            if (matches.isEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.tag_no_matches)) }, enabled = false, onClick = {})
+        }
+    }
+}
+
+@Composable
+internal fun FilterTagPicker(options: List<Pair<String, String>>, selected: List<String>, onChange: (List<String>) -> Unit) {
+    val chosen = visibleTags(selected)
+    val keys = chosen.map(::tagIdentity).toSet()
+    val choices = options.map { libraryTagPath(it.first) to it.second }
+        .filterNot { it.first == TagKind.CUSTOM.root || it.first.isBlank() }.distinctBy { tagIdentity(it.first) }
+    TagSuggestionField(choices, { if (tagIdentity(it) in keys) ToggleableState.On else ToggleableState.Off }) {
+        onChange(if (tagIdentity(it) in keys) chosen.filterNot { path -> tagIdentity(path) == tagIdentity(it) } else chosen + it)
+    }
+    if (chosen.isNotEmpty()) {
+        var showAll by rememberSaveable { mutableStateOf(false) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (if (showAll) chosen else chosen.take(3)).forEach { path ->
+                val label = tagLabel(path)
+                InputChip(selected = true, onClick = { onChange(chosen - path) },
+                    label = { Text(label) }, trailingIcon = { Icon(Icons.Default.Close, stringResource(R.string.browse_remove_filter, label)) })
+            }
+            if (chosen.size > 3) TextButton(onClick = { showAll = !showAll }) {
+                Text(stringResource(if (showAll) R.string.tag_show_less else R.string.browse_show_more))
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TagTreeEditor(initial: List<Set<String>>, onDismiss: () -> Unit,
-                          details: (@Composable () -> Unit)? = null,
+                          chooseFileField: Boolean = false, details: (@Composable () -> Unit)? = null,
                           onSave: (List<String>, List<String>) -> Unit) {
     val catalogue by remember { libraryCatalogueFlow() }.collectAsStateWithLifecycle(initialValue = LibraryCatalogue())
     val prefs by appPrefsFlow!!.collectAsStateWithLifecycle()
     val colors = rememberTagColors()
     val recent = remember(prefs.recentMediaTags) { runCatching { libraryJson.decodeFromString<List<String>>(prefs.recentMediaTags) }.getOrDefault(emptyList()) }
     var parent by rememberSaveable { mutableStateOf("") }
-    var search by rememberSaveable { mutableStateOf("") }
     var newName by rememberSaveable { mutableStateOf("") }
     var selectedOnly by rememberSaveable { mutableStateOf(false) }
     var showDetails by rememberSaveable { mutableStateOf(false) }
     var editingColor by rememberSaveable { mutableStateOf<String?>(null) }
     var added by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var removed by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var saveAsGenre by rememberSaveable { mutableStateOf(false) }
     val all = remember(catalogue.tags, initial, added, recent) {
-        (catalogue.tags + initial.flatten() + added + recent + TagKind.entries.map { it.root })
-            .flatMap(::tagParents).distinctBy(::tagIdentity).sortedBy(::tagIdentity)
+        visibleTags((catalogue.tags + initial.flatten() + added + recent + TagKind.MOOD.root).flatMap(::tagParents))
     }
-    val counts = remember(initial) { initial.flatMap { it.distinctBy(::tagIdentity).map(::tagIdentity) }.groupingBy { it }.eachCount() }
+    val counts = remember(initial) { initial.flatMap { it.map(::libraryTagKey).distinct() }.groupingBy { it }.eachCount() }
     val addedKeys = added.map(::tagIdentity).toSet()
     val removedKeys = removed.map(::tagIdentity).toSet()
     fun selected(path: String): ToggleableState {
@@ -104,46 +178,43 @@ private fun TagTreeEditor(initial: List<Set<String>>, onDismiss: () -> Unit,
         removed = removed.filterNot { tagIdentity(it) == tagIdentity(path) }
         if (old == ToggleableState.On) removed = removed + path else added = added + path
     }
-    val chosen = (initial.flatten() + added).distinctBy(::tagIdentity).filter { selected(it) != ToggleableState.Off }.sortedBy(::tagIdentity)
+    val chosen = visibleTags(initial.flatten() + added).filter { selected(it) != ToggleableState.Off }.sortedBy(::tagIdentity)
     if (editingColor != null) TagColorPickerDialog(editingColor!!) { editingColor = null }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.file_tags_search)) }, singleLine = true,
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { search = "" }) {
-                    Icon(Icons.Default.Close, stringResource(R.string.tag_clear_search))
-                } })
+            TagSuggestionField((if (selectedOnly) chosen else all).filter { TagPath.parse(it) != null }.map { it to tagLabel(it) }, ::selected, ::toggle)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(!selectedOnly, { selectedOnly = false }, label = { Text(stringResource(R.string.tag_browse)) })
                 FilterChip(selectedOnly, { selectedOnly = true }, label = { Text(stringResource(R.string.tag_selected_count, chosen.size)) })
             }
-            if (!selectedOnly && search.isBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
-                if (parent.isNotBlank()) IconButton(onClick = { parent = encodeTagSegments(decodeTagSegments(parent).orEmpty().dropLast(1)) }) {
+            if (!selectedOnly && parent.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (parent.isNotBlank()) IconButton(onClick = { parent = encodeTagSegments(decodeTagSegments(parent).orEmpty().dropLast(1)).takeUnless { it == TagKind.CUSTOM.root }.orEmpty() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.file_tags_parent))
                 }
-                Text(if (parent.isBlank()) stringResource(R.string.tag_categories) else tagLabel(parent),
+                Text(tagLabel(parent),
                     Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             }
         }
         Text(stringResource(R.string.tag_color_hint), Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val candidates = when {
-            selectedOnly -> chosen
-            search.isNotBlank() -> all.filter { TagPath.parse(it) != null }
-            else -> libraryTagChildren(all, parent)
-        }
-        val rootLabels = mapOf("Genre" to stringResource(R.string.file_tags_genre), "Mood" to stringResource(R.string.file_tags_mood), "Tags" to stringResource(R.string.tags_label))
-        val visible = candidates.filter { path ->
-            val parts = decodeTagSegments(path).orEmpty()
-            val label = (listOf(rootLabels[parts.firstOrNull()] ?: parts.firstOrNull().orEmpty()) + parts.drop(1)).joinToString(" ")
-            search.isBlank() || label.contains(search, true) || path.contains(search, true)
-        }
+        val visible = if (selectedOnly) chosen else libraryTagChildren(all, parent)
         val branches = remember(all) { all.flatMap { tagParents(it).dropLast(1) }.map(::tagIdentity).toSet() }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
             if (initial.size > 1) item {
                 Text(stringResource(R.string.tag_partial_hint), Modifier.padding(bottom = 8.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (!selectedOnly) item {
+                OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth().padding(top = 8.dp),
+                    label = { Text(stringResource(if (parent.isBlank()) R.string.browse_new_tag else R.string.file_tags_new_child)) }, singleLine = true,
+                    trailingIcon = { IconButton(enabled = normalizeTagSegment(newName).isNotBlank(), onClick = {
+                        val path = encodeTagSegments(decodeTagSegments(parent).orEmpty().ifEmpty { listOf(TagKind.CUSTOM.root) } + normalizeTagSegment(newName))
+                        if (TagPath.parse(path) != null) {
+                            added = (added + path).distinctBy(::tagIdentity)
+                            removed = removed.filterNot { tagIdentity(it) == tagIdentity(path) }
+                            newName = ""
+                        }
+                    }) { Icon(Icons.Default.Add, stringResource(R.string.archive_add)) } })
             }
             items(visible, key = { it }) { path ->
                 val hasChildren = tagIdentity(path) in branches || TagPath.parse(path) == null
@@ -155,37 +226,25 @@ private fun TagTreeEditor(initial: List<Set<String>>, onDismiss: () -> Unit,
                     TagColorButton(path, colors) { editingColor = path }
                     val fullLabel = tagLabel(path)
                     Column(Modifier.weight(1f).clickable {
-                        if (hasChildren && !selectedOnly && search.isBlank()) parent = path else toggle(path)
+                        if (hasChildren && !selectedOnly) parent = path else toggle(path)
                     }.padding(vertical = 12.dp).semantics { contentDescription = fullLabel }) {
                         Text(tagLeafLabel(path), style = MaterialTheme.typography.bodyLarge)
-                        if (selectedOnly || search.isNotBlank()) Text(tagLabel(encodeTagSegments(decodeTagSegments(path).orEmpty().dropLast(1))),
+                        if (selectedOnly && decodeTagSegments(path).orEmpty().size > 2) Text(tagLabel(encodeTagSegments(decodeTagSegments(path).orEmpty().dropLast(1))),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (hasChildren) IconButton(onClick = { parent = path; search = ""; selectedOnly = false }) {
+                    if (!selectedOnly) IconButton(onClick = { parent = path; selectedOnly = false }) {
                         Icon(Icons.Default.KeyboardArrowRight, stringResource(R.string.file_tags_open_branch))
                     }
                 }
             }
             if (visible.isEmpty()) item {
-                Text(stringResource(if (selectedOnly && search.isBlank()) R.string.tag_none_selected else R.string.tag_no_matches),
+                Text(stringResource(if (selectedOnly) R.string.tag_none_selected else R.string.tag_no_matches),
                     Modifier.padding(vertical = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!selectedOnly && search.isBlank() && parent.isNotBlank()) item {
-                OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth().padding(top = 8.dp),
-                    label = { Text(stringResource(R.string.file_tags_new_child)) }, singleLine = true,
-                    trailingIcon = { IconButton(enabled = normalizeTagSegment(newName).isNotBlank(), onClick = {
-                        val path = encodeTagSegments(decodeTagSegments(parent).orEmpty() + normalizeTagSegment(newName))
-                        if (TagPath.parse(path) != null) {
-                            added = (added + path).distinctBy(::tagIdentity)
-                            removed = removed.filterNot { tagIdentity(it) == tagIdentity(path) }
-                            newName = ""
-                        }
-                    }) { Icon(Icons.Default.Add, stringResource(R.string.archive_add)) } })
-            }
-            if (!selectedOnly && search.isBlank() && parent.isBlank() && recent.isNotEmpty()) item {
+            if (!selectedOnly && parent.isBlank() && recent.isNotEmpty()) item {
                 Text(stringResource(R.string.file_tags_recent), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    recent.take(6).forEach { path ->
+                    recent.map(::libraryTagPath).distinctBy(::tagIdentity).take(6).forEach { path ->
                         FilterChip(selected(path) == ToggleableState.On, { toggle(path) }, label = { Text(tagLabel(path)) },
                             leadingIcon = { TagColorDot(path, colors) })
                     }
@@ -199,9 +258,22 @@ private fun TagTreeEditor(initial: List<Set<String>>, onDismiss: () -> Unit,
             }
         }
         HorizontalDivider()
+        val chooseField = chooseFileField && added.any { TagPath.parse(it)?.kind == TagKind.CUSTOM }
+        if (chooseField) FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
+            Text(stringResource(R.string.file_tags_save_new_in), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
+            FilterChip(!saveAsGenre, { saveAsGenre = false }, label = { Text(stringResource(R.string.file_tags_tag_field)) })
+            FilterChip(saveAsGenre, { saveAsGenre = true }, label = { Text(stringResource(R.string.file_tags_genre)) })
+        }
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_label)) }
-            Button(onClick = { onSave(added, removed) }) { Text(stringResource(R.string.confirm_label)) }
+            Button(onClick = {
+                val additions = if (chooseField && saveAsGenre) added.map { path ->
+                    val tag = TagPath.parse(path)
+                    if (tag?.kind == TagKind.CUSTOM) tag.copy(kind = TagKind.GENRE).path else path
+                } else added
+                onSave(additions, removed)
+            }) { Text(stringResource(R.string.confirm_label)) }
         }
     }
 }
@@ -216,7 +288,7 @@ fun TagSettingDialog(tagType: TagType, existingTags: Set<String>, multiples: Boo
         onEmbeddingChoice(embed)
         if (embed && feedIds.isNotEmpty()) runOnIOScope {
             val ids = realm.query(Episode::class).find().filter { it.feedId in feedIds }.map { it.id }
-            MediaTagRepository.edit(ids, add = tags)
+            MediaTagRepository.edit(ids, add = tags, librarySelection = true)
         }
         onDismiss()
     }
@@ -226,7 +298,7 @@ fun TagSettingDialog(tagType: TagType, existingTags: Set<String>, multiples: Boo
         dismissButton = { TextButton(onClick = { save(embedChoice!!, false) }) { Text(stringResource(R.string.file_tags_keep_inherited)) } })
     else TagEditorDialog(onDismiss = onDismiss) {
             TagTreeEditor(listOf(existingTags), onDismiss) { added, removed ->
-                val tags = canonicalTags(existingTags.filterNot { it in removed } + added)
+                val tags = applyTagSelection(existingTags, added, removed)
                 if (tagType == TagType.Feed && prefs.inheritedTagPolicy == "ask") embedChoice = tags
                 else save(tags, tagType == TagType.Feed && prefs.inheritedTagPolicy == "embed")
             }
@@ -261,7 +333,7 @@ fun MediaTagsDialog(ids: List<Long>, onDismiss: () -> Unit) {
         } else {
             if (error) Text(stringResource(R.string.file_tags_action_failed), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
             editorState.SaveableStateProvider("editor-$refresh") {
-            TagTreeEditor(initial, onDismiss, details = {
+            TagTreeEditor(initial, onDismiss, chooseFileField = true, details = {
                 ids.forEach { id ->
                     val item = realm.query(Episode::class, "id == $0", id).first().find()
                     if (item != null) {
@@ -277,7 +349,7 @@ fun MediaTagsDialog(ids: List<Long>, onDismiss: () -> Unit) {
             }) { added, removed ->
                 saving = true; error = false
                 scope.launch {
-                    try { MediaTagRepository.edit(ids, add = added, remove = removed); onDismiss() }
+                    try { MediaTagRepository.edit(ids, add = added, remove = removed, librarySelection = true); onDismiss() }
                     catch (_: Exception) { error = true } finally { saving = false }
                 }
             }
@@ -337,8 +409,8 @@ fun FileTagSaveControls(item: Episode, onChanged: () -> Unit = {}) {
         text = { Text(stringResource(R.string.file_tags_restore_warning)) },
         confirmButton = { TextButton(onClick = { restore = false; action { MediaTagRepository.restoreOriginal(saved.key) } }) { Text(stringResource(R.string.confirm_label)) } },
         dismissButton = { TextButton(onClick = { restore = false }) { Text(stringResource(R.string.cancel_label)) } })
-    if (conflict && saved != null) TagConflictDialog(saved, { conflict = false }) { paths ->
-        conflict = false; action { MediaTagRepository.resolve(saved.key, paths, saved.external) }
+    if (conflict && saved != null) TagConflictDialog(saved, { conflict = false }) { paths, useFileMetadata ->
+        conflict = false; action { MediaTagRepository.resolve(saved.key, paths, saved.external, useFileMetadata) }
     }
     if (legacy && saved != null) LegacyTagsDialog(MediaTagRepository.values(saved.baseline), { legacy = false }) { paths ->
         legacy = false; action { MediaTagRepository.edit(listOf(item.id), replace = paths) }
@@ -346,25 +418,38 @@ fun FileTagSaveControls(item: Episode, onChanged: () -> Unit = {}) {
 }
 
 @Composable
-private fun TagConflictDialog(state: MediaTagState, onDismiss: () -> Unit, onSave: (List<String>) -> Unit) {
+private fun TagConflictDialog(state: MediaTagState, onDismiss: () -> Unit, onSave: (List<String>, Boolean) -> Unit) {
     val file = MediaTagRepository.values(state.external).paths()
     val pending = MediaTagRepository.values(state.desired).paths()
     var merge by remember { mutableStateOf(false) }
     if (merge) TagEditorDialog(onDismiss = { merge = false }) {
         TagTreeEditor(listOf((file + pending).toSet()), onDismiss = { merge = false }) { add, remove ->
-            onSave(canonicalTags((file + pending).filterNot { it in remove } + add))
+            onSave(applyTagSelection(file + pending, add, remove), false)
         }
     } else CommonPopupCard(onDismiss = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.file_tags_conflict), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.file_tags_file_values), style = MaterialTheme.typography.titleSmall)
-            file.forEach { Text(tagLabel(it)) }
-            TextButton(onClick = { onSave(file) }) { Text(stringResource(R.string.file_tags_use_file)) }
+            visibleTags(file).forEach { Text(tagLabel(it)) }
+            MetadataConflictValues(MediaTagRepository.values(state.external))
+            TextButton(onClick = { onSave(file, true) }) { Text(stringResource(R.string.file_tags_use_file)) }
             Text(stringResource(R.string.file_tags_pending_values), style = MaterialTheme.typography.titleSmall)
-            pending.forEach { Text(tagLabel(it)) }
-            TextButton(onClick = { onSave(pending) }) { Text(stringResource(R.string.file_tags_use_pending)) }
+            visibleTags(pending).forEach { Text(tagLabel(it)) }
+            MetadataConflictValues(MediaTagRepository.values(state.external).copy(metadata =
+                MediaTagRepository.values(state.external).metadata + MediaTagRepository.values(state.desired).metadata.filter { (key, value) ->
+                    value != MediaTagRepository.values(state.baseline).metadata[key]
+                }))
+            TextButton(onClick = { onSave(pending, false) }) { Text(stringResource(R.string.file_tags_use_pending)) }
             TextButton(onClick = { merge = true }) { Text(stringResource(R.string.file_tags_merge)) }
         }
+    }
+}
+
+@Composable
+private fun MetadataConflictValues(values: FileTagValues) {
+    mapOf("TITLE" to R.string.bulk_title, "ARTIST" to R.string.bulk_artist, "ALBUM" to R.string.bulk_album,
+        "ALBUMARTIST" to R.string.bulk_album_artist, "TRACKNUMBER" to R.string.bulk_track, "DISCNUMBER" to R.string.bulk_disc).forEach { (key, label) ->
+        values.metadata[key]?.let { Text(stringResource(label) + ": " + it.joinToString("; ").ifBlank { stringResource(R.string.bulk_empty) }) }
     }
 }
 
@@ -377,7 +462,7 @@ private fun LegacyTagsDialog(values: FileTagValues, onDismiss: () -> Unit, onSav
             Text(stringResource(R.string.file_tags_legacy_review), style = MaterialTheme.typography.titleLarge)
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(split, { split = it }); Text(stringResource(R.string.file_tags_split_legacy)) }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(nested, { nested = it }); Text(stringResource(R.string.file_tags_nested_legacy)) }
-            values.paths(split, nested).forEach { Text(tagLabel(it)) }
+            visibleTags(values.paths(split, nested)).forEach { Text(tagLabel(it)) }
             Button(onClick = { onSave(values.paths(split, nested)) }) { Text(stringResource(R.string.confirm_label)) }
         }
     }

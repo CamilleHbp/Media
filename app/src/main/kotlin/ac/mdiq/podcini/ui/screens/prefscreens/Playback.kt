@@ -18,10 +18,8 @@ import ac.mdiq.podcini.storage.database.upsert
 import ac.mdiq.podcini.storage.database.upsertBlk
 import ac.mdiq.podcini.storage.specs.AVQuality
 import ac.mdiq.podcini.storage.specs.VideoMode
-import ac.mdiq.podcini.ui.compose.CommonConfirmAttrib
 import ac.mdiq.podcini.ui.compose.SetAVQuality
 import ac.mdiq.podcini.ui.compose.VideoModeDialog
-import ac.mdiq.podcini.ui.compose.commonConfirms
 import ac.mdiq.podcini.utils.Logd
 import android.app.Activity
 import android.content.Intent
@@ -88,19 +86,19 @@ fun PlaybackScreen() {
     val appAttribs by appAttribsFlow!!.collectAsStateWithLifecycle()
 
     SettingsPage {
-        SettingsSection(R.string.interruptions)
-        SettingsSwitch(R.string.pref_pauseOnHeadsetDisconnect_title, R.string.pref_pauseOnDisconnect_sum, appPrefs.pauseOnHeadsetDisconnect) {
-            upsertBlk(appPrefs) { p-> p.pauseOnHeadsetDisconnect = it }
+        SettingsSection(R.string.settings_listening_progress)
+        SettingsNumber(R.string.settings_completion_percent, R.string.settings_completion_percent_summary,
+            appPrefs.completionPercent, stringResource(R.string.settings_percent_unit), min = 1, max = 100) {
+            upsertBlk(appPrefs) { p -> p.completionPercent = it }
         }
-        if (appPrefs.pauseOnHeadsetDisconnect) {
-            SettingsSwitch(R.string.pref_unpauseOnHeadsetReconnect_title, R.string.pref_unpauseOnHeadsetReconnect_sum, appPrefs.unpauseOnHeadsetReconnect) {
-                upsertBlk(appPrefs) { p-> p.unpauseOnHeadsetReconnect = it }
-            }
-            SettingsSwitch(R.string.pref_unpauseOnBluetoothReconnect_title, R.string.pref_unpauseOnBluetoothReconnect_sum, appPrefs.unpauseOnBluetoothReconnect) {
-                upsertBlk(appPrefs) { p-> p.unpauseOnBluetoothReconnect = it }
-            }
+        SettingsSwitch(R.string.pref_skip_keeps_episodes_title, R.string.pref_skip_keeps_episodes_sum, appPrefs.skipKeepsEpisode) {
+            upsertBlk(appPrefs) { p-> p.skipKeepsEpisode = it }
         }
-        SettingsSection(R.string.playback_control)
+        SettingsSwitch(R.string.pref_use_adaptive_progress_title, R.string.pref_use_adaptive_progress_sum, appPrefs.useAdaptiveProgressUpdate) {
+            upsertBlk(appPrefs) { p-> p.useAdaptiveProgressUpdate = it }
+        }
+
+        SettingsSection(R.string.settings_streaming)
         if (appAttribs.langSet.size > 1) {
             SettingsText(R.string.preferred_languages, R.string.preferred_languages_sum,
                 appAttribs.langsPreferred.joinToString(", ")) { languages ->
@@ -116,29 +114,6 @@ fun PlaybackScreen() {
 
         }
 
-        SettingsSwitch(R.string.use_ring_tone, R.string.use_ring_tone_sum, appPrefs.useRingTone) {
-            upsertBlk(appPrefs) { p-> p.useRingTone = it }
-        }
-        if (appPrefs.useRingTone) {
-            Column {
-                Text(stringResource(R.string.ui_ringtone, ringtoneName.orEmpty()), modifier = Modifier.padding(start = 16.dp))
-                SettingsAction(R.string.select_ring_tone, R.string.select_ring_tone_sum) {
-                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, context.getString(R.string.select_ring_tone))
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, selectedRingtoneUri)
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
-                    }
-                    ringtonePickerLauncher.launch(intent)
-                }
-                SettingsSwitch(R.string.disable_ring_tone_on_music, R.string.disable_ring_tone_on_music_sum, appPrefs.disableRingToneOnMusic) {
-                    upsertBlk(appPrefs) { p-> p.disableRingToneOnMusic = it }
-                }
-            }
-        }
-
-        SettingsSection(R.string.settings_streaming)
         var prefStreaming by remember { mutableStateOf(prefStreamOverDownload) }
         SettingsSwitch(R.string.pref_stream_over_download_title, R.string.pref_stream_over_download_sum, appPrefs.streamOverDownload) {
             prefStreaming = it
@@ -172,9 +147,6 @@ fun PlaybackScreen() {
                 upsertBlk(appPrefs) { p-> p.lowQualityOnMobile = it }
             }
         }
-        SettingsSwitch(R.string.pref_use_adaptive_progress_title, R.string.pref_use_adaptive_progress_sum, appPrefs.useAdaptiveProgressUpdate) {
-            upsertBlk(appPrefs) { p-> p.useAdaptiveProgressUpdate = it }
-        }
         var showVideoModeDialog by remember { mutableStateOf(false) }
         if (showVideoModeDialog) VideoModeDialog(initMode =  VideoMode.fromCode(appPrefs.videoPlaybackMode), isDemuxed = false, muxed = appPrefs.useMuxedVideo, onDismiss = { showVideoModeDialog = false }) { mode, muxed ->
             upsertBlk(appPrefs) {
@@ -182,12 +154,53 @@ fun PlaybackScreen() {
 //                it.useMuxedVideo = muxed  // not used now
             }
         }
-        SettingsAction(R.string.pref_playback_video_mode, R.string.pref_playback_video_mode_sum) { showVideoModeDialog = true }
+        SettingsAction(stringResource(R.string.pref_playback_video_mode), stringResource(R.string.pref_playback_video_mode_sum), value = stringResource(when (VideoMode.fromCode(appPrefs.videoPlaybackMode)) { VideoMode.WINDOW -> R.string.video_mode_window; VideoMode.FULL_SCREEN -> R.string.video_mode_fullscreen; VideoMode.AUDIO_ONLY -> R.string.video_mode_audio_only; else -> R.string.archive_automatic })) { showVideoModeDialog = true }
+
+        SettingsSection(R.string.lyrics_title)
+        SettingsSwitch(R.string.lyrics_automatic, R.string.lyrics_automatic_summary, !appPrefs.disableAutomaticLyrics) { enabled ->
+            upsertBlk(appPrefs) { it.disableAutomaticLyrics = !enabled }
+        }
+
+        SettingsSection(R.string.interruptions)
+        SettingsSwitch(R.string.pref_pauseOnHeadsetDisconnect_title, R.string.pref_pauseOnDisconnect_sum, appPrefs.pauseOnHeadsetDisconnect) {
+            upsertBlk(appPrefs) { p-> p.pauseOnHeadsetDisconnect = it }
+        }
+        if (appPrefs.pauseOnHeadsetDisconnect) {
+            SettingsSwitch(R.string.pref_unpauseOnHeadsetReconnect_title, R.string.pref_unpauseOnHeadsetReconnect_sum, appPrefs.unpauseOnHeadsetReconnect) {
+                upsertBlk(appPrefs) { p-> p.unpauseOnHeadsetReconnect = it }
+            }
+            SettingsSwitch(R.string.pref_unpauseOnBluetoothReconnect_title, R.string.pref_unpauseOnBluetoothReconnect_sum, appPrefs.unpauseOnBluetoothReconnect) {
+                upsertBlk(appPrefs) { p-> p.unpauseOnBluetoothReconnect = it }
+            }
+        }
+
+        SettingsSection(R.string.settings_playback_signals)
+        SettingsSwitch(R.string.use_ring_tone, R.string.use_ring_tone_sum, appPrefs.useRingTone) {
+            upsertBlk(appPrefs) { p-> p.useRingTone = it }
+        }
+        if (appPrefs.useRingTone) {
+            Column {
+                Text(stringResource(R.string.ui_ringtone, ringtoneName.orEmpty()), modifier = Modifier.padding(start = 16.dp))
+                SettingsAction(R.string.select_ring_tone, R.string.select_ring_tone_sum) {
+                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, context.getString(R.string.select_ring_tone))
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, selectedRingtoneUri)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+                    }
+                    ringtonePickerLauncher.launch(intent)
+                }
+                SettingsSwitch(R.string.disable_ring_tone_on_music, R.string.disable_ring_tone_on_music_sum, appPrefs.disableRingToneOnMusic) {
+                    upsertBlk(appPrefs) { p-> p.disableRingToneOnMusic = it }
+                }
+            }
+        }
 
         SettingsSection(R.string.reassign_hardware_buttons)
         var showHardwareForwardButtonOptions by remember { mutableStateOf(false) }
         var tempFFSelectedOption by remember(appPrefs.hardwareForwardButton) { mutableIntStateOf(appPrefs.hardwareForwardButton.toIntOrNull() ?: KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) }
-        SettingsAction(R.string.pref_hardware_forward_button_title, R.string.pref_hardware_forward_button_summary) { tempFFSelectedOption = appPrefs.hardwareForwardButton.toIntOrNull() ?: KeyEvent.KEYCODE_MEDIA_FAST_FORWARD; showHardwareForwardButtonOptions = true }
+        SettingsAction(stringResource(R.string.pref_hardware_forward_button_title), stringResource(R.string.pref_hardware_forward_button_summary), value = stringResource(PrefHardwareButton.entries.firstOrNull { it.res1 == (appPrefs.hardwareForwardButton.toIntOrNull() ?: KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) }?.res ?: R.string.archive_automatic)) { tempFFSelectedOption = appPrefs.hardwareForwardButton.toIntOrNull() ?: KeyEvent.KEYCODE_MEDIA_FAST_FORWARD; showHardwareForwardButtonOptions = true }
         if (showHardwareForwardButtonOptions) {
             AlertDialog(onDismissRequest = { showHardwareForwardButtonOptions = false },
                 title = { Text(stringResource(R.string.pref_hardware_forward_button_title), style = MaterialTheme.typography.titleLarge) },
@@ -209,7 +222,7 @@ fun PlaybackScreen() {
         }
         var showHardwarePreviousButtonOptions by remember { mutableStateOf(false) }
         var tempPRSelectedOption by remember(appPrefs.hardwarePreviousButton) { mutableIntStateOf(appPrefs.hardwarePreviousButton.toIntOrNull() ?: KeyEvent.KEYCODE_MEDIA_REWIND) }
-        SettingsAction(R.string.pref_hardware_previous_button_title, R.string.pref_hardware_previous_button_summary) { tempPRSelectedOption = appPrefs.hardwarePreviousButton.toIntOrNull() ?: KeyEvent.KEYCODE_MEDIA_REWIND; showHardwarePreviousButtonOptions = true }
+        SettingsAction(stringResource(R.string.pref_hardware_previous_button_title), stringResource(R.string.pref_hardware_previous_button_summary), value = stringResource(PrefHardwareButton.entries.firstOrNull { it.res1 == (appPrefs.hardwarePreviousButton.toIntOrNull() ?: KeyEvent.KEYCODE_MEDIA_REWIND) }?.res ?: R.string.archive_automatic)) { tempPRSelectedOption = appPrefs.hardwarePreviousButton.toIntOrNull() ?: KeyEvent.KEYCODE_MEDIA_REWIND; showHardwarePreviousButtonOptions = true }
         if (showHardwarePreviousButtonOptions) {
             AlertDialog(onDismissRequest = { showHardwarePreviousButtonOptions = false },
                 title = { Text(stringResource(R.string.pref_hardware_previous_button_title), style = MaterialTheme.typography.titleLarge) },
@@ -229,42 +242,9 @@ fun PlaybackScreen() {
                 dismissButton = { TextButton(onClick = { showHardwarePreviousButtonOptions = false }) { Text(stringResource(R.string.cancel_label)) } }
             )
         }
-        SettingsSection(R.string.settings_queue_cleanup)
-        SettingsNumber(R.string.settings_completion_percent, R.string.settings_completion_percent_summary,
-            appPrefs.completionPercent, stringResource(R.string.settings_percent_unit), min = 1, max = 100) {
-            upsertBlk(appPrefs) { p -> p.completionPercent = it }
-        }
 
-        SettingsSwitch(R.string.pref_enqueue_downloaded_title, R.string.pref_enqueue_downloaded_summary, appPrefs.enqueueDownloaded) {
-            upsertBlk(appPrefs) { p-> p.enqueueDownloaded = it }
-        }
-
-        SettingsSwitch(R.string.pref_skip_keeps_episodes_title, R.string.pref_skip_keeps_episodes_sum, appPrefs.skipKeepsEpisode) {
-            upsertBlk(appPrefs) { p-> p.skipKeepsEpisode = it }
-        }
-
-
-        SettingsSwitch(R.string.auto_delete, R.string.pref_auto_delete_sum, appPrefs.autoDelete) {
-            upsertBlk(appPrefs) { p-> p.autoDelete = it }
-        }
-        var blockAutoDeleteLocal by remember { mutableStateOf(true) }
-        SettingsSwitch(R.string.pref_auto_local_delete_title, R.string.pref_auto_local_delete_sum, appPrefs.autoDeleteLocal) {
-            if (blockAutoDeleteLocal && it) {
-                commonConfirms.add(CommonConfirmAttrib(
-                    title = "",
-                    message = context.getString(R.string.pref_auto_local_delete_dialog_body),
-                    confirmRes = R.string.yes,
-                    cancelRes = R.string.cancel_label,
-                    onConfirm = {
-                        blockAutoDeleteLocal = false
-                        upsertBlk(appPrefs) { p-> p.autoDeleteLocal = it }
-                        blockAutoDeleteLocal = true
-                    }))
-            } else if (!it) upsertBlk(appPrefs) { prefs -> prefs.autoDeleteLocal = false }
-        }
-        SettingsSwitch(R.string.pref_keeps_important_episodes_title, R.string.pref_keeps_important_episodes_sum, appPrefs.favoriteKeepsEpisode) {
-            upsertBlk(appPrefs) { p-> p.favoriteKeepsEpisode = it }
-        }
-
+        SettingsSection(R.string.ux_background_playback)
+        SettingsSwitch(R.string.pref_dont_ask_restricted, R.string.pref_dont_ask_restricted_sum, appPrefs.dont_ask_again_unrestricted_background) {
+            upsertBlk(appPrefs) { p-> p.dont_ask_again_unrestricted_background = it } }
     }
 }

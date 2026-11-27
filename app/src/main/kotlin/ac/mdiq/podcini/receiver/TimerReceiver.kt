@@ -2,7 +2,6 @@ package ac.mdiq.podcini.receiver
 
 import ac.mdiq.podcini.automation.ALARM_TYPE
 import ac.mdiq.podcini.automation.AlarmTypes
-import ac.mdiq.podcini.config.AppConfig.initialize
 import ac.mdiq.podcini.playback.PlaybackStarter
 import ac.mdiq.podcini.sourcing.AppGatewayRegistry
 import ac.mdiq.podcini.storage.database.appPrefsFlow
@@ -23,13 +22,15 @@ class TimerReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context == null) return
-        initialize()
 
         val message = intent?.getStringExtra(ALARM_TYPE) ?: "Timer Fired!"
 
         Logd(TAG) { "onReceive: message $message" }
         if (message.startsWith(AlarmTypes.PLAY_EPISODE.name)) {
+            val pending = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
+                try {
+                ac.mdiq.podcini.config.AppConfig.awaitInitialized()
                 if (appPrefsFlow!!.value.loadExternalApp)  AppGatewayRegistry.awaitReady()
                 delay(5.seconds)
                 val msgs = message.split(':')
@@ -40,6 +41,7 @@ class TimerReceiver : BroadcastReceiver() {
                 val repeat = if (msgs.size == 3) msgs[2].toBoolean() else false
 
                 withContext(Dispatchers.Main) { PlaybackStarter(episode).shouldStreamThisTime(null).setToRepeat(repeat).start(0) }
+                } finally { pending.finish() }
             }
         }
     }

@@ -1,0 +1,20 @@
+<resources>
+    <string name="browse_show_list">Show as list</string>
+    <string name="browse_show_cards">Show as cards</string>
+    <string name="browse_add_files">Add local files</string>
+    <string name="browse_import_subscriptions">Import subscriptions</string>
+    <string name="browse_save_later">Save to Listen later</string>
+    <string name="browse_drag_item">Drag to reorder %1$s</string>
+    <string name="browse_temp_playlist">Temporary playlist</string>
+    <string name="browse_saved_queue">Saved queue</string>
+    <string name="browse_save_prompt">Save your current queue?</string>
+    <string name="browse_switch_without_saving">Switch without saving</string>
+    <string name="browse_save_switch">Save and switch</string>
+    <string name="browse_queue_changed">Listening queue changed</string>
+    <string name="browse_permanent_playlist">Permanent playlist</string>
+    <string name="browse_show_earlier">Show earlier items (%1$d)</string>
+    <string name="browse_hide_earlier">Hide earlier items</string>
+    <string name="browse_first_podcast">Find a show to start your podcast library.</string>
+    <string name="browse_first_music">Choose a folder of audio files to start your music library.</string>
+    <string name="browse_switch_open">Open Media to choose how to switch queues.</string>
+</resources>

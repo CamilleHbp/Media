@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 enum class CHANNEL_ID {
     user_action,
     refreshing,
+    library_scans,
     downloading,
     //        playing,
     error,
@@ -30,6 +31,7 @@ object NotificationIds {
     const val updating_feeds = 202
     const val download_report = 203
     const val playing = 204
+    const val scanning_library = 205
 
     const val gpodnet_sync_error = 501
     const val gpodnet_sync_autherror = 502
@@ -93,6 +95,10 @@ fun createNotificationChannels(c: android.content.Context = getAppContext()) {
     val channels = listOf(
         createChannelUserAction(),
         createChannelFeedUpdate(),
+        NotificationChannelCompat.Builder(CHANNEL_ID.library_scans.name, NotificationManager.IMPORTANCE_LOW)
+            .setName(c.getString(R.string.folders_scan_channel))
+            .setDescription(c.getString(R.string.folders_scan_channel_description))
+            .setShowBadge(false).build(),
         createChannelDownloading(),
         //            createChannelPlaying(context),
         createChannelError(),

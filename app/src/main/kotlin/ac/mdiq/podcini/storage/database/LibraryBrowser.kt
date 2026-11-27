@@ -3,11 +3,11 @@ package ac.mdiq.podcini.storage.database
 import ac.mdiq.podcini.storage.model.*
 import ac.mdiq.podcini.storage.specs.Rating
 import kotlinx.serialization.encodeToString
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.first
 import ac.mdiq.podcini.storage.tags.MediaTagRepository
 import ac.mdiq.podcini.storage.tags.tagSnapshot
 import ac.mdiq.podcini.storage.tags.recordTagUndo
@@ -17,55 +17,55 @@ const val UNKNOWN_LIBRARY_CREATOR = "__podcini_unknown_creator__"
 
 data class LibraryCreator(val name: String, val roles: Set<String>, val mediaCount: Int, val podcastCount: Int)
 data class LibraryAlbum(val key: String, val title: String, val artist: String, val image: String?, val itemIds: Set<Long>)
-data class LibraryCatalogue(
-    val media: List<Episode> = emptyList(), val feeds: List<Feed> = emptyList(), val playlists: List<PlayQueue> = emptyList(),
+class LibraryCatalogue(
+    val feeds: List<Feed> = emptyList(), val playlists: List<PlayQueue> = emptyList(),
     val facets: Map<Long, LibraryMedia> = emptyMap(), val creators: List<LibraryCreator> = emptyList(),
     val albums: List<LibraryAlbum> = emptyList(), val tags: List<String> = emptyList(), val loaded: Boolean = false,
-    val failed: Boolean = false, val tagCounts: Map<String, Int> = emptyMap(),
+    val failed: Boolean = false, val reset: Boolean = false, val tagCounts: Map<String, Int> = emptyMap(), val changedIds: Set<Long> = emptySet(),
 )
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-fun libraryCatalogueFlow() = combine(realm.query(Episode::class).asFlow(), realm.query(Feed::class, "id > 1000").asFlow(),
-    realm.query(PlayQueue::class, "id != $0", LISTENING_QUEUE_ID).asFlow(), appPrefsFlow!!) { media, feeds, lists, prefs ->
-    Triple(Triple(media.list.toList(), feeds.list.toList(), lists.list.toList()), prefs.completionPercent,
-        decodeBrowsePreferences(prefs.libraryBrowsePreferences).emptyTags)
-}.mapLatest { (data, completion, tags) -> withContext(Dispatchers.Default) {
-    libraryCatalogue(data.first, data.second, data.third, completion, tags)
-} }.catch { emit(LibraryCatalogue(loaded = true, failed = true)) }
+private val catalogueRetry = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+fun retryLibraryCatalogue() { catalogueRetry.tryEmit(Unit) }
+private var catalogueScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+private var catalogueDatabase: io.github.xilinjia.krdb.Realm? = null
+private var sharedCatalogue: kotlinx.coroutines.flow.SharedFlow<LibraryCatalogue>? = null
+@Synchronized
+fun libraryCatalogueFlow(): kotlinx.coroutines.flow.SharedFlow<LibraryCatalogue> {
+    if (catalogueDatabase !== realm || sharedCatalogue == null) {
+        catalogueScope.cancel()
+        catalogueScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+        catalogueDatabase = realm
+        sharedCatalogue = incrementalLibraryCatalogue(realm,
+            appPrefsFlow!!.map { it.completionPercent to decodeBrowsePreferences(it.libraryBrowsePreferences).emptyTags })
+            .retryWhen { _, _ ->
+                emit(LibraryCatalogue(loaded = true, failed = true))
+                catalogueRetry.first()
+                true
+            }
+            .shareIn(catalogueScope, kotlinx.coroutines.flow.SharingStarted.Lazily, replay = 1)
+    }
+    return sharedCatalogue!!
+}
+
+@Synchronized
+fun closeLibraryCatalogue() {
+    catalogueScope.cancel()
+    sharedCatalogue = null
+    catalogueDatabase = null
+}
 
 fun Episode.browseMedia(completion: Int, source: Feed? = feed): LibraryMedia = LibraryMedia(
-    id, title.orEmpty(), libraryKind, (listOf(artist, albumArtist, source?.author.orEmpty()).filter { it.isNotBlank() }.toSet())
+    id, title.orEmpty(), contentKind.ifBlank {
+        if (source?.audioTypeSetting == Feed.AudioType.MUSIC) "music"
+        else if (mediaType == ac.mdiq.podcini.storage.specs.MediaType.VIDEO) "video"
+        else if (source?.isLocal == true) "audio" else "podcast"
+    }, (listOf(artist, albumArtist, source?.takeUnless { it.isLocal }?.author.orEmpty()).filter { it.isNotBlank() }.toSet())
         .ifEmpty { setOf(UNKNOWN_LIBRARY_CREATOR) },
-    libraryAlbumKey(album, albumArtist, artist), tags.toSet() + source?.tags.orEmpty(), feedId ?: 0,
-    !fileUrl.isNullOrBlank(), !isPlaybackFinished(completion), rating >= Rating.GOOD.code, duration, album,
+    libraryAlbumKey(album, albumArtist, artist), (tags + source?.tags.orEmpty()).map(::libraryTagPath).toSet(), feedId ?: 0,
+    !fileUrl.isNullOrBlank(), !isPlaybackFinished(completion), rating >= Rating.GOOD.code, duration, album, artist,
+    fromPodcastFeed = source != null && !source.isLocal && source.audioTypeSetting != Feed.AudioType.MUSIC,
 )
 
-fun libraryCatalogue(media: List<Episode>, feeds: List<Feed>, playlists: List<PlayQueue>, completion: Int,
-                     emptyTags: List<String> = emptyList()): LibraryCatalogue {
-    val sources = feeds.associateBy { it.id }
-    val facets = media.associate { it.id to it.browseMedia(completion, sources[it.feedId]) }
-    data class CreatorAccumulator(val name: String, val roles: MutableSet<String> = mutableSetOf(), var media: Int = 0, var podcasts: Int = 0)
-    val byCreator = linkedMapOf<String, CreatorAccumulator>()
-    feeds.filter { !it.isLocal }.forEach { feed -> feed.author?.takeIf { it.isNotBlank() }?.let { name ->
-        val creator = byCreator.getOrPut(libraryKey(name)) { CreatorAccumulator(name) }
-        creator.podcasts++; creator.roles.add("publisher")
-    } }
-    facets.values.forEach { item -> item.creators.distinctBy(::libraryKey).forEach { name ->
-        val creator = byCreator.getOrPut(libraryKey(name)) { CreatorAccumulator(name) }
-        creator.media++
-        if (item.kind == "music") creator.roles.add("artist") else if (creator.podcasts == 0) creator.roles.add("author")
-    } }
-    val creators = byCreator.values.map { LibraryCreator(it.name, it.roles, it.media, it.podcasts) }.sortedBy { libraryKey(it.name) }
-    val albums = media.filter { it.album.isNotBlank() }.groupBy { libraryAlbumKey(it.album, it.albumArtist, it.artist) }.map { (key, tracks) ->
-        val item = tracks.first()
-        LibraryAlbum(key, item.album, item.albumArtist.ifBlank { item.artist },
-            tracks.firstNotNullOfOrNull { it.images.firstOrNull()?.href } ?: sources[item.feedId]?.images?.firstOrNull()?.href,
-            tracks.map { it.id }.toSet())
-    }.sortedBy { libraryKey(it.title) }
-    return LibraryCatalogue(media, feeds, playlists, facets, creators, albums,
-        (media.flatMap { it.tags } + feeds.flatMap { it.tags } + playlists.flatMap { it.tags } + emptyTags + TagKind.entries.map { it.root })
-            .flatMap(::tagParents).distinctBy(::libraryKey).sortedWith(String.CASE_INSENSITIVE_ORDER), true, tagCounts = countLibraryTags(facets.values))
-}
 
 suspend fun updateLibraryPreferences(change: (LibraryBrowsePreferences) -> LibraryBrowsePreferences) {
     realm.write {
@@ -99,6 +99,10 @@ suspend fun editLibraryTag(from: String, to: String) {
             prefs.libraryBrowsePreferences = libraryJson.encodeToString(saved.copy(
                 tagColors = remapTagColors(saved.tagColors, from, to),
                 emptyTags = mapped(saved.emptyTags).toList(),
+                navigationShortcut = saved.navigationShortcut?.let { pin -> if (to.isBlank()) pin else pin.copy(destination = pin.destination.copy(
+                    tag = remapLibraryTag(pin.destination.tag, from, to).orEmpty(), filter = filter(pin.destination.filter))) },
+                navigationPins = saved.navigationPins.map { pin -> if (to.isBlank()) pin else pin.copy(destination = pin.destination.copy(
+                    tag = remapLibraryTag(pin.destination.tag, from, to).orEmpty(), filter = filter(pin.destination.filter))) },
                 pins = saved.pins.map { pin -> if (to.isBlank()) pin else pin.copy(destination = pin.destination.copy(
                     tag = remapLibraryTag(pin.destination.tag, from, to).orEmpty(), filter = filter(pin.destination.filter))) }))
         }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_settings_decrease">Decrease value</string>
+    <string name="ux_settings_increase">Increase value</string>
+    <string name="ux_settings_pins_hint">Choose which shortcuts appear in Library.</string>
+</resources>

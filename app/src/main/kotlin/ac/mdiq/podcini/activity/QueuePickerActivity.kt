@@ -1,9 +1,15 @@
 package ac.mdiq.podcini.activity
 
+import ac.mdiq.podcini.ui.compose.ArchiveChoiceDialog
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.withContext
+import ac.mdiq.podcini.utils.UserError
+
 import ac.mdiq.podcini.storage.model.displayName
 import ac.mdiq.podcini.R
 import androidx.compose.ui.res.stringResource
-import ac.mdiq.podcini.config.AppConfig.initialize
 import ac.mdiq.podcini.playback.actQueueFlow
 import ac.mdiq.podcini.receiver.PodciniWidget
 import ac.mdiq.podcini.storage.database.queuesLive
@@ -49,23 +55,23 @@ class QueuePickerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawableResource(android.R.color.transparent)
 
-        initialize()
+        ac.mdiq.podcini.config.AppConfig.whenInitialized(this) { onInitialized(savedInstanceState) }
+    }
 
-        val spinnerTexts = queuesLive.map { "${if (it.id == actQueueFlow.value.id) "> " else ""}${it.displayName} : ${ac.mdiq.podcini.storage.database.playlistItems(it).size}" }
+    private fun onInitialized(savedInstanceState: Bundle?) {
+
         setContent {
-            PodciniTheme(AppThemes.BLACK) {
-                Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                    Column(modifier = Modifier.padding(24.dp)) {
-                        Text(text = stringResource(R.string.select_queue), style = MaterialTheme.typography.headlineSmall)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(10.dp)) {
-                            var curIndex by remember { mutableIntStateOf(-1) }
-                            for (index in queuesLive.indices) {
-                                FilterChip(label = { Text(spinnerTexts[index]) }, selected = curIndex == index, border = filterChipBorder(curIndex == index),
-                                    onClick = {
-                                        curIndex = index
-                                        val queue = queuesLive[index]
-                                        lifecycleScope.launch(Dispatchers.IO) {
+            PodciniTheme {
+                var saving by remember { mutableStateOf(false) }
+                if (saving) AlertDialog(onDismissRequest = {}, title = { Text(stringResource(R.string.ux_saving)) },
+                    text = { LinearProgressIndicator(Modifier.fillMaxWidth()) }, confirmButton = {})
+                else ArchiveChoiceDialog(stringResource(R.string.select_queue), queuesLive.map { it.displayName },
+                    onDismiss = { finish() }) { index ->
+                    val queue = queuesLive[index]
+                    saving = true
+                    lifecycleScope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
                                             val episodes = ac.mdiq.podcini.storage.database.playlistItems(queue).take(40).map { it.toWidget() }
                                             val json = Json.encodeToString(episodes)
                                             val manager = GlanceAppWidgetManager(this@QueuePickerActivity)
@@ -82,11 +88,11 @@ class QueuePickerActivity : AppCompatActivity() {
                                                 }
                                             }
                                             PodciniWidget().updateAll(this@QueuePickerActivity)
-                                            finish()
-                                        }
-                                    })
                             }
-                        }
+                            finish()
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+                        } catch (e: Exception) { UserError.Save.report("QueuePickerActivity", e)
+                        } finally { saving = false }
                     }
                 }
             }

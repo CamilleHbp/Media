@@ -2,7 +2,6 @@ package ac.mdiq.podcini.receiver
 
 import ac.mdiq.podcini.utils.Logd
 import ac.mdiq.podcini.utils.Logs
-import ac.mdiq.podcini.config.AppConfig.initialize
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -17,7 +16,6 @@ import androidx.core.content.ContextCompat
  */
 class MediaButtonReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        initialize()
 
         Logd(TAG) { "onReceive Received intent: $intent Action: ${intent.action}" }
         val extras = intent.extras

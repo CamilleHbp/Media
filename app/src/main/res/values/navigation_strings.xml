@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_shortcut_title">Library shortcuts</string>
+    <string name="navigation_shortcut_hint">Long-press a Library item to save a shortcut.</string>
+    <string name="navigation_shortcut_set">Pin to Library</string>
+    <string name="navigation_shortcut_remove">Remove shortcut</string>
+    <string name="library_folder_actions">Folder actions</string>
+    <string name="navigation_shortcut_off">Off</string>
+    <string name="navigation_move_earlier">Move earlier</string>
+    <string name="navigation_move_later">Move later</string>
+    <string name="navigation_reorder_tab">Reorder %1$s tab</string>
+    <string name="logs_shares">Shares</string>
+    <string name="logs_deletions">Deletions</string>
+</resources>

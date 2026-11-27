@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bulk_select_items">Select items</string>
+    <string name="bulk_select_none">Select none</string>
+    <string name="bulk_edit_metadata">Edit metadata</string>
+    <string name="bulk_title">Title</string>
+    <string name="bulk_artist">Artist</string>
+    <string name="bulk_album">Album</string>
+    <string name="bulk_album_artist">Album artist</string>
+    <string name="bulk_track">Track number</string>
+    <string name="bulk_disc">Disc number</string>
+    <string name="bulk_metadata_hint">Choose the fields to change. Other values stay untouched.</string>
+    <string name="bulk_mixed">Multiple values</string>
+    <string name="bulk_empty">Empty</string>
+    <string name="bulk_number_error">Use a positive whole number, or leave empty to clear.</string>
+    <string name="bulk_file_hint">Saves to your library and original audio files. File status is available in Edit tags → File details.</string>
+    <string name="bulk_apply">Apply to selected items</string>
+    <string name="bulk_change">Change</string>
+    <string name="bulk_new_value">New value for selected items</string>
+    <string name="bulk_clear_hint">Leave empty to remove this value.</string>
+    <string name="bulk_selection_options">Selection options</string>
+</resources>

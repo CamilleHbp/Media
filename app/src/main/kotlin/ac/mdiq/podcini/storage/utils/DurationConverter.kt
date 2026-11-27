@@ -29,8 +29,8 @@ fun durationStringFull(duration: Int): String {
 
 fun durationStringAdapt(ms: Int): String {
     val totalSeconds = (ms / 1000).coerceAtLeast(0)
-    val hours = if (totalSeconds > 3600) totalSeconds / 3600 else 0
-    val minutes = (if (totalSeconds > 3600) (totalSeconds % 3600) else totalSeconds) / 60
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60
     return if (hours > 0) hours.toString().padStart(2, '0') + ":" + minutes.toString().padStart(2, '0') + ":" + seconds.toString().padStart(2, '0')
     else minutes.toString().padStart(2, '0') + ":" + seconds.toString().padStart(2, '0')

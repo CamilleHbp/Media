@@ -7,13 +7,11 @@ import ac.mdiq.podcini.storage.database.appAttribsFlow
 import ac.mdiq.podcini.storage.database.appPrefsFlow
 import ac.mdiq.podcini.storage.database.upsert
 import ac.mdiq.podcini.ui.compose.CommonConfirmDialog
-import ac.mdiq.podcini.ui.compose.CommonToast
+import ac.mdiq.podcini.ui.compose.ErrorSnackbarHost
 import ac.mdiq.podcini.ui.compose.LargePoster
 import ac.mdiq.podcini.ui.compose.commonConfirms
 import ac.mdiq.podcini.ui.compose.commonMessage
 import ac.mdiq.podcini.utils.Logd
-import ac.mdiq.podcini.utils.Loge
-import ac.mdiq.podcini.utils.Logt
 import ac.mdiq.podcini.utils.EventFlow
 import ac.mdiq.podcini.utils.FlowEvent
 import androidx.activity.compose.BackHandler
@@ -21,10 +19,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import ac.mdiq.podcini.ui.compose.LocalPlayerControls
+import ac.mdiq.podcini.ui.compose.rememberPlayerControlsState
 import ac.mdiq.podcini.ui.compose.ArchiveNavigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -79,8 +76,6 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,18 +108,6 @@ fun MainScreen(restoreLastScreen: Boolean = true) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val scope = rememberCoroutineScope()
-    val downloadSnackbar = remember { SnackbarHostState() }
-    val downloadDetailsLabel = stringResource(R.string.download_error_details)
-    LaunchedEffect(downloadDetailsLabel) {
-        EventFlow.events.filterIsInstance<FlowEvent.DownloadMessageEvent>().collectLatest { event ->
-            val result = downloadSnackbar.showSnackbar(event.message,
-                actionLabel = downloadDetailsLabel, withDismissAction = true)
-            if (result == SnackbarResult.ActionPerformed) {
-                psState = if (theatres.any { it.mPlayerFlow.value?.curMediaFlow?.value != null }) PSState.PartiallyExpanded else PSState.Hidden
-                navTo(DownloadLogs)
-            }
-        }
-    }
     val appPrefs by appPrefsFlow!!.collectAsStateWithLifecycle()
     val player0 by theatres[0].mPlayerFlow.collectAsStateWithLifecycle()
     val player1 by theatres[1].mPlayerFlow.collectAsStateWithLifecycle()
@@ -134,6 +117,8 @@ fun MainScreen(restoreLastScreen: Boolean = true) {
     val destinationState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val paired = LocalConfiguration.current.screenWidthDp >= 840 && hasMedia && backStack.lastOrNull() == Listen && psState != PSState.Expanded
+    val listenHeaderVisible = remember { mutableStateOf(true) }
+    val playerControls = rememberPlayerControlsState()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val drawerController = remember(drawerState) {
         object : DrawerController {
@@ -161,14 +146,15 @@ fun MainScreen(restoreLastScreen: Boolean = true) {
         if (hasMedia && psState == PSState.Hidden) psState = PSState.PartiallyExpanded
     }
 
-    CommonToast(onDismiss = {})
     if (commonConfirms.isNotEmpty()) CommonConfirmDialog(commonConfirms[0])
     if (commonMessage != null) LargePoster(commonMessage!!)
     LaunchedEffect(appPrefs.customFolderUnavailable) {
-        if (appPrefs.customFolderUnavailable) Loge(TAG, ac.mdiq.podcini.PodciniApp.Companion.getAppContext().getString(R.string.custum_folder_warning))
+        if (appPrefs.customFolderUnavailable) ac.mdiq.podcini.utils.UserError.Storage.report(TAG, ac.mdiq.podcini.PodciniApp.Companion.getAppContext().getString(R.string.custum_folder_warning))
     }
 
-    CompositionLocalProvider(LocalDrawerController provides drawerController, LocalDrawerState provides drawerState) {
+    CompositionLocalProvider(LocalDrawerController provides drawerController, LocalDrawerState provides drawerState,
+        LocalListenHeaderVisible provides listenHeaderVisible, LocalPlayerControls provides playerControls,
+        LocalPlayerInSidePane provides paired) {
         ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = drawerState.isOpen,
@@ -179,11 +165,14 @@ fun MainScreen(restoreLastScreen: Boolean = true) {
                     if (wide) ArchiveNavigation(rail = true)
                     Scaffold(
                         modifier = Modifier.weight(1f),
-                        snackbarHost = { SnackbarHost(downloadSnackbar) },
+                        snackbarHost = { if (psState != PSState.Expanded) ErrorSnackbarHost { navTo(Notifications) } },
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
                         bottomBar = {
                             Column {
-                                if (hasMedia && psState != PSState.Expanded && !paired) AVPlayerScreen()
+                                // Hand off to the compact player only after the session card scrolls away.
+                                val listening = backStack.lastOrNull() == Listen && hasMedia
+                                val hideListenPlayer = listening && listenHeaderVisible.value
+                                if (hasMedia && psState != PSState.Expanded && !paired && !hideListenPlayer) AVPlayerScreen()
                                 if (!wide) ArchiveNavigation(rail = false)
                                 else Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                             }
@@ -209,16 +198,18 @@ fun MainScreen(restoreLastScreen: Boolean = true) {
                 }
                 if (hasMedia && psState == PSState.Expanded) {
                     Surface(Modifier.fillMaxSize()) { AVPlayerScreen() }
-                    SnackbarHost(downloadSnackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+                    ErrorSnackbarHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
+                        psState = PSState.PartiallyExpanded
+                        navTo(Notifications)
+                    }
                 }
             }
         }
     }
-    BackHandler(enabled = handleBackSubScreens.isEmpty() && (drawerState.isOpen || psState == PSState.Expanded || backStack.size > 1)) {
+    BackHandler(enabled = handleBackSubScreens.isEmpty() && (drawerState.isOpen || psState == PSState.Expanded)) {
         when {
             drawerState.isOpen -> drawerController.close()
             psState == PSState.Expanded -> psState = PSState.PartiallyExpanded
-            else -> navBack()
         }
     }
 }

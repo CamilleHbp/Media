@@ -3,8 +3,6 @@ package ac.mdiq.podcini.sync
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
 import ac.mdiq.podcini.R
-import ac.mdiq.podcini.config.CHANNEL_ID
-import ac.mdiq.podcini.config.AppConfig.initialize
 import ac.mdiq.podcini.config.NotificationIds
 import ac.mdiq.podcini.shared.PodciniHttpClient.getKtorClient
 import ac.mdiq.podcini.sourcing.feed.FeedUpdater
@@ -41,10 +39,8 @@ import ac.mdiq.podcini.utils.Loge
 import ac.mdiq.podcini.utils.Logs
 import ac.mdiq.podcini.utils.MobileUpdateOptions
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import androidx.collection.ArrayMap
-import androidx.core.app.NotificationCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints.Builder
 import androidx.work.CoroutineWorker
@@ -67,7 +63,7 @@ open class SyncService(context: Context, params: WorkerParameters) : CoroutineWo
     protected val synchronizationQueueStorage = SynchronizationQueueStorage()
 
     override suspend fun doWork(): Result {
-        initialize()
+        ac.mdiq.podcini.config.AppConfig.awaitInitialized()
 
         Logd(TAG) { "doWork() called" }
         val activeSyncProvider = getActiveSyncProvider() ?: return Result.failure()
@@ -144,7 +140,7 @@ open class SyncService(context: Context, params: WorkerParameters) : CoroutineWo
                     feed.episodes.clear()
                     updateFeedFull(feed, removeUnlistedItems = false)
                     val f = feedsMap[feed.id]
-                    if (f != null) FeedUpdater(listOf(f)).start()
+                    if (f != null) FeedUpdater(listOf(f), background = true).start()
                 }
             }
 
@@ -304,33 +300,7 @@ open class SyncService(context: Context, params: WorkerParameters) : CoroutineWo
     }
 
     private fun updateErrorNotification(exception: Exception) {
-        Logd(TAG) { "Posting sync error notification" }
-        val description = ("${applicationContext.getString(R.string.gpodnetsync_error_descr)}${exception.message}")
-
-        if (!gpodnetNotificationsEnabled()) {
-            Logd(TAG) { "Skipping sync error notification because of user setting" }
-            return
-        }
-//        TODO:
-//        if (EventBus.getDefault().hasSubscriberForEvent(FlowEvent.MessageEvent::class.java)) {
-//            EventFlow.postEvent(FlowEvent.MessageEvent(description))
-//            return
-//        }
-
-        val intent = applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName)
-        val pendingIntent = PendingIntent.getActivity(applicationContext, REQUEST_CODE_SYNC_ERROR, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification = NotificationCompat.Builder(applicationContext,
-            CHANNEL_ID.sync_error.name)
-            .setContentTitle(applicationContext.getString(R.string.gpodnetsync_error_title))
-            .setContentText(description)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(description))
-            .setContentIntent(pendingIntent)
-            .setSmallIcon(R.drawable.ic_notification_sync_error)
-            .setAutoCancel(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .build()
-        val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NotificationIds.gpodnet_sync_error, notification)
+        ac.mdiq.podcini.utils.UserError.Sync.report(TAG, "Background synchronization failed", cause = exception, background = true)
     }
 
     private fun getActiveSyncProvider(): ISyncService? {

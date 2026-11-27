@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><plurals name="ux_episode_count"><item quantity="one">%d episode</item><item quantity="other">%d episodes</item></plurals></resources>

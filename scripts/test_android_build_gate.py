@@ -23,6 +23,7 @@ class BuildGateTests(unittest.TestCase):
         self.source = self.root / "app/src/main/AndroidManifest.xml"
         self.source.parent.mkdir(parents=True)
         self.source.write_text("<manifest />")
+        gate.write_json(self.root / gate.CONFIG, {"source_globs": ["app/**", "shared/**", "local.properties"]})
         self.hook_home = Path(self.temp.name) / "hooks"
         self.event = {"cwd": str(self.root), "session_id": "test", "hook_event_name": "UserPromptSubmit"}
         self.started = time.time() - 0.1
@@ -63,6 +64,7 @@ class BuildGateTests(unittest.TestCase):
         self.assertEqual(gate.project_at(self.root), self.root)
         self.assertEqual(gate.project_at(native), self.root)
         self.assertEqual(gate.gradle_directory(self.root), native)
+        gate.write_json(self.root / gate.CONFIG, {"source_globs": ["android/**", "web/**"]})
         before = gate.fingerprint(self.root)
         (self.root / "web").mkdir()
         (self.root / "web/index.html").write_text("updated web UI")
@@ -126,9 +128,15 @@ class BuildGateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing required APK variants"):
             gate.collect_apks(self.root, config, self.started)
 
-    def test_earlier_build_does_not_satisfy_rebuild_request(self):
+    def test_prompt_words_alone_do_not_arm_automatic_build(self):
         self.success()
         self.submit("Rebuild the app")
+        self.assertEqual(self.stop(), {})
+
+    def test_earlier_build_does_not_satisfy_task_edits(self):
+        self.success()
+        self.submit()
+        self.source.write_text("changed after earlier build")
         self.assertEqual(self.stop()["decision"], "block")
         self.success()
         self.assertEqual(self.stop(), {})
@@ -144,8 +152,9 @@ class BuildGateTests(unittest.TestCase):
                 self.source.write_text(prompt)
                 self.submit(prompt)
                 self.assertEqual(self.stop(), {})
-                # A subsequent explicit rebuild request reinstates the requirement.
+                # Real changes after the new task's baseline arm enforcement.
                 self.submit("Rebuild the app")
+                self.source.write_text(prompt + " changed again")
                 self.assertEqual(self.stop()["decision"], "block")
 
     def test_edit_blocks_stop_until_both_apks_current(self):
@@ -160,11 +169,79 @@ class BuildGateTests(unittest.TestCase):
         self.source.write_text("changed")
         reason = self.stop()["reason"]
         self.success()
-        self.submit(reason)
+        self.submit('<hook_prompt hook_run_id="stop:4:/tmp/hooks.json">' + reason + '</hook_prompt>')
         self.assertEqual(self.stop(), {})
+
+    def test_continuation_with_attributes_preserves_baseline_and_stops_retrying(self):
+        self.submit()
+        self.source.write_text("changed")
+        reason = self.stop()["reason"]
+        state_path = next(self.hook_home.glob("*.json"))
+        baseline = gate.read_json(state_path)["baseline"]
+        self.submit('<hook_prompt hook_run_id="stop:4:/tmp/hooks.json">' + reason + '</hook_prompt>')
+        self.assertEqual(gate.read_json(state_path)["baseline"], baseline)
+        for _ in range(3):
+            result = self.stop()
+            self.assertIs(result["continue"], False)
+            self.assertNotIn("decision", result)
+            self.assertIn("unresolved", result["systemMessage"])
+        self.assertGreater(gate.read_json(state_path)["required_after"], 0)
+        self.assertFalse((self.root / gate.STATE_DIR / "receipt.json").exists())
+
+    def test_stop_hook_active_stops_legacy_loop_without_erasing_requirement(self):
+        self.submit()
+        self.source.write_text("changed")
+        result = gate.hook(dict(self.event, hook_event_name="Stop", stop_hook_active=True), self.hook_home)
+        self.assertIs(result["continue"], False)
+        with self.assertRaises(ValueError):
+            gate.verify(self.root)
+
+    def test_plan_mode_ignores_external_edits_and_legacy_latch(self):
+        self.submit()
+        self.source.write_text("external change")
+        self.stop()
+        with patch.object(gate, "verify") as verify:
+            result = gate.hook(dict(self.event, hook_event_name="Stop", permission_mode="plan"), self.hook_home)
+            self.assertEqual(result, {})
+            verify.assert_not_called()
+
+    def test_new_user_task_resets_retry_budget_and_baseline(self):
+        self.submit()
+        self.source.write_text("first task")
+        self.assertEqual(self.stop()["decision"], "block")
+        self.assertIs(self.stop()["continue"], False)
+        self.submit("Explain the implementation")
+        self.assertEqual(self.stop(), {})
+        self.source.write_text("second task")
+        self.assertEqual(self.stop()["decision"], "block")
+
+    def test_plan_collaboration_with_default_permissions_uses_current_turn_metadata(self):
+        transcript = Path(self.temp.name) / "transcript.jsonl"
+        transcript.write_text("\n".join(json.dumps(record) for record in [
+            {"type": "turn_context", "payload": {"turn_id": "planning", "collaboration_mode": {"mode": "plan"}}},
+            {"type": "turn_context", "payload": {"turn_id": "execution", "collaboration_mode": {"mode": "default"}}},
+            {"type": "response_item", "payload": {"type": "message", "text": "Plan mode"}},
+        ]) + '\n{"partial":')
+        self.submit()
+        self.source.write_text("external change")
+        event = dict(self.event, hook_event_name="Stop", permission_mode="default", transcript_path=str(transcript))
+        with patch.object(gate, "verify", side_effect=ValueError("missing receipt")) as verify:
+            self.assertEqual({}, gate.hook(dict(event, turn_id="planning"), self.hook_home))
+            verify.assert_not_called()
+            self.assertEqual("block", gate.hook(dict(event, turn_id="execution"), self.hook_home)["decision"])
+            verify.assert_called_once()
+        self.assertFalse(gate.is_planning_turn(dict(event, turn_id="unknown")))
+        self.assertFalse(gate.is_planning_turn(dict(event, turn_id="planning", transcript_path="/missing/transcript")))
+
+    def test_plan_task_started_metadata(self):
+        transcript = Path(self.temp.name) / "transcript.jsonl"
+        transcript.write_text(json.dumps({"type": "event_msg", "payload": {
+            "type": "task_started", "turn_id": "planning", "collaboration_mode_kind": "plan"}}))
+        self.assertTrue(gate.is_planning_turn({"turn_id": "planning", "transcript_path": str(transcript)}))
 
     def test_failed_attempt_requires_explicit_blocker_and_log(self):
         self.submit("Rebuild the app")
+        self.source.write_text("changed")
         log = str(self.root / gate.STATE_DIR / "failure.log")
         Path(log).parent.mkdir(parents=True, exist_ok=True)
         Path(log).write_text("signing key unavailable")
@@ -246,6 +323,20 @@ class BuildGateTests(unittest.TestCase):
         self.assertEqual(len(hooks["UserPromptSubmit"]), 1)
         self.assertEqual((codex / "config.toml").read_text(), "# Existing trust decisions\n")
         self.assertEqual((personal / "AGENTS.md").read_text().count("## Android build completion"), 1)
+
+    def test_install_preserves_existing_scoped_and_unscoped_commands(self):
+        for suffix in (" hook", " hook --scoped"):
+            with self.subTest(suffix=suffix):
+                codex = Path(self.temp.name) / ("scoped" if "scoped" in suffix else "plain")
+                personal = codex / "personal"
+                command = 'python3 "' + str(codex / "scripts/android_build_gate.py") + '"' + suffix
+                original = {"hooks": {event: [{"hooks": [{"type": "command", "command": command}]}]
+                                      for event in ("UserPromptSubmit", "Stop")}}
+                gate.write_json(codex / "hooks.json", original)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    installer.install(codex, personal)
+                    installer.install(codex, personal)
+                self.assertEqual(gate.read_json(codex / "hooks.json"), original)
 
 
 if __name__ == "__main__":

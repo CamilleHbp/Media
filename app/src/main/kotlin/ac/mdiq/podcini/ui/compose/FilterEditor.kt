@@ -39,7 +39,7 @@ internal fun FilterEditor(
     title: String,
     subtitle: String? = null,
     activeGroups: Int,
-    previewKey: String?,
+    previewKey: Any?,
     countMatches: (suspend () -> Long)? = null,
     valid: Boolean = true,
     onReset: () -> Unit,
@@ -156,15 +156,21 @@ internal fun FilterMultiChoice(
     anyLabel: String? = null,
     anyValues: Set<String> = emptySet(),
     bulk: Boolean = false,
+    tagPicker: Boolean = false,
 ) {
-    var search by rememberSaveable { mutableStateOf("") }
-    if (options.size > 15) OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text(stringResource(R.string.filter_search_choices)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    val visible = options.filter { search.isBlank() || it.second.contains(search, ignoreCase = true) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (tagPicker) {
         if (anyLabel != null) FilterOption(anyLabel, selected == anyValues) { onSelect(anyValues) }
-        visible.forEach { (value, label) -> FilterOption(label, value in selected) { onSelect(if (value in selected) selected - value else selected + value) } }
+        FilterTagPicker(options, selected.toList()) { onSelect(it.toSet()) }
+    } else {
+        var search by rememberSaveable { mutableStateOf("") }
+        if (options.size > 15) OutlinedTextField(value = search, onValueChange = { search = it }, label = { Text(stringResource(R.string.filter_search_choices)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        val visible = options.filter { search.isBlank() || it.second.contains(search, ignoreCase = true) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (anyLabel != null) FilterOption(anyLabel, selected == anyValues) { onSelect(anyValues) }
+            visible.forEach { (value, label) -> FilterOption(label, value in selected) { onSelect(if (value in selected) selected - value else selected + value) } }
+        }
+        if (visible.isEmpty()) Text(stringResource(R.string.filter_no_options), style = MaterialTheme.typography.bodyMedium)
     }
-    if (visible.isEmpty()) Text(stringResource(R.string.filter_no_options), style = MaterialTheme.typography.bodyMedium)
     if (bulk && options.size > 2) {
         var showBulk by rememberSaveable { mutableStateOf(false) }
         TextButton(onClick = { showBulk = !showBulk }) { Text(stringResource(R.string.filter_bulk_selection)) }
