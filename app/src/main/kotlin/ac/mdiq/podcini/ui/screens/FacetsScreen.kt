@@ -20,7 +20,6 @@ import ac.mdiq.podcini.storage.database.getFeed
 import ac.mdiq.podcini.storage.database.getFeedList
 import ac.mdiq.podcini.storage.database.getHistoryAsFlow
 import ac.mdiq.podcini.storage.database.inQueueEpisodeIdSet
-import ac.mdiq.podcini.storage.database.queueToVirtual
 import ac.mdiq.podcini.storage.database.realm
 import ac.mdiq.podcini.storage.database.runOnIOScope
 import ac.mdiq.podcini.storage.database.upsert
@@ -182,7 +181,6 @@ class FacetsVM(modeName_: String): ViewModel() {
     var facetsPrefsJob: Job? by mutableStateOf(null)
     var facetsPrefs: FacetsPrefs = realm.query(FacetsPrefs::class).query("id == 0").first().find() ?: upsertBlk(FacetsPrefs()) {}
 
-    var listIdentity by mutableStateOf("")
 
     var infoBarText by mutableStateOf("")
     val filterButtonColor = mutableStateOf(Color.White)
@@ -243,25 +241,20 @@ class FacetsVM(modeName_: String): ViewModel() {
 
     private fun buildFlow(): Flow<List<Episode>> {
         Logd(TAG) { "buildFlow() called" }
-        listIdentity = "Facets.${facetsMode.name}"
         incSortConds = listOf()
         val realmFlow = when (facetsMode) {
             QuickAccess.New -> {
-                listIdentity += ".${sortOrder.name}"
                 getEpisodesAsFlow(EpisodeFilter(EpisodeFilter.States.NEW.name).add(filter), sortOrder).map { it.list }
             }
             QuickAccess.Planned -> {
-                listIdentity += ".${sortOrder.name}"
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 getEpisodesAsListFlow(EpisodeFilter(EpisodeFilter.States.SOON.name, EpisodeFilter.States.LATER.name).add(filter), sortOrder)
             }
             QuickAccess.Repeats -> {
-                listIdentity += ".${sortOrder.name}"
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 getEpisodesAsListFlow(EpisodeFilter(EpisodeFilter.States.AGAIN.name, EpisodeFilter.States.FOREVER.name).add(filter), sortOrder)
             }
             QuickAccess.Due -> {
-                listIdentity += ".${sortOrder.name}"
                 val time = nowInMillis()
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 realm.query(Episode::class).query("playState == ${EpisodeState.AGAIN.code} OR playState == ${EpisodeState.FOREVER.code}").query("repeatTime <= $time").asFlow().map { result ->
@@ -271,22 +264,18 @@ class FacetsVM(modeName_: String): ViewModel() {
                 }
             }
             QuickAccess.Liked -> {
-                listIdentity += ".${sortOrder.name}"
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 getEpisodesAsListFlow(EpisodeFilter(EpisodeFilter.States.good.name, EpisodeFilter.States.superb.name).add(filter), sortOrder)
             }
             QuickAccess.Commented -> {
-                listIdentity += ".${sortOrder.name}"
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 getEpisodesAsListFlow(EpisodeFilter(EpisodeFilter.States.has_comments.name).add(filter), sortOrder)
             }
             QuickAccess.Tagged -> {
-                listIdentity += ".${sortOrder.name}"
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 getEpisodesAsListFlow(EpisodeFilter(EpisodeFilter.States.tagged.name).add(filter), sortOrder)
             }
             QuickAccess.Timers -> {
-                listIdentity += ".${sortOrder.name}"
                 val time = nowInMillis()
                 val ids = appAttribsFlow!!.value.timetable.filter { it.triggerTime > time }.map { it.episodeId }
                 runOnIOScope { upsert(appAttribsFlow!!.value) { it.timetable.removeAll { timer -> timer.triggerTime < time } } }
@@ -298,29 +287,24 @@ class FacetsVM(modeName_: String): ViewModel() {
                 }
             }
             QuickAccess.Todos -> {
-                listIdentity += ".${sortOrder.name}"
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 getEpisodesAsListFlow(EpisodeFilter(EpisodeFilter.States.has_todos.name).add(filter), sortOrder)
             }
             QuickAccess.Recorded -> {
-                listIdentity += ".${sortOrder.name}"
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 getEpisodesAsListFlow(EpisodeFilter(EpisodeFilter.States.has_clips.name, EpisodeFilter.States.has_marks.name, andOr = "OR"), sortOrder)
             }
             QuickAccess.Captions -> {
-                listIdentity += ".${sortOrder.name}"
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 getEpisodesAsListFlow(EpisodeFilter(EpisodeFilter.States.has_captions.name), sortOrder)
             }
             QuickAccess.Transcript -> {
-                listIdentity += ".${sortOrder.name}"
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 getEpisodesAsListFlow(EpisodeFilter(EpisodeFilter.States.has_transcript.name), sortOrder)
             }
             QuickAccess.Queued -> {
                 val qstr = EpisodeFilter(EpisodeFilter.States.QUEUE.name).add(filter).queryString()
                 val ids = inQueueEpisodeIdSet()
-                listIdentity += ".${sortOrder.name}"
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 realm.query(Episode::class).query("$qstr OR id IN $0", ids).asFlow().map { result ->
                     val list = result.list.toMutableList()
@@ -329,29 +313,24 @@ class FacetsVM(modeName_: String): ViewModel() {
                 }
             }
             QuickAccess.History -> {
-                listIdentity += ".${historyStartDate}-${historyEndDate}"
                 getHistoryAsFlow(start = historyStartDate, end = historyEndDate, filter = filter).map { it.list }
             }
             QuickAccess.Archived -> {
-                listIdentity += ".${sortOrder.name}"
                 val archFeeds = getFeedList("volumeId == $ARCHIVED_VOLUME_ID")
                 val sortPair = sortPairOf(sortOrder)
                 realm.query(Episode::class).query("feedId IN $0", archFeeds.map { it.id }).sort(sortPair).asFlow().map { it.list }
             }
             QuickAccess.Frozen -> {
-                listIdentity += ".${sortOrder.name}"
                 val archFeeds = getFeedList("volumeId == $FROZEN_VOLUME_ID")
                 val sortPair = sortPairOf(sortOrder)
                 realm.query(Episode::class).query("feedId IN $0", archFeeds.map { it.id }).sort(sortPair).asFlow().map { it.list }
             }
             QuickAccess.Downloaded -> {
-                listIdentity += ".${sortOrder.name}"
                 incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                 getEpisodesAsListFlow(EpisodeFilter(EpisodeFilter.States.downloaded.name).add(filter), sortOrder)
             }
             QuickAccess.Custom -> {
                 if (facetsCustomTag.isNotBlank()) {
-                    listIdentity += ".${sortOrder.name}"
                     incSortConds = listOf(EpisodeSortOrder.FEED_TITLE_ASC, EpisodeSortOrder.FEED_TITLE_DESC, EpisodeSortOrder.FEED_SCORE_ASC, EpisodeSortOrder.FEED_SCORE_DESC, EpisodeSortOrder.FEED_SCORE_COUNT_ASC, EpisodeSortOrder.FEED_SCORE_COUNT_DESC)
                     facetsCustomQuery.query(filter.queryString()).asFlow().map { result ->
                         val list = result.list.toMutableList()
@@ -361,7 +340,6 @@ class FacetsVM(modeName_: String): ViewModel() {
                 } else facetsCustomQuery.query("id == 0").asFlow().map { it.list }
             }
             else -> {   // All or None
-                listIdentity += ".${sortOrder.name}"
                 getEpisodesAsFlow(filter, sortOrder).map { it.list }
             }
         }
@@ -596,7 +574,7 @@ fun FacetsScreen(modeName: String = "") {
             if (vm.showFeeds && feedsAssociated.isNotEmpty()) IconButton(onClick = {
                 feedIdsToUse = feedsAssociated.map { it.id }
                 navTo(Library)
-            }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_subscriptions), contentDescription = stringResource(R.string.library)) }
+            }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.ic_library_shelf), contentDescription = stringResource(R.string.library)) }
             run {
                 Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
                     IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.archive_more)) }
@@ -704,7 +682,7 @@ fun FacetsScreen(modeName: String = "") {
                         facetsMode == QuickAccess.History && historyCount > 0L -> ArchiveEmpty(R.string.archive_no_history_dates, R.string.archive_no_history_dates_body, R.string.between_dates) { showDatesFilterDialog = true }
                         else -> ArchiveEmpty(R.string.archive_empty_episode_list, R.string.archive_empty_episode_list_body, R.string.archive_browse_library) { selectPrimary(Library) }
                     }
-                } else EpisodeLazyColumn(episodes, statusRowMode = statusMode, showActionButtons = facetsMode != QuickAccess.Commented, swipeActions = swipeActions, actionButtonType = actionButtonType, lazyListState = lazyListState, actionButtonCB = { e, type -> if (type in listOf(ButtonTypes.PLAY, ButtonTypes.PLAY_LOCAL, ButtonTypes.STREAM)) queueToVirtual(e, episodes, vm.listIdentity, vm.sortOrder) })
+                } else EpisodeLazyColumn(episodes, statusRowMode = statusMode, showActionButtons = facetsMode != QuickAccess.Commented, swipeActions = swipeActions, actionButtonType = actionButtonType, lazyListState = lazyListState)
             }
         }
         if (episodeForInfo != null) EpisodeScreen(episodeForInfo!!, listFlow = vm.episodesFlow, allowOpenFeed = true)

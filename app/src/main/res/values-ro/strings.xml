@@ -38,7 +38,7 @@
     <string name="language_not_supported_by_tts">Limba nu este suportată de TTS</string>
     <string name="tts_init_failed">init TTS eșuat</string>
     <string name="episode_has_no_content">Episod nu are conținut</string>
-    <string name="unrestricted_background_permission_text">Pentru a putea juca cu succes o listă de episoade în fundal, Podcini are nevoie de Permisiunea pentru Activitate Fundală nerestricționată. Notă despre unele mărci, există setări susținute pentru aceasta, vă rugăm să vă asigurați că le setați în consecință.</string>
+    <string name="unrestricted_background_permission_text">Pentru a putea juca cu succes o listă de episoade în fundal, Sonobulle are nevoie de Permisiunea pentru Activitate Fundală nerestricționată. Notă despre unele mărci, există setări susținute pentru aceasta, vă rugăm să vă asigurați că le setați în consecință.</string>
     <string name="notification_permission_text">Începând cu Android 13, este necesară o notificare de nivel superior pentru o reîmprospătare normală și pentru redare. Este posibil să nu permiteți notificări de sub-catergories după cum doriți.</string>
     <!-- Download Statistics fragment -->
     <string name="total_size_downloaded_podcasts">Mărimea totală a episoadelor de pe acest dispozitiv</string>
@@ -186,7 +186,7 @@
     <string name="forever">Întotdeauna</string>
     <string name="ignored">Ignorat</string>
     <string name="visit_website_label">Vizitează website-ul</string>
-    <string name="delete_local_feed_warning_body">Ștergerea episoadelor înseamnă înlăturarea acestora din Podcini și eliminarea fișierelor media din memoria dispozitivului dumneavoastră. Aceste episoade nu vor putea fi descărcate din nou folosind Podcini.</string>
+    <string name="delete_local_feed_warning_body">Ștergerea episoadelor înseamnă înlăturarea acestora din Sonobulle și eliminarea fișierelor media din memoria dispozitivului dumneavoastră. Aceste episoade nu vor putea fi descărcate din nou folosind Sonobulle.</string>
     <string name="share_existing">existent</string>
     <!-- Download messages and labels -->
     <string name="download_successful">de succes</string>
@@ -230,9 +230,9 @@
     <string name="download_type_feed">Flux</string>
     <string name="download_type_media">Fișier media</string>
     <string name="null_value_podcast_error">Nu a fost furnizat niciun podcast ce ar putea fi arătat.</string>
-    <string name="no_feed_url_podcast_found_by_search">Podcastul sugerat nu are un link RSS, Podcini a găsit un podcast care s-ar putea potrivi</string>
+    <string name="no_feed_url_podcast_found_by_search">Podcastul sugerat nu are un link RSS, Sonobulle a găsit un podcast care s-ar putea potrivi</string>
     <string name="confirm_mobile_download_dialog_title">Confirmă descărcarea folosind datele mobile</string>
-    <string name="confirm_mobile_download_dialog_message">Descărcarea folosind conexiunea de date mobile este oprită. Podcini poate descărca acest episod mai târziu automat în momentul în care este disponibilă o conexiune Wi-Fi.</string>
+    <string name="confirm_mobile_download_dialog_message">Descărcarea folosind conexiunea de date mobile este oprită. Sonobulle poate descărca acest episod mai târziu automat în momentul în care este disponibilă o conexiune Wi-Fi.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">Aplicația ta VPN pretinde a fi o rețea de date mobilă(rețea contorizată). Reîmprospătarea podcasturilor folosind o conexiune de date mobile este dezactivată în setări. Dacă dorești să rezolvi această problemă re rugăm să contactezi dezvoltatorii aplicației tale VPN.</string>
     <string name="confirm_mobile_download_dialog_download_later">Descarcă mai târziu</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">Descarcă oricum</string>
@@ -241,7 +241,7 @@
     <string name="confirm_mobile_streaming_button_once">O dată</string>
     <!-- Mediaplayer messages -->
 
-    <string name="unknown_media_key">Podcini - tastă media necunoscută: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - tastă media necunoscută: %1$d</string>
     <string name="error_file_not_found">Fișierul nu a fost găsit</string>
     <!-- Queue operations -->
     <string name="lock_queue">Blochează coada</string>
@@ -283,7 +283,7 @@
     <string name="project_pref">Proiect</string>
     <string name="synchronization_pref">Sincronizare</string>
     <string name="pref_backup_on_google_title">Copie de rezervă automată OPML</string>
-    <string name="pref_backup_on_google_sum">Copie de rezervă automată a fişierelor OPML pe Google. Odată activată, după ce Podcini este dezinstalat şi reinstalat, abonamentele pot fi restaurate. Comutați această setare va reporni Podcini.</string>
+    <string name="pref_backup_on_google_sum">Copie de rezervă automată a fişierelor OPML pe Google. Odată activată, după ce Sonobulle este dezinstalat şi reinstalat, abonamentele pot fi restaurate. Comutați această setare va reporni Sonobulle.</string>
 
     <string name="import_export_pref">Importă/Exportă</string>
     <string name="pref_auto_backup_title">Backup automat</string>
@@ -320,7 +320,7 @@
     <string name="auto_delete">Șterge automat</string>
     <string name="pref_auto_local_delete_title">Ștergere automată din dosarul local</string>
     <string name="pref_auto_local_delete_sum">Include dosare locale în funcționalitatea de ștergere automată</string>
-    <string name="pref_auto_local_delete_dialog_body">Reține faptul ca pentru dosare locale această funcție va elimina episoade din Podcini și va șterge fișiere media din memoria dispozitivului folosit. Aceste fișiere nu vor mai putea fi descărcate din nou folosind Podcini. Dorești activarea duncției de ștergere automată\?</string>
+    <string name="pref_auto_local_delete_dialog_body">Reține faptul ca pentru dosare locale această funcție va elimina episoade din Sonobulle și va șterge fișiere media din memoria dispozitivului folosit. Aceste fișiere nu vor mai putea fi descărcate din nou folosind Sonobulle. Dorești activarea duncției de ștergere automată\?</string>
     <string name="pref_mark_played_removes_from_queue_title">Marchează eliminările redate din coadă</string>
     <string name="pref_mark_played_removes_from_queue_sum">Elimină episoadele din toate cozile când sunt marcate episoadele aşa cum sunt redate </string>
     <string name="pref_skip_keeps_episodes_sum">Păstrează episoade când acestea sunt sărite</string>
@@ -440,12 +440,12 @@
     <string name="pref_contribute">Contribuie</string>
     <!-- About screen -->
     <string name="about_pref">Despre</string>
-    <string name="podcini_version">Versiune Podcini</string>
+    <string name="podcini_version">Versiune Sonobulle</string>
     <string name="online_help">Pagina principală online</string>
     <string name="online_help_sum">Obține mai multe informații online</string>
     <string name="privacy_policy">Politică de confidențialitate</string>
     <string name="licenses">Licențe</string>
-    <string name="licenses_summary">Podcini folosește alte softwareuri excelente</string>
+    <string name="licenses_summary">Sonobulle folosește alte softwareuri excelente</string>
     <string name="email_sum">Raportează probleme sau face sugestii direct dezvoltatorului.</string>
     <!-- Search -->
     <string name="search_label">Caută</string>
@@ -474,8 +474,8 @@
     <string name="opml_reader_error">A apărut o eroare în timpul citirii fișierului OPML:</string>
     <string name="progress_export_label">Episoade export progres</string>
     <string name="progress_import_label">Episoade de importare progres</string>
-    <string name="progress_export_summary">Transferați istoricul episoadelor Podcini la o altă instalare de Podcini. Rețineți că acest lucru nu este necesar dacă puteți transfera DB.</string>
-    <string name="progress_import_summary">Importă istoricul episoadelor Podcini dintr-o altă instalare de Podcini. Reține că acest lucru nu este necesar dacă deja ai importat DB. </string>
+    <string name="progress_export_summary">Transferați istoricul episoadelor Sonobulle la o altă instalare de Sonobulle. Rețineți că acest lucru nu este necesar dacă puteți transfera DB.</string>
+    <string name="progress_import_summary">Importă istoricul episoadelor Sonobulle dintr-o altă instalare de Sonobulle. Reține că acest lucru nu este necesar dacă deja ai importat DB. </string>
     <string name="progress_import_warning">Importarea episoadelor de progres va înlocui tot istoricul curent de redare. Ar trebui să exportați progresul curent ca o copie de rezervă. Doriți să înlocuiți? Dacă da, în ecranul următor, alegeți . Fisierul fiu. Procesul poate dura cateva minute in functie de marime. Odata terminat, va fi afisat un pop-up cu succes sau esec.</string>
     <string name="opml_export_label">Exportă OPML</string>
     <string name="html_export_label">export HTML</string>
@@ -495,7 +495,7 @@
     <string name="import_export_error_label">Eroare exportare</string>
     <string name="export_success_title">Exportarea a reușit</string>
     <string name="successful_import_label">Importul a reușit</string>
-    <string name="import_ok">Vă rugăm să apăsa|ți OK pentru a reporni Podcini</string>
+    <string name="import_ok">Vă rugăm să apăsa|ți OK pentru a reporni Sonobulle</string>
     <string name="favorites_export_label">Exportă favorite</string>
     <string name="favorites_export_summary">Exportă favoritele salvate într-un fișier</string>
     <string name="restore_subscriptions_label">Restabilire abonamente</string>
@@ -526,7 +526,7 @@
     <string name="proceed_to_login_butLabel">Continuă spre autentificare</string>
     <string name="wifisync_explanation_message">Aceasta efectuează o sincronizare wifi între două dispozitive de tip peer. Dispozitivele ar trebui să funcționeze ca gazdă sau ca oaspete, dar nu ca același. Dispozitivul care acționează ca Gazda va avea adresa sa de IP afișată. Asigurați-vă că copiați adresa respectivă pe dispozitivul vizitator. Numărul portului poate fi schimbat după cum este necesar, dar ambele dispozitive trebuie să folosească același număr de port. Odată confirmat, acesta nu poate fi anulat. După confirmare, timpul maxim de aşteptare pentru răspuns pe oricare dispozitiv este de 2 minute.</string>
     <string name="wifisync_progress_message">Comunicarea cu partenerul</string>
-    <string name="synchronization_nextcloud_authenticate_browser">Oferă acces folosint web browserul deschis și întorcețivă la Podcini.</string>
+    <string name="synchronization_nextcloud_authenticate_browser">Oferă acces folosint web browserul deschis și întorcețivă la Sonobulle.</string>
     <string name="connect_to_peer">Conectează-te la partener</string>
     <string name="host_or_guest">Faceți-vă mai întâi o gazdă sau un oaspete</string>
     <string name="gpodnetauth_login_butLabel">Conectare</string>
@@ -595,7 +595,7 @@
     <string name="local_folder">Director local</string>
     <string name="reconnect_local_folder">Reconectează directorul local</string>
     <string name="reconnect_local_folder_warning">În cazul în care permisiunile sunt refuzate, poți sa folosești această opțiune pentru a te reconecta la exact același director. Nu selecta alt director.</string>
-    <string name="local_feed_description">Acest podcast virtual a fost creat prin adăugarea unui director la Podcini.</string>
+    <string name="local_feed_description">Acest podcast virtual a fost creat prin adăugarea unui director la Sonobulle.</string>
     <string name="unable_to_start_system_file_manager">Incapabil de a porni sistemul de management al fișierelor</string>
     <string name="downloaded_label">Descărcat</string>
     <string name="auto_downloadable_label">Descărcare automată</string>

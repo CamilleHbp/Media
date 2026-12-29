@@ -72,6 +72,8 @@ fun PlaylistScreen(id: Long) {
     }
     BackHandler(ordering) { ordering = false }
     BackHandler(episodeForInfo != null) { episodeForInfo = null }
+    val favouriteTracks = id == ac.mdiq.podcini.storage.database.FAVOURITE_TRACKS_ID
+    val favouritePodcasts = id == ac.mdiq.podcini.storage.database.FAVOURITE_PODCASTS_ID
     if (edit && playlist != null) PlaylistEditorDialog(existing = playlist) { edit = false }
     if (deleting) AlertDialog(onDismissRequest = { deleting = false }, title = { Text(stringResource(R.string.playlist_delete)) }, text = { Text(stringResource(R.string.playlist_delete_hint)) },
         confirmButton = { TextButton(onClick = {
@@ -91,7 +93,7 @@ fun PlaylistScreen(id: Long) {
                             stringResource(R.string.playlist_edit_order), Modifier.size(18.dp, 24.dp))
                     }
                 }
-                Box {
+                if (!favouriteTracks && !favouritePodcasts) Box {
                     IconButton(enabled = playlist != null, onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.archive_more)) }
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.playlist_edit)) }, onClick = { menu = false; edit = true })
@@ -108,11 +110,17 @@ fun PlaylistScreen(id: Long) {
                 } else if (ordering) {
                     playlist?.let { OrderingList(items, it) }
                 } else if (items.isEmpty()) {
-                    if (playlist?.smart == true) ArchiveEmpty(R.string.playlist_no_rule_matches, R.string.playlist_change_rules_hint,
+                    if (!playlist?.folderRootId.isNullOrBlank()) ArchiveEmpty(R.string.playlist_empty, R.string.folder_playlist_hint,
+                        R.string.folders_manage) { openLibrary(ac.mdiq.podcini.storage.model.LibraryDestination("folderManage")) }
+                    else if (favouritePodcasts) ArchiveEmpty(R.string.podcast_favourites_playlist, R.string.podcast_favourites_hint,
+                        R.string.library_podcasts) { selectPrimary(Podcasts, resetToRoot = true) }
+                    else if (favouriteTracks) ArchiveEmpty(R.string.music_favourite_tracks, R.string.music_favourite_hint,
+                        R.string.browse_tracks) { selectPrimary(Music, resetToRoot = true) }
+                    else if (playlist?.smart == true) ArchiveEmpty(R.string.playlist_no_rule_matches, R.string.playlist_change_rules_hint,
                         R.string.playlist_edit) { edit = true }
                     else ArchiveEmpty(R.string.playlist_empty, R.string.playlist_add_items_hint, R.string.archive_browse_library) { selectPrimary(Library) }
                 } else {
-                    EpisodeLazyColumn(items, curQueue = playlist, actionButtonCB = { item, _ -> replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(items), item.id, playlist?.displayName.orEmpty(), id) }, headerContent = {
+                    EpisodeLazyColumn(items, curQueue = playlist, headerContent = {
                         Column(Modifier.fillMaxWidth()) {
                             Text(pluralStringResource(R.plurals.browse_media_count, items.size, items.size),
                                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -120,8 +128,9 @@ fun PlaylistScreen(id: Long) {
                             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Button(onClick = {
                                     val first = items.firstOrNull()
-                                    if (first != null) playLibraryItem(first) { replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(items), first.id, playlist?.displayName.orEmpty(), id) }
+                                    if (first != null) playLibraryItem(first) { prepareListPlayback(items, first, playlist = playlist, appendWholeList = true) }
                                 }) { Text(stringResource(R.string.playlist_play)) }
+                                PlayRandom(items, playlist?.displayName.orEmpty(), id)
                                 TextButton(enabled = !adding, onClick = {
                                     adding = true
                                     scope.launch {
@@ -150,8 +159,8 @@ fun PlaylistScreen(id: Long) {
     }
 }
 
-fun playLibraryItem(item: Episode, before: (suspend () -> Unit)? = null) {
-    ActionButton(item, typeInit = if (item.availableLocalLocation != null) ButtonTypes.PLAY else ButtonTypes.STREAM).apply { beforePlayback = before }.onClick()
+fun playLibraryItem(item: Episode, before: (suspend (Episode) -> Unit)? = null) {
+    ActionButton(item, typeInit = ButtonTypes.PLAY).onClick(before)
 }
 
 @Composable

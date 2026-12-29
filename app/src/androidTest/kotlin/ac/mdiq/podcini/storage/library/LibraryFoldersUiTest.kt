@@ -72,15 +72,11 @@ class LibraryFoldersUiTest {
         Thread.sleep(500)
     }
 
-    @Test fun emptyMoodBrowserOpensDeviceFolders() {
+    @Test fun moodAppearsInRootTagBrowser() {
         val context = instrumentation.targetContext
         val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             waitUntil("Application initialization") { AppConfig.isInitialized.value }
-            open(LibraryDestination("tag", tag = "Mood"), "No moods yet")
-            capture("empty-mood")
-            click("Device folders")
-            waitUntil("Folder picker entry point") { find("Add folder")?.isVisibleToUser == true }
             val id = ac.mdiq.podcini.shared.getEntityId()
             try {
                 realm.writeBlocking {
@@ -88,7 +84,7 @@ class LibraryFoldersUiTest {
                         this.id = id; title = "Evening song"; contentKind = "music"; tags.add("Mood/Chill")
                     })
                 }
-                open(LibraryDestination("tag", tag = "Mood"), "Chill")
+                open(LibraryDestination("tags"), "Chill")
                 capture("populated-mood")
                 click("Chill")
                 waitUntil("Track in selected mood") { find("Evening song")?.isVisibleToUser == true }

@@ -70,7 +70,7 @@ object MediaTagRepository {
             val access = TagFileAccess(uri)
             val stat = access.stat()
             require(stat.name.substringAfterLast('.', "").lowercase() in setOf("mp3", "flac", "ogg", "oga", "opus", "m4a", "m4b", "aif", "aiff", "aifc")) { "Unsupported audio container" }
-            if (!force && old != null && old.baseline.isNotEmpty() && old.size == stat.size && old.modified == stat.modified &&
+            if (!force && waiting == null && stat.size > 0 && stat.modified > 0 && old?.episodeId == id && old.baseline.isNotEmpty() && old.size == stat.size && old.modified == stat.modified &&
                 old.generation == stat.generation && old.status == TagSaveStatus.SAVED.name) return
             val current = access.read()
             require(current.convention.isEmpty() || current.convention == "1") { "Unsupported tag path version" }
@@ -291,7 +291,27 @@ object MediaTagRepository {
         }
     }
 
-    private suspend fun save(state: MediaTagState) {
+    suspend fun embedCover(item: Episode, jpeg: ByteArray) = lock.withLock {
+        val latest = realm.query(Episode::class, "id == $0", item.id).first().find() ?: return@withLock
+        if (latest.fileUrl != item.fileUrl || latest.album != item.album || latest.artist != item.artist ||
+            latest.title != item.title || latest.hasEmbeddedPicture == true) return@withLock
+        val uri = location(item)
+        if (uri.isBlank() || theatres.any { it.mPlayerFlow.value?.curMediaFlow?.value?.let(::key) == key(item) }) return@withLock
+        val access = TagFileAccess(uri)
+        if (access.localFile?.canWrite() == false) return@withLock
+        if (access.uri.scheme == "content") {
+            val context = getAppContext()
+            val granted = context.checkUriPermission(access.uri, android.os.Process.myPid(), android.os.Process.myUid(),
+                android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            if (granted != android.content.pm.PackageManager.PERMISSION_GRANTED) return@withLock
+        }
+        if (state(item) == null) refreshLocked(item.id, false)
+        val state = state(item)?.let(::unmanaged) ?: return@withLock
+        if (state.writing || state.status != TagSaveStatus.SAVED.name) return@withLock
+        save(state, jpeg)
+    }
+
+    private suspend fun save(state: MediaTagState, jpeg: ByteArray? = null) {
         val access = TagFileAccess(state.uri)
         val current = access.read()
         val raw = encoded(current)
@@ -322,7 +342,11 @@ object MediaTagRepository {
             backup.copyTo(stage)
             // Read the copied baseline too: the source may have changed while it was being copied.
             if (encoded(NativeTagCodec.read(backup)) != raw) throw IOException("File changed during preparation")
-            NativeTagCodec.write(stage, values(state.desired))
+            if (jpeg == null) NativeTagCodec.write(stage, values(state.desired))
+            else {
+                if (values(state.desired) != current || !NativeTagCodec.addCover(stage.path, jpeg)) return
+                require(NativeTagCodec.read(stage) == current)
+            }
             java.io.RandomAccessFile(stage, "rw").use { it.fd.sync() }
             syncTagDirectory(directory)
             directory.parentFile?.let(::syncTagDirectory)
@@ -337,6 +361,9 @@ object MediaTagRepository {
             access.writeFrom(stage)
             require(access.hash() == stagedHash && access.read() == values(state.desired)) { "Written file did not pass verification" }
             complete(state, access)
+            if (jpeg != null) realm.write {
+                query(Episode::class, "id == $0", state.episodeId).first().find()?.let { if (it.fileUrl == state.uri) it.hasEmbeddedPicture = true }
+            }
             directory.deleteRecursively()
         } finally { if (!journaled) directory.deleteRecursively() }
     }

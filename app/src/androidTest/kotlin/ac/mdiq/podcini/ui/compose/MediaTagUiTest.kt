@@ -79,7 +79,7 @@ class MediaTagUiTest {
                     tags.addAll(listOf("Tags/Jazz", "Genre/Jazz", "Genre/Soul"))
                 })
             }
-            for ((name, genre) in listOf("Late night" to false, "Bebop" to true)) {
+            for ((name, kind) in listOf("Late night" to TagKind.CUSTOM, "Bebop" to TagKind.GENRE, "Calm" to TagKind.MOOD)) {
                 var closed = false
                 main { activity.setContent {
                     PodciniTheme(AppThemes.LIGHT) { MediaTagsDialog(listOf(id)) { closed = true } }
@@ -90,14 +90,15 @@ class MediaTagUiTest {
                 check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
                 click(label(ac.mdiq.podcini.R.string.archive_add))
                 waitFor(label(ac.mdiq.podcini.R.string.file_tags_save_new_in))
-                if (genre) click(label(ac.mdiq.podcini.R.string.file_tags_genre))
-                screenshot(if (genre) "song-genre-field" else "song-default-field")
+                if (kind == TagKind.MOOD) click(label(ac.mdiq.podcini.R.string.file_tags_mood))
+                if (kind == TagKind.GENRE) click(label(ac.mdiq.podcini.R.string.file_tags_genre))
+                screenshot("song-${kind.field.lowercase()}-field")
                 click(label(ac.mdiq.podcini.R.string.confirm_label))
                 val end = android.os.SystemClock.elapsedRealtime() + 10000
                 while (!closed && android.os.SystemClock.elapsedRealtime() < end) Thread.sleep(100)
                 assertTrue(closed)
                 assertTrue(realm.query(Episode::class, "id == $0", id).first().find()!!.tags.contains(
-                    TagPath(if (genre) TagKind.GENRE else TagKind.CUSTOM, listOf(name)).path))
+                    TagPath(kind, listOf(name)).path))
             }
             assertTrue(realm.query(Episode::class, "id == $0", id).first().find()!!.tags.containsAll(listOf("Genre/Jazz", "Tags/Jazz", "Genre/Soul")))
         } finally {

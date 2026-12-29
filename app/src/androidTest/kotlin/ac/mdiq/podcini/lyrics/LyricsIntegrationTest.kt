@@ -2,6 +2,7 @@ package ac.mdiq.podcini.lyrics
 
 import ac.mdiq.podcini.config.AppConfig
 import ac.mdiq.podcini.storage.database.realm
+import ac.mdiq.podcini.storage.model.libraryJson
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlin.math.abs
@@ -45,6 +46,144 @@ class LyricsIntegrationTest {
             realm.write { delete(query(RecordingLyrics::class, "episodeId IN $0", listOf(a.id,b.id)).find()) }
             sibling.delete()
             audio.delete()
+        }
+    }
+
+    @Test fun downloadedMatchIsVisibleWhileAnotherLookupHoldsTheLock() = runBlocking {
+        AppConfig.awaitInitialized()
+        val track = Recording("Night", "Artist", "Album", 180000)
+        val song = Song(-100125L, track.copy(duration = 180200), "", true)
+        val download = Lyrics("LRCLIB", track, listOf(LyricLine("First line", 1200)))
+        val locked = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        try {
+            LyricsRepository.timingEdit(song.id) {
+                it.query = libraryJson.encodeToString(track)
+                it.cache = libraryJson.encodeToString(listOf(download))
+            }
+            // The unrelated query has no persisted match and reaches its first callback inside the lock.
+            val holder = launch {
+                LyricsRepository.lookup(song, false, Recording("Different", "Someone else")) {
+                    assertNull(it.selected)
+                    locked.complete(Unit)
+                    release.await()
+                }
+            }
+            withTimeout(5000) { locked.await() }
+            val visible = CompletableDeferred<Lyrics?>()
+            val reader = async { LyricsRepository.lookup(song, true) { visible.complete(it.selected) } }
+            try {
+                assertEquals(download, withTimeout(5000) { visible.await() })
+            } finally { release.complete(Unit) }
+            holder.join()
+            assertEquals(download, reader.await().selected)
+            assertEquals(libraryJson.encodeToString(track), LyricsRepository.timingRow(song.id)!!.query)
+        } finally {
+            release.complete(Unit)
+            realm.write { delete(query(RecordingLyrics::class, "episodeId == $0", song.id).find()) }
+        }
+    }
+
+    @Test fun playbackReusesLocalLyricsWithoutOpeningTheFileAgain() = runBlocking {
+        AppConfig.awaitInitialized()
+        val audio = File.createTempFile("lyrics-replay", ".mp3", context.cacheDir)
+        val song = Song(-100126L, Recording("Night", "Artist"), audio.path, true)
+        val sidecar = File(audio.parentFile, LyricFiles(audio.path).name("lrc"))
+        try {
+            sidecar.writeText("[00:02.000]Original")
+            val original = LyricsRepository.lookup(song, online = false, refreshFiles = false).selected
+            assertEquals("Original", original!!.lines.single().text)
+            sidecar.writeText("[00:03.000]Edited")
+            assertEquals(original, LyricsRepository.lookup(song, online = false, refreshFiles = false).selected)
+            val refreshed = LyricsRepository.lookup(song, online = false).selected
+            assertEquals("Edited", refreshed!!.lines.single().text)
+            assertEquals(refreshed, LyricsRepository.lookup(song, online = false, refreshFiles = false).selected)
+            sidecar.delete()
+            assertNull(LyricsRepository.lookup(song, online = false).selected)
+            assertNull(LyricsRepository.lookup(song, online = false, refreshFiles = false).selected)
+        } finally {
+            realm.write { delete(query(RecordingLyrics::class, "episodeId == $0", song.id).find()) }
+            sidecar.delete()
+            audio.delete()
+        }
+    }
+
+    @Test fun cachedPlainDownloadAndEmbeddedTextCanUpgradeOffline() = runBlocking {
+        AppConfig.awaitInitialized()
+        val song = Song(-100128L, Recording("Night", "Artist", "Album", 180000), "", true)
+        val plain = Lyrics("embedded", song.tags, listOf(LyricLine("Opening")))
+        val timed = Lyrics("LRCLIB", song.tags.copy(duration = 181500), listOf(LyricLine("Opening", 2400)))
+        try {
+            LyricsRepository.timingEdit(song.id) {
+                it.localLyrics = libraryJson.encodeToString(plain)
+                it.localLocation = song.location
+                it.downloaded = libraryJson.encodeToString(plain.copy(source = "lyrics.ovh"))
+                it.cache = libraryJson.encodeToString(listOf(timed))
+                it.query = "3:" + libraryJson.encodeToString(song.tags)
+            }
+            val result = LyricsRepository.lookup(song, online = false, refreshFiles = false)
+            assertEquals(timed, result.selected)
+            LyricsRepository.save(song, plain)
+            assertEquals(plain, LyricsRepository.lookup(song, online = false, refreshFiles = false).selected)
+        } finally {
+            realm.write { delete(query(RecordingLyrics::class, "episodeId == $0", song.id).find()) }
+        }
+    }
+
+    @Test fun confirmedDownloadSurvivesAChangeToSearchCandidates() = runBlocking {
+        AppConfig.awaitInitialized()
+        val track = Recording("Night", "Artist", "Album", 180000)
+        val song = Song(-100127L, track.copy(duration = 180200), "", true)
+        val downloaded = Lyrics("LRCLIB", track, listOf(LyricLine("First line", 1200)))
+        val alternate = Lyrics("LRCLIB", track.copy(title = "Night Live"), listOf(LyricLine("Live intro", 4200)))
+        try {
+            LyricsRepository.timingEdit(song.id) {
+                it.downloaded = libraryJson.encodeToString(downloaded)
+                it.query = "3:" + libraryJson.encodeToString(alternate.track)
+                it.cache = libraryJson.encodeToString(listOf(alternate))
+            }
+            assertEquals(downloaded, LyricsRepository.lookup(song, online = false, refreshFiles = false).selected)
+            assertEquals(downloaded, LyricsRepository.lookup(song, online = false).selected)
+        } finally {
+            realm.write { delete(query(RecordingLyrics::class, "episodeId == $0", song.id).find()) }
+        }
+    }
+
+    @Test fun savingFinishesAfterTheReaderClosesAndFollowsTheSameFile() = runBlocking {
+        AppConfig.awaitInitialized()
+        val song = Song(-100128L, Recording("Night", "Artist", duration = 180000), "/music/night.mp3", true)
+        val reopened = song.copy(id = -100129L, location = "file:///music/night.mp3", tags = song.tags.copy(duration = 180200))
+        val otherRecording = reopened.copy(id = -100130L, tags = reopened.tags.copy(title = "Night Live"))
+        val manual = Lyrics("manual", song.tags, listOf(LyricLine("Saved offline", 1200)))
+        try {
+            val saving = launch(start = CoroutineStart.UNDISPATCHED) { LyricsRepository.save(song, manual) }
+            saving.cancelAndJoin()
+            assertEquals(manual, LyricsRepository.lookup(reopened, online = false, refreshFiles = false).selected)
+            assertNull(LyricsRepository.lookup(otherRecording, online = false, refreshFiles = false).selected)
+            LyricsRepository.reset(reopened)
+            assertNull(LyricsRepository.lookup(song, online = false, refreshFiles = false).selected)
+        } finally {
+            realm.write {
+                delete(query(RecordingLyrics::class, "episodeId IN $0", listOf(song.id, reopened.id, otherRecording.id)).find())
+            }
+        }
+    }
+
+    /** Run save and verify in separate instrumentation invocations with a process stop in between. */
+    @Test fun manualLyricsSurviveProcessRestart() = runBlocking {
+        val phase = InstrumentationRegistry.getArguments().getString("lyricsRestart")
+        assumeTrue(phase == "save" || phase == "verify")
+        AppConfig.awaitInitialized()
+        val song = Song(-100131L, Recording("Restart fixture", "Artist"), "", true)
+        val lyrics = Lyrics("manual", song.tags, listOf(LyricLine("Still here after relaunch", 1200)))
+        if (phase == "save") {
+            LyricsRepository.save(song, lyrics)
+        } else {
+            try {
+                assertEquals(lyrics, LyricsRepository.lookup(song, online = false, refreshFiles = false).selected)
+            } finally {
+                realm.write { delete(query(RecordingLyrics::class, "episodeId == $0", song.id).find()) }
+            }
         }
     }
 

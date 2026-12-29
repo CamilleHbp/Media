@@ -4,16 +4,16 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CancellationException
 
-internal data class QueueSaveChoice(val name: String?, val temporary: Boolean = true)
+internal enum class QueueSwitchChoice { ADD, REPLACE }
 internal class QueueSwitchRequest(val origin: String) {
-    val answer = CompletableDeferred<QueueSaveChoice?>()
+    val answer = CompletableDeferred<QueueSwitchChoice?>()
 }
 
 internal val queueDialogHosts = java.util.concurrent.atomic.AtomicInteger()
 internal val pendingQueueSwitch = MutableStateFlow<QueueSwitchRequest?>(null)
 
 /** Snapshot installation serializes requests. Cancelling the dialog also stops the pending playback action. */
-internal suspend fun askBeforeQueueSwitch(origin: String): QueueSaveChoice {
+internal suspend fun askBeforeQueueSwitch(origin: String): QueueSwitchChoice {
     val request = QueueSwitchRequest(origin)
     pendingQueueSwitch.value = request
     val context = ac.mdiq.podcini.PodciniApp.getAppContext()
@@ -28,7 +28,7 @@ internal suspend fun askBeforeQueueSwitch(origin: String): QueueSaveChoice {
             val action = android.app.PendingIntent.getActivity(context, 0, open, android.app.PendingIntent.FLAG_IMMUTABLE)
             val notification = androidx.core.app.NotificationCompat.Builder(context, ac.mdiq.podcini.config.CHANNEL_ID.user_action.name)
                 .setSmallIcon(ac.mdiq.podcini.R.drawable.ic_notifications)
-                .setContentTitle(context.getString(ac.mdiq.podcini.R.string.browse_save_prompt))
+                .setContentTitle(context.getString(ac.mdiq.podcini.R.string.browse_switch_prompt))
                 .setContentText(context.getString(ac.mdiq.podcini.R.string.browse_switch_open))
                 .setContentIntent(action).setAutoCancel(true).build()
             manager.notify("queue-switch", 1, notification)

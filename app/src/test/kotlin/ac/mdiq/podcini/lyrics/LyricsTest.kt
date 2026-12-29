@@ -8,6 +8,38 @@ class LyricsTest {
     private fun candidate(recording: Recording, timed: Boolean = true) =
         Lyrics("fixture", recording, listOf(LyricLine("hello", if (timed) 0 else null)))
 
+    @Test fun theCaveSelectsTheStudioTimingClosestToTheFileDuration() {
+        val album = Recording("The Cave", "Mumford & Sons", "Sigh No More", 220000)
+        fun timing(duration: Int, first: Int) = Lyrics("LRCLIB", album.copy(duration = duration),
+            listOf(LyricLine("Opening", first), LyricLine("Verse", first + 3000)))
+        val short = timing(214000, 11580)
+        val providerPick = timing(218000, 14780).copy(recordingLookup = true)
+        val longer = timing(220125, 13230)
+        val pool = listOf(providerPick, short, longer)
+        assertEquals(longer, clearMatch(album, pool))
+        assertEquals(providerPick, clearMatch(album.copy(duration = 218100), pool))
+        assertEquals(short, clearMatch(album.copy(duration = 214100), pool))
+        assertNull(clearMatch(album.copy(duration = 216000), pool))
+        assertNull(clearMatch(album, listOf(longer, timing(220200, 19000))))
+    }
+
+    @Test fun plainResultsDoNotMaskASynchronizedRecording() {
+        val plain = candidate(track, timed = false)
+        val synced = candidate(track.copy(duration = track.duration + 1600))
+        assertEquals(synced, clearMatch(track, listOf(plain, synced)))
+        assertEquals(synced, preferredLyrics(null, plain, synced))
+        assertEquals(plain, preferredLyrics(plain, null, synced))
+        assertEquals(plain, preferredLyrics(null, plain, null))
+        assertEquals(synced, preferredLyrics(null, synced, plain))
+    }
+
+    @Test fun exactProviderLookupResolvesConflictingDuplicateTranscriptions() {
+        val exact = candidate(track).copy(recordingLookup = true)
+        val other = candidate(track).copy(lines = listOf(LyricLine("hello", 5000)))
+        assertEquals(exact, clearMatch(track, listOf(other, exact)))
+        assertNull(clearMatch(track, listOf(other, exact.copy(recordingLookup = false))))
+    }
+
     @Test fun wordTimingsCannotMoveRepeatedLineCues() {
         val lines = listOf(LyricLine("Again", 1000), LyricLine("Again", 11000), LyricLine("End", 12000))
         val rich = listOf(LyricLine("Again", 10980, words = listOf(LyricWord("Again", 10980, 12500))))
@@ -113,9 +145,9 @@ class LyricsTest {
         clock.sample(10000)
         assertEquals(90000, clock.position)
         clock.sample(10050)
-        assertEquals(10050, clock.position)
-        clock.sample(10100)
-        assertEquals(10100, clock.position)
+        assertEquals(90000, clock.position)
+        clock.sample(10300)
+        assertEquals(10300, clock.position)
     }
 
     @Test fun rapidChorusFollowsTheClockAndAcceptsRealBackwardSeeks() {

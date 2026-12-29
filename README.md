@@ -1,8 +1,8 @@
-# Media
+# Sonobulle
 
 Listen to podcasts and music, watch videos, or play files you already have on your Android device. Your library keeps the collection. The queue is the running order for this listening session.
 
-[Build Media for Android](docs/BUILDING.md#build-a-release-apk) · [Use Media in Android Auto](AndroidAuto.md)
+[Build Sonobulle for Android](docs/BUILDING.md#build-a-release-apk) · [Use Sonobulle in Android Auto](AndroidAuto.md)
 
 ## Start listening
 
@@ -14,7 +14,7 @@ Listen to podcasts and music, watch videos, or play files you already have on yo
 
    <a href="docs/screenshots/episode-queue.png"><img src="docs/screenshots/episode-queue-detail.png" width="245" alt="Episode actions showing Play and Add to end of queue."></a>
 
-3. **Return to the player.** Tap the compact player to open **Now playing**. Skip back to hear a passage again, change the speed or set the sleep timer. Media remembers where you stopped.
+3. **Return to the player.** Tap the compact player to open **Now playing**. Skip back to hear a passage again, change the speed or set the sleep timer. Sonobulle remembers where you stopped.
 
    <a href="docs/screenshots/episode-player.png"><img src="docs/screenshots/episode-player-detail.png" width="245" alt="Now playing controls for skipping, pausing, playback speed and the sleep timer."></a>
 
@@ -31,8 +31,8 @@ Install a signed update over Podcini.C to keep the library and folder permission
 
 ## Project and license
 
-Media started as a fork of [Podcini.A](https://github.com/XilinJia/Podcini.A) by Xilin Jia and contributors. It is now maintained independently, with its own music and podcast views, smart playlists, nested tags and playback history.
+Sonobulle started as a fork of [Podcini.A](https://github.com/XilinJia/Podcini.A) by Xilin Jia and contributors. It is now maintained independently, with its own music and podcast views, smart playlists, nested tags and playback history.
 
 The Android update checker uses the [Apache-licensed updater 1.0.5 source](https://github.com/CamilleHbp/android-updater/tree/v1.0.5).
 
-Media uses the [GNU General Public License v3](LICENSE). Files inherited from Podcini and earlier projects retain their original copyrights. Xilin Jia and contributors hold copyright in their 2024 additions. See the [contributors](CONTRIBUTORS.md), [component licenses and permissions](Licenses_and_permissions.md), [bundled native libraries](third_party/README.md) and [privacy policy](PrivacyPolicy.md).
+Sonobulle uses the [GNU General Public License v3](LICENSE). Files inherited from Podcini and earlier projects retain their original copyrights. Xilin Jia and contributors hold copyright in their 2024 additions. See the [contributors](CONTRIBUTORS.md), [component licenses and permissions](Licenses_and_permissions.md), [bundled native libraries](third_party/README.md) and [privacy policy](PrivacyPolicy.md).

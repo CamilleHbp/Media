@@ -54,7 +54,12 @@ enum class EpisodeSortOrder(val code: Int, val res: Int, val conditional: Boolea
     RANDOM(103, R.string.random, true),
     RANDOM1(104, R.string.random, true),
     SMART_SHUFFLE_ASC(105, R.string.smart_shuffle, true),
-    SMART_SHUFFLE_DESC(106, R.string.smart_shuffle, true);
+    SMART_SHUFFLE_DESC(106, R.string.smart_shuffle, true),
+
+    ARTIST_ASC(121, R.string.browse_artist, true),
+    ARTIST_DESC(122, R.string.browse_artist, true),
+    ALBUM_ASC(123, R.string.media_album, true),
+    ALBUM_DESC(124, R.string.media_album, true);
 
     companion object {
         fun parseWithDefault(value: String, defaultValue: EpisodeSortOrder): EpisodeSortOrder {
@@ -98,6 +103,10 @@ enum class EpisodeSortOrder(val code: Int, val res: Int, val conditional: Boolea
                 when (sortOrder) {
                     EPISODE_TITLE_ASC -> itemTitle(f1).compareToNatural(itemTitle(f2))
                     EPISODE_TITLE_DESC -> itemTitle(f2).compareToNatural(itemTitle(f1))
+                    ARTIST_ASC -> libraryText(f1?.artist).compareToNatural(libraryText(f2?.artist))
+                    ARTIST_DESC -> libraryText(f2?.artist).compareToNatural(libraryText(f1?.artist))
+                    ALBUM_ASC -> libraryText(f1?.album).compareToNatural(libraryText(f2?.album))
+                    ALBUM_DESC -> libraryText(f2?.album).compareToNatural(libraryText(f1?.album))
                     DATE_ASC -> pubDate(f1).compareTo(pubDate(f2))
                     DATE_DESC -> pubDate(f2).compareTo(pubDate(f1))
                     DURATION_ASC -> duration(f1).compareTo(duration(f2))
@@ -137,6 +146,10 @@ enum class EpisodeSortOrder(val code: Int, val res: Int, val conditional: Boolea
             return when (sortOrder) {
                 EPISODE_TITLE_ASC -> Pair("title", Sort.ASCENDING)
                 EPISODE_TITLE_DESC -> Pair("title", Sort.DESCENDING)
+                ARTIST_ASC -> Pair("artist", Sort.ASCENDING)
+                ARTIST_DESC -> Pair("artist", Sort.DESCENDING)
+                ALBUM_ASC -> Pair("album", Sort.ASCENDING)
+                ALBUM_DESC -> Pair("album", Sort.DESCENDING)
                 DATE_ASC -> Pair("pubDate", Sort.ASCENDING)
                 DATE_DESC -> Pair("pubDate", Sort.DESCENDING)
                 DURATION_ASC -> Pair("duration", Sort.ASCENDING)
@@ -185,6 +198,8 @@ enum class EpisodeSortOrder(val code: Int, val res: Int, val conditional: Boolea
                 //                }
             }
         }
+
+        private fun libraryText(value: String?) = value.orEmpty().trim().lowercase()
 
         private fun pubDate(item: Episode?): Long = item?.pubDate ?: nowInMillis()
 

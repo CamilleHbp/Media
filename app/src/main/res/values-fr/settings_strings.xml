@@ -18,7 +18,7 @@
     <string name="settings_choose_file">Choisir un fichier</string>
     <string name="settings_app_information">Informations sur l’application</string>
     <string name="settings_copy_version">Appuyez pour copier les informations de version.</string>
-    <string name="settings_privacy_summary">Consulter la politique de gestion de vos données de Médias.</string>
+    <string name="settings_privacy_summary">Consulter la politique de gestion de vos données de Sonobulle.</string>
     <string name="settings_help_feedback">Aide et commentaires</string>
     <string name="settings_android_notifications">Notifications Android</string>
     <string name="settings_manage_notifications">Gérer les notifications</string>
@@ -28,7 +28,7 @@
     <string name="settings_theme">Thème</string>
     <string name="settings_navigation">Navigation</string>
     <string name="settings_diagnostics">Messages et rappels</string>
-    <string name="settings_receive_summary">Se connecter à un autre appareil Médias sur le même réseau.</string>
+    <string name="settings_receive_summary">Se connecter à un autre appareil Sonobulle sur le même réseau.</string>
     <string name="settings_backup_summary">Créer ou restaurer des sauvegardes, importer et exporter vos données</string>
     <string name="settings_license_credit">Par %1$s · %2$s</string>
     <string name="settings_external_sources">Sources externes</string>
@@ -44,12 +44,12 @@
     <string name="settings_silent">Silencieux</string>
     <string name="settings_proxy_none">Aucun proxy</string>
     <string name="settings_report_issue">Signaler un problème</string>
-    <string name="settings_report_issue_summary">Ouvrir le suivi des problèmes de Médias.</string>
+    <string name="settings_report_issue_summary">Ouvrir le suivi des problèmes de Sonobulle.</string>
     <string name="settings_upstream_project">Projet Podcini.A d’origine</string>
     <string name="settings_upstream_summary">Consulter le projet d’origine et ses contributeurs.</string>
-    <string name="settings_upstream_attribution">Médias est une version dérivée indépendante de Podcini.A. Merci aux développeurs et contributeurs du projet d’origine.</string>
+    <string name="settings_upstream_attribution">Sonobulle est une version dérivée indépendante de Podcini.A. Merci aux développeurs et contributeurs du projet d’origine.</string>
     <string name="settings_open_source">Logiciel libre</string>
-    <string name="settings_licenses_intro">Consulter la licence et les crédits de Médias et des bibliothèques utilisées.</string>
+    <string name="settings_licenses_intro">Consulter la licence et les crédits de Sonobulle et des bibliothèques utilisées.</string>
     <string name="settings_app_license">Licence de l’application</string>
     <string name="settings_app_license_summary">Lire la licence du projet sur GitHub.</string>
     <string name="settings_library_licenses">Licences des bibliothèques</string>

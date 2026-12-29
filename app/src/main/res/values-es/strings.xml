@@ -38,7 +38,7 @@
     <string name="language_not_supported_by_tts">El idioma no está soportado por TTS</string>
     <string name="tts_init_failed">TTS init falló</string>
     <string name="episode_has_no_content">El episodio no tiene contenido</string>
-    <string name="unrestricted_background_permission_text">Para poder reproducir con éxito una lista de episodios en segundo plano, Podcini necesita Permiso para Actividades en segundo plano sin restricciones. Tenga en cuenta en algunas marcas, hay ajustes sustomizados para esto, por favor asegúrese de establecerlas en consecuencia.</string>
+    <string name="unrestricted_background_permission_text">Para poder reproducir con éxito una lista de episodios en segundo plano, Sonobulle necesita Permiso para Actividades en segundo plano sin restricciones. Tenga en cuenta en algunas marcas, hay ajustes sustomizados para esto, por favor asegúrese de establecerlas en consecuencia.</string>
     <string name="notification_permission_text">Desde Android 13, se necesita una notificación de nivel superior para la
         actualización y reproducción normales. Puede no permitir notificaciones de subcategorías si lo desea.
     </string>
@@ -187,7 +187,7 @@
     <string name="forever">Para siempre</string>
     <string name="ignored">Ignorado</string>
     <string name="visit_website_label">Visitar el sitio web</string>
-    <string name="delete_local_feed_warning_body">La acción borra el episodio de Podcini y borra los archivos de medios del almacenamiento. No se puede descargar de nuevo mediante Podcini.</string>
+    <string name="delete_local_feed_warning_body">La acción borra el episodio de Sonobulle y borra los archivos de medios del almacenamiento. No se puede descargar de nuevo mediante Sonobulle.</string>
     <string name="share_existing">existente</string>
     <!-- Download messages and labels -->
     <string name="download_successful">exitosa</string>
@@ -230,9 +230,9 @@
     <string name="download_type_feed">Canal</string>
     <string name="download_type_media">Archivo multimedia</string>
     <string name="null_value_podcast_error">No se proporcionó ningún pódcast que pudiera mostrarse.</string>
-    <string name="no_feed_url_podcast_found_by_search">El podcast sugerido no tenía un enlace RSS, Podcini encontró un pódcast que podría coincidir</string>
+    <string name="no_feed_url_podcast_found_by_search">El podcast sugerido no tenía un enlace RSS, Sonobulle encontró un pódcast que podría coincidir</string>
     <string name="confirm_mobile_download_dialog_title">Confirmar descarga vía datos móviles</string>
-    <string name="confirm_mobile_download_dialog_message">Se desactivaron las descargas por conexión de datos móvil en la configuración. Podcini podrá descargar el episodio automáticamente cuando haya conexión Wi-Fi.</string>
+    <string name="confirm_mobile_download_dialog_message">Se desactivaron las descargas por conexión de datos móvil en la configuración. Sonobulle podrá descargar el episodio automáticamente cuando haya conexión Wi-Fi.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">Tu VPN simula ser una red móvil (conexión medida). La descarga de podcasts sobre conexiones de datos está deshabilitada en los ajustes. Si quieres solucionar el problema, contacta con los creadores de tu aplicación VPN.</string>
     <string name="confirm_mobile_download_dialog_download_later">Descargar más tarde</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">Descargar de todos modos</string>
@@ -241,7 +241,7 @@
     <string name="confirm_mobile_streaming_button_once">Una vez</string>
     <!-- Mediaplayer messages -->
 
-    <string name="unknown_media_key">Podcini - Tecla multimedia desconocida: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - Tecla multimedia desconocida: %1$d</string>
     <string name="error_file_not_found">Archivo no encontrado</string>
     <!-- Queue operations -->
     <string name="lock_queue">Bloquear cola</string>
@@ -283,7 +283,7 @@
     <string name="project_pref">Proyecto</string>
     <string name="synchronization_pref">Sincronización</string>
     <string name="pref_backup_on_google_title">Auto copia de seguridad de OPML</string>
-    <string name="pref_backup_on_google_sum">Copia de seguridad automática de archivos OPML en Google. Una vez activada, después de que Podcini esté desinstalado y reinstalado, las suscripciones pueden ser restauradas. Cambiar esta configuración reiniciará Podcini.</string>
+    <string name="pref_backup_on_google_sum">Copia de seguridad automática de archivos OPML en Google. Una vez activada, después de que Sonobulle esté desinstalado y reinstalado, las suscripciones pueden ser restauradas. Cambiar esta configuración reiniciará Sonobulle.</string>
 
     <string name="import_export_pref">Importar/Exportar</string>
     <string name="pref_auto_backup_title">Auto respaldo</string>
@@ -320,7 +320,7 @@
     <string name="auto_delete">Eliminar automáticamente</string>
     <string name="pref_auto_local_delete_title">Autoborrar en local</string>
     <string name="pref_auto_local_delete_sum">Incluir carpetas locales en la funcionalidad de autoborrado</string>
-    <string name="pref_auto_local_delete_dialog_body">Tenga en cuenta que en las carpetas locales los episodios serán borrados de AtennaPod y eliminará los archivos multimedia del almacenamiento de su dispositivo. Por tanto, no pueden ser descargados de nuevo a través de Podcini. ¿Quiere activar el autoborrado\?</string>
+    <string name="pref_auto_local_delete_dialog_body">Tenga en cuenta que en las carpetas locales los episodios serán borrados de AtennaPod y eliminará los archivos multimedia del almacenamiento de su dispositivo. Por tanto, no pueden ser descargados de nuevo a través de Sonobulle. ¿Quiere activar el autoborrado\?</string>
     <string name="pref_mark_played_removes_from_queue_title">Marcar como eliminados de la cola</string>
     <string name="pref_mark_played_removes_from_queue_sum">Elimina los episodios de todas las colas cuando están marcando episodios como reproducidos </string>
     <string name="pref_skip_keeps_episodes_sum">Conservar los episodios cuando son saltados</string>
@@ -431,7 +431,7 @@
     <string name="pref_select_properties">Seleccionar propiedades</string>
     <string name="pref_import_media_files_later">Los archivos multimedia sólo se pueden importar después de importar la base de datos.</string>
     <string name="pref_default_page">Página por defecto</string>
-    <string name="pref_default_page_sum">La pantalla que se abre al iniciar Podcini</string>
+    <string name="pref_default_page_sum">La pantalla que se abre al iniciar Sonobulle</string>
     <string name="pref_back_button_opens_drawer">El botón atrás abre el cajón</string>
     <string name="pref_back_button_opens_drawer_summary">Al pulsar el botón atrás en la página por defecto, se abre el cajón de navegación</string>
 
@@ -440,12 +440,12 @@
     <string name="pref_contribute">Contribuir</string>
     <!-- About screen -->
     <string name="about_pref">Acerca de</string>
-    <string name="podcini_version">Versión de Podcini</string>
+    <string name="podcini_version">Versión de Sonobulle</string>
     <string name="online_help">Página de inicio online</string>
     <string name="online_help_sum">Obtener más información en línea</string>
     <string name="privacy_policy">Política de privacidad</string>
     <string name="licenses">Licencias</string>
-    <string name="licenses_summary">Podcini usa otros software estupendos</string>
+    <string name="licenses_summary">Sonobulle usa otros software estupendos</string>
     <string name="email_sum">Reportar problemas o hacer sugerencias directamente al desarrollador.</string>
     <!-- Search -->
     <string name="search_label">Buscar</string>
@@ -474,8 +474,8 @@
     <string name="opml_reader_error">Error al leer el documento OPML:</string>
     <string name="progress_export_label">Exportación de episodios de progreso</string>
     <string name="progress_import_label">Importación de progreso de episodios</string>
-    <string name="progress_export_summary">Transfiere el historial de episodios de Podcini a una instalación diferente de Podcini. Tenga en cuenta que esto no es necesario si puede transferir la DB.</string>
-    <string name="progress_import_summary">Importa el historial de episodios de Podcini desde otra instalación de Podcini. Ten en cuenta que esto no es necesario si ya importaste la DB. </string>
+    <string name="progress_export_summary">Transfiere el historial de episodios de Sonobulle a una instalación diferente de Sonobulle. Tenga en cuenta que esto no es necesario si puede transferir la DB.</string>
+    <string name="progress_import_summary">Importa el historial de episodios de Sonobulle desde otra instalación de Sonobulle. Ten en cuenta que esto no es necesario si ya importaste la DB. </string>
     <string name="progress_import_warning">La importación del progreso de los episodios reemplazará todo tu historial de reproducción actual. Debe exportar su progreso actual como una copia de seguridad. ¿Desea reemplazar\? Si es así, en la siguiente pantalla, seleccione el deseado. el archivo de los hijos. El proceso puede tardar un par de minutos dependiendo del tamaño. Una vez completado, se mostrará una ventana emergente de éxito o fallo.</string>
     <string name="opml_export_label">Exportar a OPML</string>
     <string name="html_export_label">Exportar a HTML</string>
@@ -495,7 +495,7 @@
     <string name="import_export_error_label">Error en la exportación</string>
     <string name="export_success_title">Exportación exitosa</string>
     <string name="successful_import_label">Importación exitosa</string>
-    <string name="import_ok">Pulse OK para reiniciar Podcini</string>
+    <string name="import_ok">Pulse OK para reiniciar Sonobulle</string>
     <string name="favorites_export_label">Exportar favoritos</string>
     <string name="favorites_export_summary">Se exportaron los favoritos al archivo</string>
     <string name="restore_subscriptions_label">Restaurar suscripciones</string>
@@ -526,7 +526,7 @@
     <string name="proceed_to_login_butLabel">Proceder con el login</string>
     <string name="wifisync_explanation_message">Esto realiza la sincronización wifi entre dos dispositivos pares. Los dispositivos deben actuar como Host o Invitado, pero no como los mismos. El dispositivo que actúa como Host haría que se muestre su dirección IP. Asegúrese de copiar esa dirección en el dispositivo invitado. El número de puerto puede cambiarse según sea necesario, pero ambos dispositivos deben usar el mismo número de puerto. Una vez confirmado, no se puede cancelar. Después de confirmar, el tiempo máximo de espera para la respuesta en cualquiera de los dispositivos es de 2 minutos.</string>
     <string name="wifisync_progress_message">Comunicando con un par</string>
-    <string name="synchronization_nextcloud_authenticate_browser">Permitir el acceso utilizando el navegador web abierto y volver a Podcini.</string>
+    <string name="synchronization_nextcloud_authenticate_browser">Permitir el acceso utilizando el navegador web abierto y volver a Sonobulle.</string>
     <string name="connect_to_peer">Conectar al par</string>
     <string name="host_or_guest">Hazte Anfitrión o Huésped primero</string>
     <string name="gpodnetauth_login_butLabel">Iniciar sesión</string>
@@ -595,7 +595,7 @@
     <string name="local_folder">Carpeta local</string>
     <string name="reconnect_local_folder">Re-conectar carpeta local</string>
     <string name="reconnect_local_folder_warning">En caso de falta de permisos, puedes usar esto para re-conectar la misma carpeta. No selecciones otra carpeta.</string>
-    <string name="local_feed_description">Este podcast virtual fue creado añadiendo una carpeta a Podcini.</string>
+    <string name="local_feed_description">Este podcast virtual fue creado añadiendo una carpeta a Sonobulle.</string>
     <string name="unable_to_start_system_file_manager">No se puede iniciar el administrador de archivos del sistema</string>
     <string name="downloaded_label">Descargados</string>
     <string name="auto_downloadable_label">Auto descargable</string>

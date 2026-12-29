@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.*
 @OptIn(ExperimentalCoroutinesApi::class)
 fun RealmQuery<Episode>.orderedFlow(order: EpisodeSortOrder, albumOrder: Boolean = false,
     database: io.github.xilinjia.krdb.Realm = ac.mdiq.podcini.storage.database.realm,
-    observePosition: Boolean = false, predicate: ((Episode) -> Boolean)? = null): Flow<List<Episode>> = flow {
+    observePosition: Boolean = false, music: Boolean = false, predicate: ((Episode) -> Boolean)? = null): Flow<List<Episode>> = flow {
     val keys = episodeObservationKeys(order) + if (observePosition) listOf("position") else emptyList()
     if (predicate == null && !albumOrder && order in databaseSorts) {
         val sort = EpisodeSortOrder.sortPairOf(order)
@@ -23,7 +23,7 @@ fun RealmQuery<Episode>.orderedFlow(order: EpisodeSortOrder, albumOrder: Boolean
     if (order.name.startsWith("FEED_")) {
         emitAll(combine(asFlow(keys), database.query(ac.mdiq.podcini.storage.model.Feed::class)
             .asFlow(listOf("eigenTitle", "customTitle", "score", "scoreCount"))) { episodes, feeds -> episodes.list to feeds.list }
-            .mapLatest { (episodes, feeds) -> orderedEpisodes(episodes, order, albumOrder, sources = feeds.associateBy { it.id }, predicate = predicate ?: { true }) })
+            .mapLatest { (episodes, feeds) -> orderedEpisodes(episodes, order, albumOrder, sources = feeds.associateBy { it.id }, music = music, predicate = predicate ?: { true }) })
         return@flow
     }
     var previous: OrderedEpisodes? = null
@@ -33,7 +33,7 @@ fun RealmQuery<Episode>.orderedFlow(order: EpisodeSortOrder, albumOrder: Boolean
         previous = null
         val sameOrder = old != null && change is UpdatedResults && change.insertions.isEmpty() && change.deletions.isEmpty() &&
             change.changes.all { i -> (predicate == null || predicate(old.source[i]) == predicate(change.list[i])) && old.source[i].id == change.list[i].id && orderKey(old.source[i], order, albumOrder) == orderKey(change.list[i], order, albumOrder) }
-        val result = if (sameOrder) old!!.withSource(change.list) else orderedEpisodes(change.list, order, albumOrder, predicate = predicate ?: { true })
+        val result = if (sameOrder) old!!.withSource(change.list) else orderedEpisodes(change.list, order, albumOrder, music = music, predicate = predicate ?: { true })
         previous = result
         result
     })

@@ -27,6 +27,7 @@ class AppPrefs: RealmObject {
 
     var useDynamicThemes: Boolean = false
     var tintedColors: Boolean = false
+    var hideMediaCovers: Boolean = false
     var useEpisodeCover: Boolean = false
     var showSkip: Boolean = true
     var showDownloadReport: Boolean = true
@@ -154,6 +155,7 @@ class AppPrefs: RealmObject {
         if (themeBlack != other.themeBlack) return false
         if (useDynamicThemes != other.useDynamicThemes) return false
         if (tintedColors != other.tintedColors) return false
+        if (hideMediaCovers != other.hideMediaCovers) return false
         if (useEpisodeCover != other.useEpisodeCover) return false
         if (showSkip != other.showSkip) return false
         if (showDownloadReport != other.showDownloadReport) return false
@@ -240,6 +242,7 @@ class AppPrefs: RealmObject {
         result = 31 * result + themeBlack.hashCode()
         result = 31 * result + useDynamicThemes.hashCode()
         result = 31 * result + tintedColors.hashCode()
+        result = 31 * result + hideMediaCovers.hashCode()
         result = 31 * result + useEpisodeCover.hashCode()
         result = 31 * result + showSkip.hashCode()
         result = 31 * result + showDownloadReport.hashCode()

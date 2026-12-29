@@ -555,7 +555,7 @@ private fun FeedSettingsContent(onChoosePodcasts: () -> Unit) {
                                 val isPlaying = theatres[0].mPlayerFlow.value?.isPlaying
                                 if (media?.feedId in feedsToSet.map { it.id }) withContext(Dispatchers.Main) {
                                     forcePlaybackReset = true
-                                    if (isPlaying == true) PlaybackStarter(media!!).shouldStreamThisTime(null).start()
+                                    if (isPlaying == true) PlaybackStarter(media!!).start()
                                     theatres[0].mPlayerFlow.value?.playingVideoFlow?.value = mode != VideoMode.AUDIO_ONLY
                                 }
                             }
@@ -593,7 +593,7 @@ private fun FeedSettingsContent(onChoosePodcasts: () -> Unit) {
                             val isPlaying = theatres[0].mPlayerFlow.value?.isPlaying
                             if (media?.feedId in feedsToSet.map { it.id }) withContext(Dispatchers.Main) {
                                 forcePlaybackReset = true
-                                if (isPlaying == true) PlaybackStarter(media!!).shouldStreamThisTime(null).start()
+                                if (isPlaying == true) PlaybackStarter(media!!).start()
                             }
                         }
                     }
@@ -627,7 +627,7 @@ private fun FeedSettingsContent(onChoosePodcasts: () -> Unit) {
                                 val isPlaying = theatres[0].mPlayerFlow.value?.isPlaying
                                 if (media?.feedId in feedsToSet.map { it.id }) withContext(Dispatchers.Main) {
                                     forcePlaybackReset = true
-                                    if (isPlaying == true) PlaybackStarter(media!!).shouldStreamThisTime(null).start()
+                                    if (isPlaying == true) PlaybackStarter(media!!).start()
                                 }
                             }
                         }

@@ -62,5 +62,12 @@ fun ErrorSnackbarHost(modifier: Modifier = Modifier, onOpenNotifications: () -> 
             }
         }
     }
+    LaunchedEffect(lifecycle, context) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            ac.mdiq.podcini.storage.database.queueAppendNotices.collectLatest {
+                host.showSnackbar(context.getString(R.string.playlist_queue_added))
+            }
+        }
+    }
     SnackbarHost(hostState = host, modifier = modifier)
 }

@@ -57,7 +57,7 @@
     <string name="diagnostics_intro">Partagez les journaux pour aider le développeur à comprendre un problème.</string>
     <string name="diagnostics_privacy">Les journaux restent sur cet appareil jusqu’à leur enregistrement ou leur partage. Les identifiants courants et les adresses Web sont masqués, mais des noms d’épisodes ou des chemins de fichiers peuvent rester visibles. Consultez le fichier avant de l’envoyer.</string>
     <string name="diagnostics_share">Partager les journaux</string>
-    <string name="diagnostics_share_subject">Journaux de diagnostic Médias</string>
+    <string name="diagnostics_share_subject">Journaux de diagnostic Sonobulle</string>
     <string name="diagnostics_save">Enregistrer un fichier</string>
     <string name="diagnostics_saved">Journaux enregistrés.</string>
     <string name="diagnostics_failed">Impossible de préparer ou d’enregistrer les journaux. Vérifiez l’emplacement et l’espace disponible, puis réessayez.</string>

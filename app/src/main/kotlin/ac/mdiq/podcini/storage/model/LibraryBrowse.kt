@@ -1,5 +1,6 @@
 package ac.mdiq.podcini.storage.model
 
+import ac.mdiq.podcini.storage.specs.EpisodeSortOrder
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -49,7 +50,7 @@ data class LibraryDestination(
     val section: String = "home", val tag: String = "", val creator: String = "", val album: String = "",
     val title: String = "", val feedId: Long = 0, val filter: LibraryFilter = LibraryFilter(),
     val folderId: String = "", val documentId: String = "",
-    val sort: Int = 2, val grid: Boolean = false, val group: String = "items",
+    val sort: Int = if (section == "music") EpisodeSortOrder.EPISODE_TITLE_ASC.code else EpisodeSortOrder.DATE_DESC.code, val grid: Boolean = false, val group: String = "items",
     val musicOnly: Boolean = false, val podcastOnly: Boolean = false,
 ) {
     val browsesMusic: Boolean get() = section == "music" || musicOnly
@@ -64,12 +65,17 @@ data class LibraryPin(val id: String, val name: String, val destination: Library
 @Serializable
 data class LibraryBrowsePreferences(
     val start: String = "home", val pins: List<LibraryPin> = emptyList(), val emptyTags: List<String> = emptyList(),
+    val musicSort: Int = EpisodeSortOrder.EPISODE_TITLE_ASC.code,
     val homeCards: Boolean = true,
     val tagColors: Map<String, Int> = emptyMap(),
     val navigationShortcut: LibraryPin? = null,
     val navigationPins: List<LibraryPin> = emptyList(),
     val navigationOrder: List<String> = emptyList(),
 )
+
+fun LibraryBrowsePreferences.sectionDestination(section: String): LibraryDestination =
+    if (section == "music") LibraryDestination(section, sort = musicSort)
+    else LibraryDestination(section, grid = section == "albums")
 
 fun decodeBrowsePreferences(value: String): LibraryBrowsePreferences =
     runCatching { libraryJson.decodeFromString<LibraryBrowsePreferences>(value) }.getOrDefault(LibraryBrowsePreferences())

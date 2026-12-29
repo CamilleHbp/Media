@@ -68,7 +68,7 @@ fun ArchiveNavigation(rail: Boolean) {
                 "search" -> R.string.archive_search; else -> R.string.archive_listen
             })
             val icon = ImageVector.vectorResource(when (id) {
-                "music" -> R.drawable.library_album; "podcasts" -> R.drawable.ic_subscriptions
+                "music" -> R.drawable.library_album; "podcasts" -> R.drawable.ic_podcast
                 "search" -> R.drawable.ic_search; else -> R.drawable.archive_headphones
             })
             val selected = current == destination

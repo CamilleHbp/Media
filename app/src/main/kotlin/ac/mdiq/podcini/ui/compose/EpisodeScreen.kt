@@ -38,7 +38,7 @@ import ac.mdiq.podcini.storage.utils.div
 import ac.mdiq.podcini.storage.utils.durationStringFull
 import ac.mdiq.podcini.storage.utils.durationStringShort
 import ac.mdiq.podcini.storage.utils.internalDir
-import ac.mdiq.podcini.ui.actions.singlePlaybackType
+import ac.mdiq.podcini.ui.actions.playbackType
 import ac.mdiq.podcini.ui.actions.ActionButton
 import ac.mdiq.podcini.ui.actions.ButtonTypes
 import ac.mdiq.podcini.ui.actions.Combo
@@ -267,6 +267,8 @@ fun EpisodeScreen(episode_: Episode, listFlow: StateFlow<List<Episode>> = Mutabl
     val player1 by theatres[1].mPlayerFlow.collectAsStateWithLifecycle()
     val isSong = episode.libraryKind == "music"
     var showLyrics by rememberSaveable(episode.id, isSong) { mutableStateOf(isSong) }
+    val closeInfo: () -> Unit = { if (showClose) episodeForInfo = null else navBack() }
+    val dismissGesture = if (isSong) Modifier.swipeDownToDismiss(closeInfo) else Modifier
     if (showLyrics) {
         val current0 by player0?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
         val current1 by player1?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
@@ -275,13 +277,11 @@ fun EpisodeScreen(episode_: Episode, listFlow: StateFlow<List<Episode>> = Mutabl
             current1?.id -> player1
             else -> null
         }
-        Surface(modifier = Modifier.fillMaxSize()) {
+        Surface(modifier = Modifier.fillMaxSize().then(dismissGesture)) {
             Box(Modifier.statusBarsPadding()) {
                 key(episode.id) {
                     LyricsPanel(episode, songPlayer, songPlayer?.playerId ?: actPlayerId,
-                        onDetails = { showLyrics = false }, closeLabel = R.string.archive_back) {
-                        if (showClose) episodeForInfo = null else navBack()
-                    }
+                        onDetails = { showLyrics = false }, closeLabel = R.string.archive_back, close = closeInfo)
                 }
             }
         }
@@ -325,7 +325,7 @@ fun EpisodeScreen(episode_: Episode, listFlow: StateFlow<List<Episode>> = Mutabl
                         durationStringFull(episode.duration).takeIf { episode.duration > 0 }).joinToString(" · ")
                     if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = { if (showClose) episodeForInfo = null else navBack() }) {
+                IconButton(onClick = closeInfo) {
                     Icon(if (showClose) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack, stringResource(if (showClose) R.string.ui_close else R.string.archive_back))
                 }
             }
@@ -347,7 +347,7 @@ fun EpisodeScreen(episode_: Episode, listFlow: StateFlow<List<Episode>> = Mutabl
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.episode_library_actions)) }, onClick = { expanded = false; comboAction.performAction(episode) })
                         DropdownMenuItem(text = { Text(stringResource(R.string.share_label)) }, onClick = { showShareDialog = true; expanded = false })
-                        episode.singlePlaybackType?.let { type ->
+                        episode.playbackType(single = true)?.let { type ->
                             DropdownMenuItem(text = { Text(stringResource(R.string.play_only_item)) }, onClick = {
                                 expanded = false
                                 ActionButton(episode, typeInit = type).onClick()
@@ -363,7 +363,7 @@ fun EpisodeScreen(episode_: Episode, listFlow: StateFlow<List<Episode>> = Mutabl
 
     if (showHomeScreen) EpisodeWebView(episode)
     else {
-        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().then(dismissGesture)) {
             Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(MaterialTheme.colorScheme.surface)) {
                 TopBar()
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 32.dp)) {

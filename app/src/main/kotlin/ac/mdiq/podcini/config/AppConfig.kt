@@ -119,6 +119,7 @@ object AppConfig {
             initializationScope.launch {
                 try {
                     ac.mdiq.podcini.storage.tags.MediaTagRepository.schedule()
+                    ac.mdiq.podcini.storage.library.MusicArtworkWorker.schedule()
                     ac.mdiq.podcini.storage.library.LibraryFolders.schedule()
                 } catch (error: Exception) {
                     android.util.Log.e("AppConfig", "Deferred maintenance scheduling failed", error)

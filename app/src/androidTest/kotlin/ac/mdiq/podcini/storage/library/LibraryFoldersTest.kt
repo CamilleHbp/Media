@@ -9,6 +9,9 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -42,6 +45,8 @@ class LibraryFoldersTest {
             upsert(appPrefsFlow!!.value) { it.libraryFoldersMigrated = false }
             LibraryFolders.migrate()
             val id = LibraryFolders.connect(uri, music = true)
+            val rootPlaylist = folderPlaylist(id)
+            assertEquals(rootPlaylist.id, folderPlaylist(id).id)
             android.util.Log.i("FolderTest", "Connected")
             WorkManager.getInstance(context).cancelUniqueWork("library-folders").result.get()
             android.util.Log.i("FolderTest", "Scanning")
@@ -61,7 +66,21 @@ class LibraryFoldersTest {
             assertEquals(mediaId, media.id)
             assertEquals(1234, media.position)
             assertEquals("Preserve legacy", media.comment)
+            fun readCount() = context.contentResolver.call(provider, "readCount", null, null)!!.getInt("count")
+            readCount()
+            LibraryFolders.scanAll()
+            assertEquals(0, readCount())
+            context.contentResolver.call(provider, "touchTrack", null, null)
+            LibraryFolders.scanAll()
+            assertTrue(readCount() > 1)
             val episodeId = media.id
+            assertEquals(listOf(episodeId), playlistItems(rootPlaylist).map { it.id })
+            val musicDirectory = LibraryFolders.identity(DocumentsContract.buildDocumentUriUsingTree(uri, "root/Music"))
+            val emptyDirectory = LibraryFolders.identity(DocumentsContract.buildDocumentUriUsingTree(uri, "root/Empty"))
+            val musicPlaylist = folderPlaylist(id, musicDirectory)
+            assertEquals("Music", musicPlaylist.name)
+            assertEquals(listOf(episodeId), playlistItemsFlow(musicPlaylist.id).first().map { it.id })
+            assertTrue(playlistItems(folderPlaylist(id, emptyDirectory)).isEmpty())
             upsert(media) { it.position = 1234; it.playedPosition = 2345; it.addComment("Preserve me", addition = false); it.tags.add("Tags/Keep") }
             val nested = DocumentsContract.buildTreeDocumentUri(uri.authority, "root/Music")
             LibraryFolders.connect(nested)
@@ -121,12 +140,17 @@ class LibraryFoldersTest {
             val available = realm.query(LibraryLocation::class, "episodeId == $0 AND available == true", episodeId)
             assertEquals(2L, available.count().find())
             resolver.call(provider, "loading", "false", null)
+            val updatedPlaylist = async(start = CoroutineStart.UNDISPATCHED) {
+                withTimeout(30_000) { playlistItemsFlow(musicPlaylist.id).first { it.size == 2 } }
+            }
             val flac = DocumentsContract.createDocument(resolver, night, "audio/flac", "Track.flac")!!
             InstrumentationRegistry.getInstrumentation().context.assets.open("media-tags/fixture.flac").use { input ->
                 resolver.openOutputStream(flac, "wt")!!.use { output -> input.copyTo(output) }
             }
             LibraryFolders.scanAll()
             assertEquals("Two existing formats are distinct files", 2, realm.query(Episode::class).find().count { it.id !in before })
+            assertEquals(2, updatedPlaylist.await().size)
+            assertEquals(2, playlistItems(rootPlaylist).size)
             DocumentsContract.deleteDocument(resolver, flac)
             DocumentsContract.deleteDocument(resolver, opus)
             android.util.Log.i("FolderTest", "Scanning")
@@ -134,6 +158,7 @@ class LibraryFoldersTest {
             android.util.Log.i("FolderTest", "Scanned")
             assertTrue(realm.query(LibraryLocation::class, "episodeId == $0", episodeId).find().none { it.available })
             assertNotNull(realm.query(Episode::class, "id == $0", episodeId).first().find())
+            assertTrue(playlistItemsFlow(rootPlaylist.id).first().isEmpty())
             suspend fun visible() = episodeId in incrementalLibraryCatalogue(realm, flowOf(97 to emptyList<String>())).first().facets
             assertFalse("Removed files must leave Music and smart playlists", visible())
             realm.write {
@@ -157,6 +182,7 @@ class LibraryFoldersTest {
             WorkManager.getInstance(context).cancelUniqueWork("library-folders").result.get()
             upsert(previousPrefs) {}
             realm.write {
+                query(PlayQueue::class).find().filter { it.folderRootId.contains("foldertest") }.forEach { delete(it) }
                 query(LibraryLocation::class).find().filter { it.folderId.contains("foldertest") }.forEach { delete(it) }
                 query(MediaTagState::class).find().filter { it.uri.contains("foldertest") }.forEach { delete(it) }
                 query(LibraryFolder::class).find().filter { it.id.contains("foldertest") }.forEach { delete(it) }

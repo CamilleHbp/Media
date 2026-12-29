@@ -38,7 +38,7 @@
     <string name="language_not_supported_by_tts">この言語はTTSではサポートされていません</string>
     <string name="tts_init_failed">TTSの初期化に失敗しました</string>
     <string name="episode_has_no_content">エピソードにはコンテンツがありません</string>
-    <string name="unrestricted_background_permission_text">バックグラウンドでエピソードのリストを正常に再生するには、Podciniは無制限のバックグラウンドアクティビティの許可を必要とします。 いくつかのブランドに注意してください, このためのsustomazed設定があります, それに応じてそれらを設定することを確認してください.</string>
+    <string name="unrestricted_background_permission_text">バックグラウンドでエピソードのリストを正常に再生するには、Sonobulleは無制限のバックグラウンドアクティビティの許可を必要とします。 いくつかのブランドに注意してください, このためのsustomazed設定があります, それに応じてそれらを設定することを確認してください.</string>
     <string name="notification_permission_text">Android 13 以降、通常の更新と再生にはトップレベルの通知が必要です。
         ご希望に応じて、サブカテゴリの通知を禁止することができます。
     </string>
@@ -186,7 +186,7 @@
     <string name="forever">フォーエバー</string>
     <string name="ignored">無視</string>
     <string name="visit_website_label">ウェブサイトを開く</string>
-    <string name="delete_local_feed_warning_body">警告：ローカルエピソードを削除しています。端末のストレージからメディアファイルを削除します。Podciniから再度ダウンロードすることはできません。続行しますか？</string>
+    <string name="delete_local_feed_warning_body">警告：ローカルエピソードを削除しています。端末のストレージからメディアファイルを削除します。Sonobulleから再度ダウンロードすることはできません。続行しますか？</string>
     <string name="share_existing">既存の</string>
     <!-- Download messages and labels -->
     <string name="download_successful">成功</string>
@@ -228,9 +228,9 @@
     <string name="download_type_feed">フィード</string>
     <string name="download_type_media">メディアファイル</string>
     <string name="null_value_podcast_error">表示できるポッドキャストがありません。</string>
-    <string name="no_feed_url_podcast_found_by_search">提案されたポッドキャストにはRSSリンクがありませんでしたが、Podciniは一致する可能性のあるポッドキャストを見つけました</string>
+    <string name="no_feed_url_podcast_found_by_search">提案されたポッドキャストにはRSSリンクがありませんでしたが、Sonobulleは一致する可能性のあるポッドキャストを見つけました</string>
     <string name="confirm_mobile_download_dialog_title">モバイルダウンロードの確認</string>
-    <string name="confirm_mobile_download_dialog_message">モバイルデータ接続経由のダウンロードは設定で無効になっています。PodciniはWi-Fiが利用可能な場合、後で自動的にエピソードをダウンロードできます。</string>
+    <string name="confirm_mobile_download_dialog_message">モバイルデータ接続経由のダウンロードは設定で無効になっています。SonobulleはWi-Fiが利用可能な場合、後で自動的にエピソードをダウンロードできます。</string>
     <string name="confirm_mobile_download_dialog_message_vpn">VPN アプリはモバイルネットワークを装備しています（従量課金接続）。モバイルデータ接続経由のダウンロードは設定で無効になっています。 この問題を修正したい場合は、VPNアプリの作成者にお問い合わせください。</string>
     <string name="confirm_mobile_download_dialog_download_later">後でダウンロード</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">とにかくダウンロード</string>
@@ -239,7 +239,7 @@
     <string name="confirm_mobile_streaming_button_once">一度だけ</string>
     <!-- Mediaplayer messages -->
 
-    <string name="unknown_media_key">Podcini - 不明なメディアキー: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - 不明なメディアキー: %1$d</string>
     <string name="error_file_not_found">ファイルが見つかりません</string>
     <!-- Queue operations -->
     <string name="lock_queue">キューをロック</string>
@@ -281,7 +281,7 @@
     <string name="project_pref">プロジェクト</string>
     <string name="synchronization_pref">同期</string>
     <string name="pref_backup_on_google_title">OPMLの自動バックアップ</string>
-    <string name="pref_backup_on_google_sum">OPML ファイルを Google に自動バックアップします。有効にすると、Podcini をアンインストールして再インストールした後、サブスクリプションを復元できます。この設定を切り替えると、Podcini を再起動します。</string>
+    <string name="pref_backup_on_google_sum">OPML ファイルを Google に自動バックアップします。有効にすると、Sonobulle をアンインストールして再インストールした後、サブスクリプションを復元できます。この設定を切り替えると、Sonobulle を再起動します。</string>
 
     <string name="import_export_pref">インポート/エクスポート</string>
     <string name="pref_auto_backup_title">自動バックアップ</string>
@@ -318,7 +318,7 @@
     <string name="auto_delete">自動削除</string>
     <string name="pref_auto_local_delete_title">ローカルフォルダから自動的に削除</string>
     <string name="pref_auto_local_delete_sum">自動削除機能にローカルフォルダを含める</string>
-    <string name="pref_auto_local_delete_dialog_body">ローカル フォルダーでは、Podcini からエピソードを削除し、デバイス ストレージからメディア ファイルを削除することに注意してください。 Podciniから再度ダウンロードすることはできません。自動削除を有効にしますか？</string>
+    <string name="pref_auto_local_delete_dialog_body">ローカル フォルダーでは、Sonobulle からエピソードを削除し、デバイス ストレージからメディア ファイルを削除することに注意してください。 Sonobulleから再度ダウンロードすることはできません。自動削除を有効にしますか？</string>
     <string name="pref_mark_played_removes_from_queue_title">再生済みのキューから削除されるマーク</string>
     <string name="pref_mark_played_removes_from_queue_sum">マークされたエピソードが再生されたときにすべてのキューからエピソードを削除します。 </string>
     <string name="pref_skip_keeps_episodes_sum">スキップしたエピソードを残しておきます</string>
@@ -429,7 +429,7 @@
     <string name="pref_select_properties">プロパティを選択</string>
     <string name="pref_import_media_files_later">メディアファイルは、データベースをインポートした後にのみインポートできます。</string>
     <string name="pref_default_page">デフォルトページ</string>
-    <string name="pref_default_page_sum">Podciniを起動したときに開かれる画面</string>
+    <string name="pref_default_page_sum">Sonobulleを起動したときに開かれる画面</string>
     <string name="pref_back_button_opens_drawer">戻るボタンでドロワーを開く</string>
     <string name="pref_back_button_opens_drawer_summary">デフォルトページの戻るボタンを押すと、ナビゲーションドロワーが開きます</string>
 
@@ -438,12 +438,12 @@
     <string name="pref_contribute">貢献</string>
     <!-- About screen -->
     <string name="about_pref">Podciniについて</string>
-    <string name="podcini_version">Podcini バージョン</string>
+    <string name="podcini_version">Sonobulle バージョン</string>
     <string name="online_help">オンラインのホームページ</string>
     <string name="online_help_sum">オンラインで詳細情報を取得</string>
     <string name="privacy_policy">プライバシーポリシー</string>
     <string name="licenses">ライセンス</string>
-    <string name="licenses_summary">Podciniは他の優れたソフトウェアを使用しています</string>
+    <string name="licenses_summary">Sonobulleは他の優れたソフトウェアを使用しています</string>
     <string name="email_sum">問題を報告するか、開発者に直接提案をしてください。</string>
     <!-- Search -->
     <string name="search_label">検索</string>
@@ -472,8 +472,8 @@
     <string name="opml_reader_error">OPMLドキュメントの読み込み中にエラーが発生しました:</string>
     <string name="progress_export_label">エピソードの進行状況のエクスポート</string>
     <string name="progress_import_label">エピソードの進行状況インポート</string>
-    <string name="progress_export_summary">Podciniエピソードの履歴をPodciniの別のインストールに転送します. あなたがDBを転送することができる場合、これは必要ではありません.</string>
-    <string name="progress_import_summary">Podciniの別のインストールからPodciniエピソード履歴をインポートします。すでにDBをインポートしている場合は、これは必要ありません。 </string>
+    <string name="progress_export_summary">Sonobulleエピソードの履歴をSonobulleの別のインストールに転送します. あなたがDBを転送することができる場合、これは必要ではありません.</string>
+    <string name="progress_import_summary">Sonobulleの別のインストールからSonobulleエピソード履歴をインポートします。すでにDBをインポートしている場合は、これは必要ありません。 </string>
     <string name="progress_import_warning">エピソードの進行状況をインポートすると、現在の再生履歴がすべて置き換えられます。 現在の進行状況をバックアップとしてエクスポートする必要があります。置き換えますか？はいの場合は、次の画面で目的のものを選択します。 sonファイル。サイズに応じて数分かかる場合があります。完了すると、成功または失敗のポップアップが表示されます。</string>
     <string name="opml_export_label">OPML エクスポート</string>
     <string name="html_export_label">HTML エクスポート</string>
@@ -484,7 +484,7 @@
     <string name="import_AP_label">AntennaPodデータベースをインポート</string>
     <string name="import_PA_label">ポッドキャスト中毒バックアップからインポート</string>
     <string name="import_PA_DB_label">購読をインポート</string>
-    <string name="import_PA_DB_message">PodciniのDBにエピソードとプレイ履歴とともにインポートされたサブスクリプションが追加されます。</string>
+    <string name="import_PA_DB_message">SonobulleのDBにエピソードとプレイ履歴とともにインポートされたサブスクリプションが追加されます。</string>
     <string name="import_PA_directory_label">ディレクトリをインポート</string>
     <string name="import_PA_directory_message">ポッドキャストのオフライン検索のためのディレクトリーをインポートします。</string>
     <string name="import_PA_message">確認された場合は、Podcast Addict アプリから以前にエクスポートしたバックアップ アーカイブを選択してください。</string>
@@ -493,7 +493,7 @@
     <string name="import_export_error_label">エクスポートエラー</string>
     <string name="export_success_title">エクスポートしました</string>
     <string name="successful_import_label">インポートしました</string>
-    <string name="import_ok">OKを押してPodciniを再起動してください</string>
+    <string name="import_ok">OKを押してSonobulleを再起動してください</string>
     <string name="favorites_export_label">お気に入り エクスポート</string>
     <string name="favorites_export_summary">保存したお気に入りをファイルにエクスポートする</string>
     <string name="restore_subscriptions_label">サブスクリプションを復元</string>
@@ -524,7 +524,7 @@
     <string name="proceed_to_login_butLabel">ログインに進む</string>
     <string name="wifisync_explanation_message">これは2つのピアデバイス間でWi-Fi同期を実行します。デバイスはホストまたはゲストのいずれかとして機能する必要がありますが、同じではありません。 ホストとして動作するデバイスにはIPアドレスが表示されます。ゲストデバイスにそのアドレスをコピーしてください。 ポート番号は必要に応じて変更できますが、どちらのデバイスも同じポート番号を使用する必要があります。 確認後、いずれかのデバイスで応答を待つ最大時間は2分です。</string>
     <string name="wifisync_progress_message">ピアとのコミュニケーション</string>
-    <string name="synchronization_nextcloud_authenticate_browser">開いた Web ブラウザーを使用してアクセスを許可し、Podcini に戻ります。</string>
+    <string name="synchronization_nextcloud_authenticate_browser">開いた Web ブラウザーを使用してアクセスを許可し、Sonobulle に戻ります。</string>
     <string name="connect_to_peer">ピアに接続</string>
     <string name="host_or_guest">自分自身をホストまたはゲストにする</string>
     <string name="gpodnetauth_login_butLabel">ログイン</string>
@@ -593,7 +593,7 @@
     <string name="local_folder">ローカルフォルダー</string>
     <string name="reconnect_local_folder">ローカルフォルダーの再接続</string>
     <string name="reconnect_local_folder_warning">権限が拒否された場合、これを使用して同じフォルダーに再接続できます。別のフォルダーを選択しないでください。</string>
-    <string name="local_feed_description">この仮想ポッドキャストは、Podciniにフォルダーを追加することによって作成されました。</string>
+    <string name="local_feed_description">この仮想ポッドキャストは、Sonobulleにフォルダーを追加することによって作成されました。</string>
     <string name="unable_to_start_system_file_manager">システムのファイルマネージャーを起動できません</string>
     <string name="downloaded_label">ダウンロード済</string>
     <string name="auto_downloadable_label">自動ダウンロード</string>

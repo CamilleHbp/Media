@@ -50,7 +50,6 @@ fun tagLabel(path: String): String {
     val parts = decodeTagSegments(libraryTagPath(path)).orEmpty()
     if (parts.firstOrNull() == TagKind.CUSTOM.root && parts.size > 1) return parts.drop(1).joinToString(" › ")
     val root = when (parts.firstOrNull()) {
-        "Mood" -> stringResource(R.string.file_tags_mood)
         "Tags" -> stringResource(R.string.tags_label)
         else -> parts.firstOrNull().orEmpty()
     }
@@ -145,7 +144,7 @@ internal fun FilterTagPicker(options: List<Pair<String, String>>, selected: List
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TagTreeEditor(initial: List<Set<String>>, onDismiss: () -> Unit,
-                          chooseFileField: Boolean = false, details: (@Composable () -> Unit)? = null,
+                          chooseFileField: Boolean = false, initiallySelectedOnly: Boolean = false, details: (@Composable () -> Unit)? = null,
                           onSave: (List<String>, List<String>) -> Unit) {
     val catalogue by remember { libraryCatalogueFlow() }.collectAsStateWithLifecycle(initialValue = LibraryCatalogue())
     val prefs by appPrefsFlow!!.collectAsStateWithLifecycle()
@@ -153,14 +152,14 @@ private fun TagTreeEditor(initial: List<Set<String>>, onDismiss: () -> Unit,
     val recent = remember(prefs.recentMediaTags) { runCatching { libraryJson.decodeFromString<List<String>>(prefs.recentMediaTags) }.getOrDefault(emptyList()) }
     var parent by rememberSaveable { mutableStateOf("") }
     var newName by rememberSaveable { mutableStateOf("") }
-    var selectedOnly by rememberSaveable { mutableStateOf(false) }
+    var selectedOnly by rememberSaveable { mutableStateOf(initiallySelectedOnly) }
     var showDetails by rememberSaveable { mutableStateOf(false) }
     var editingColor by rememberSaveable { mutableStateOf<String?>(null) }
     var added by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var removed by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var saveAsGenre by rememberSaveable { mutableStateOf(false) }
+    var saveField by rememberSaveable { mutableStateOf(TagKind.CUSTOM) }
     val all = remember(catalogue.tags, initial, added, recent) {
-        visibleTags((catalogue.tags + initial.flatten() + added + recent + TagKind.MOOD.root).flatMap(::tagParents))
+        visibleTags((catalogue.tags + initial.flatten() + added + recent).flatMap(::tagParents))
     }
     val counts = remember(initial) { initial.flatMap { it.map(::libraryTagKey).distinct() }.groupingBy { it }.eachCount() }
     val addedKeys = added.map(::tagIdentity).toSet()
@@ -262,15 +261,21 @@ private fun TagTreeEditor(initial: List<Set<String>>, onDismiss: () -> Unit,
         if (chooseField) FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
             Text(stringResource(R.string.file_tags_save_new_in), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
-            FilterChip(!saveAsGenre, { saveAsGenre = false }, label = { Text(stringResource(R.string.file_tags_tag_field)) })
-            FilterChip(saveAsGenre, { saveAsGenre = true }, label = { Text(stringResource(R.string.file_tags_genre)) })
+            for (kind in listOf(TagKind.CUSTOM, TagKind.GENRE, TagKind.MOOD)) {
+                val label = when (kind) {
+                    TagKind.CUSTOM -> R.string.file_tags_tag_field
+                    TagKind.GENRE -> R.string.file_tags_genre
+                    TagKind.MOOD -> R.string.file_tags_mood
+                }
+                FilterChip(saveField == kind, { saveField = kind }, label = { Text(stringResource(label)) })
+            }
         }
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_label)) }
             Button(onClick = {
-                val additions = if (chooseField && saveAsGenre) added.map { path ->
+                val additions = if (chooseField && saveField != TagKind.CUSTOM) added.map { path ->
                     val tag = TagPath.parse(path)
-                    if (tag?.kind == TagKind.CUSTOM) tag.copy(kind = TagKind.GENRE).path else path
+                    if (tag?.kind == TagKind.CUSTOM) tag.copy(kind = saveField).path else path
                 } else added
                 onSave(additions, removed)
             }) { Text(stringResource(R.string.confirm_label)) }
@@ -306,7 +311,7 @@ fun TagSettingDialog(tagType: TagType, existingTags: Set<String>, multiples: Boo
 }
 
 @Composable
-fun MediaTagsDialog(ids: List<Long>, onDismiss: () -> Unit) {
+fun MediaTagsDialog(ids: List<Long>, initiallySelectedOnly: Boolean = false, onDismiss: () -> Unit) {
     val editorState = rememberSaveableStateHolder()
     var loaded by remember(ids) { mutableStateOf(false) }
     var initial by remember(ids) { mutableStateOf<List<Set<String>>>(emptyList()) }
@@ -333,7 +338,7 @@ fun MediaTagsDialog(ids: List<Long>, onDismiss: () -> Unit) {
         } else {
             if (error) Text(stringResource(R.string.file_tags_action_failed), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
             editorState.SaveableStateProvider("editor-$refresh") {
-            TagTreeEditor(initial, onDismiss, chooseFileField = true, details = {
+            TagTreeEditor(initial, onDismiss, chooseFileField = true, initiallySelectedOnly = initiallySelectedOnly, details = {
                 ids.forEach { id ->
                     val item = realm.query(Episode::class, "id == $0", id).first().find()
                     if (item != null) {

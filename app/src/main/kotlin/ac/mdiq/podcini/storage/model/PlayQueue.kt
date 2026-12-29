@@ -39,6 +39,8 @@ class PlayQueue : RealmObject {
     var libraryModelVersion: Int = 0
     var removeWhenFinished: Boolean = false
     var smart: Boolean = false
+    var folderRootId: String = ""
+    var folderDocumentId: String = ""
     var ruleKind: String = "all"
     var ruleUnfinished: Boolean = false
     var ruleFavourite: Boolean = false
@@ -70,6 +72,7 @@ class PlayQueue : RealmObject {
     var previousEntryIndex: Int = -1
     var currentEntryId: Long = 0
     var currentEntryPosition: Long = 0
+    var lastShuffleEpisodeIds: RealmList<Long> = realmListOf()
     var unshuffledEntryIds: RealmList<Long> = realmListOf()
     var previousPosition: Int = 0
     var previousRepeat: Boolean = false
@@ -181,6 +184,7 @@ class PlayQueue : RealmObject {
             playlistSourceIds != other.playlistSourceIds || playlistExcludedIds != other.playlistExcludedIds ||
             playlistOrderOverridden != other.playlistOrderOverridden) return false
         if (removeWhenFinished != other.removeWhenFinished || smart != other.smart ||
+            folderRootId != other.folderRootId || folderDocumentId != other.folderDocumentId ||
             ruleKind != other.ruleKind || ruleUnfinished != other.ruleUnfinished ||
             ruleFavourite != other.ruleFavourite || ruleDownloaded != other.ruleDownloaded ||
             ruleTag != other.ruleTag || ruleArtist != other.ruleArtist || ruleText != other.ruleText || ruleTagDescendants != other.ruleTagDescendants ||

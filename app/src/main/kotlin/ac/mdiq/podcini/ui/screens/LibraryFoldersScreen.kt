@@ -126,6 +126,10 @@ fun LibraryFoldersScreen(destination: LibraryDestination, catalogue: LibraryCata
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.folders_options, folder.name)) }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.folders_browse)) }, onClick = { menu = false; visit(LibraryDestination("folders", folderId = folder.id, title = folder.name)) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.folder_playlist_add)) }, onClick = {
+                                menu = false
+                                scope.launch { openFolderPlaylist(folder.id) }
+                            })
                             if (folder.writable && !default) DropdownMenuItem(enabled = !busy, text = { Text(stringResource(R.string.folders_use_default)) }, onClick = { menu = false; setDefault(folder.id) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.folders_reconnect)) }, onClick = { menu = false; reconnect = folder.id; picker.launch(android.net.Uri.parse(folder.uri)) })
                             if (!default) DropdownMenuItem(enabled = !busy, text = { Text(stringResource(R.string.folders_remove)) }, onClick = { menu = false; remove = folder })
@@ -198,8 +202,8 @@ fun LibraryFoldersScreen(destination: LibraryDestination, catalogue: LibraryCata
                 } })
             if (root.status != "ready") Text(folderStatus(root.status), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             EpisodeLazyColumn(media, librarySelection = true, selectionScope = destination to search, fileManagementAllowed = false, lazyListState = rememberLazyListState(),
-                actionButtonCB = { item, _ ->
-                    if (root.status != "unavailable" && mediaLocations[item.id]?.available == true) replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(media.filter { mediaLocations[it.id]?.available == true }), item.id, root.name)
+                preparePlayback = { item ->
+                    if (root.status != "unavailable" && mediaLocations[item.id]?.available == true) prepareListPlayback(media.filter { mediaLocations[it.id]?.available == true }, item, root.name)
                     else error = ac.mdiq.podcini.PodciniApp.getAppContext().getString(R.string.folders_unavailable)
                 }, headerContent = {
                     childFolders.forEach { entry ->

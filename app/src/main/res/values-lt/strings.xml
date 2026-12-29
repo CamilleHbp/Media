@@ -119,7 +119,7 @@
   <string name="download_type_feed">Sklaidos kanalas</string>
   <string name="download_type_media">Medijos failas</string>
   <string name="null_value_podcast_error">Nėra pateiktų tinklalaidžių, kurios galėtų būti rodomos.</string>
-  <string name="no_feed_url_podcast_found_by_search">Pasiūlyta tinklalaidė neturi RSS nuorodos, „Podcini“ rado galimą tinklalaidės atitikmenį</string>
+  <string name="no_feed_url_podcast_found_by_search">Pasiūlyta tinklalaidė neturi RSS nuorodos, „Sonobulle“ rado galimą tinklalaidės atitikmenį</string>
 
   <string name="confirm_mobile_streaming_notification_message">Tiesioginis klausymasis mobiliuoju internetu išjungtas nustatymuose. Palieskite, jei vis tiek norite klausytis tiesiogiai.</string>
   <string name="confirm_mobile_streaming_button_always">Visada</string>
@@ -127,7 +127,7 @@
   <!--Mediaplayer messages-->
 
 
-    <string name="unknown_media_key">„Podcini“ – nežinomas medijos klavišas: %1$d</string>
+    <string name="unknown_media_key">„Sonobulle“ – nežinomas medijos klavišas: %1$d</string>
   <string name="error_file_not_found">Failas nerastas</string>
     <!--Queue operations-->
   <string name="queue_locked">Eilė užrakinta</string>
@@ -238,10 +238,10 @@
   <string name="pref_contribute">Prisidėti</string>
   <!--About screen-->
   <string name="about_pref">Apie</string>
-  <string name="podcini_version">„Podcini“ versija</string>
+  <string name="podcini_version">„Sonobulle“ versija</string>
     <string name="privacy_policy">Privatumo politika</string>
   <string name="licenses">Licencijos</string>
-  <string name="licenses_summary">„Podcini“ naudojama kita puiki programinė įranga</string>
+  <string name="licenses_summary">„Sonobulle“ naudojama kita puiki programinė įranga</string>
   <!--Search-->
 
     <string name="search_label">Paieška</string>
@@ -267,7 +267,7 @@
     <string name="import_export_error_label">Eksporto klaida</string>
   <string name="export_success_title">Sėkmingai eksportuota</string>
     <string name="successful_import_label">Sėkmingai importuota</string>
-  <string name="import_ok">Spauskite „OK“, kad paleisti „Podcini“ iš naujo</string>
+  <string name="import_ok">Spauskite „OK“, kad paleisti „Sonobulle“ iš naujo</string>
 
   <string name="favorites_export_label">Mėgstamųjų eksportas</string>
   <string name="favorites_export_summary">Mėgstamieji išsaugoti faile</string>
@@ -286,7 +286,7 @@
   <string name="synchronization_summary_unchoosen">Galite pasirinkti iš keleto teikėjų prenumeratų ir epizodų atkūrimo būsenai sinchronizuoti</string>
   <string name="dialog_choose_sync_service_title">Pasirinkite sinchronizavimo teikėją</string>
   <string name="synchronization_summary_nextcloud">„Gpoddersync“ ir atvirojo kodo „Nextcloud“ programėlė, kurią nesunkiai galite įsidiegti savo serveryje. Ši programėlė yra nepriklausoma nuo „Podcini“ projekto.</string>
-  <string name="synchronization_nextcloud_authenticate_browser">Suteikite prieigą atsivėrusioje interneto naršyklėje ir sugrįžkite į „Podcini“.</string>
+  <string name="synchronization_nextcloud_authenticate_browser">Suteikite prieigą atsivėrusioje interneto naršyklėje ir sugrįžkite į „Sonobulle“.</string>
   <string name="gpodnetauth_login_butLabel">Prisijungti</string>
     <string name="username_label">Vartotojo vardas</string>
   <string name="password_label">Slaptažodis</string>
@@ -340,7 +340,7 @@
     <string name="local_folder">Vietinis aplankas</string>
   <string name="reconnect_local_folder">Prijungti vietinį aplanką iš naujo</string>
   <string name="reconnect_local_folder_warning">Atmetus leidimą, galite naudoti tai prijungti tam pačiam aplankui. Nenustatykite kito aplanko.</string>
-  <string name="local_feed_description">Ši virtuali tinklalaidė sukurta į „Podcini“ pridėjus aplanką.</string>
+  <string name="local_feed_description">Ši virtuali tinklalaidė sukurta į „Sonobulle“ pridėjus aplanką.</string>
   <string name="unable_to_start_system_file_manager">Nepavyko paleisti sistemos failų tvarkytuvės</string>
 
 

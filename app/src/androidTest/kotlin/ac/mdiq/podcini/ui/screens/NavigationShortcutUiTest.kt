@@ -81,18 +81,19 @@ class NavigationShortcutUiTest {
             click(albums)
             checkTools(R.string.browse_grid_view)
             click(podcasts, primaryTab = true)
-            await("Podcast root") { find(label(R.string.archive_find_podcasts)) != null }
+            await("Podcast root") { find(label(R.string.library_add)) != null }
             click(music, primaryTab = true)
             checkTools(R.string.browse_grid_view)
-            click(strings.getString(R.string.context_destination_options, music))
+            click(label(R.string.ui_open_drawer))
             click(library)
             click("Quick access fixture")
             await("Shortcut opens its folder") { find("Target") != null }
             click(podcasts, primaryTab = true)
+            await("Podcasts resumes outside Library") { find(label(R.string.library_add)) != null && find("Target") == null }
             click(music, primaryTab = true)
-            await("Music retains nested library shortcut") { find("Target") != null }
+            checkTools(R.string.browse_grid_view)
             click(music, primaryTab = true)
-            await("Music root restored") { find(label(R.string.library_add_directory)) != null && find("Target") == null }
+            await("Music root restored") { find(label(R.string.library_add)) != null && find("Target") == null }
             checkTools(R.string.archive_sort)
             assertNull(find("Target"))
             val screenshot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
@@ -100,9 +101,17 @@ class NavigationShortcutUiTest {
                 screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
             }
             screenshot.recycle()
+            click(podcasts, primaryTab = true)
             main { navTo(Logs) }
             val logTabs = listOf(R.string.downloads_label, R.string.logs_shares, R.string.logs_deletions).map(::label)
             await("Log categories have visible labels") { logTabs.all { find(it) != null } }
+            main { selectPrimary(Library) }
+            click(music, primaryTab = true)
+            click(podcasts, primaryTab = true)
+            await("Podcasts retains its previous screen") { logTabs.all { find(it) != null } }
+            click(podcasts, primaryTab = true)
+            await("Repeating Podcasts returns to its root") { find(label(R.string.library_add)) != null && find(logTabs.first()) == null }
+            main { navTo(Logs) }
             for (tab in logTabs.reversed()) {
                 click(tab)
                 await("Selected log category: $tab") {

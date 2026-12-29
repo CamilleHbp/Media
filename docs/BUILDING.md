@@ -1,4 +1,4 @@
-# Build and install Media
+# Build and install Sonobulle
 
 ## Export your existing library
 
@@ -17,7 +17,7 @@ mkdir -p "$HOME/.android/podcini-c"
 chmod 700 "$HOME/.android/podcini-c"
 keytool -genkeypair -keystore "$HOME/.android/podcini-c/release.keystore" \
   -storetype PKCS12 -alias podcini-c -keyalg RSA -keysize 4096 \
-  -validity 10000 -dname "CN=Media"
+  -validity 10000 -dname "CN=Sonobulle"
 ```
 
 Create `$HOME/.android/podcini-c/release.properties` with these properties, using the absolute path to your key and its actual password:
@@ -38,10 +38,10 @@ From the repository root, build with:
   -PreleaseSigningPropertiesFile="$HOME/.android/podcini-c/release.properties"
 ```
 
-The APKs are exported to `app/build/exported-apks/freeRelease/`. Choose the `Media-free-universal-<version>.apk` file. For casting support, use `:app:assemblePlayRelease` and the corresponding `playRelease` output directory. The Free variant does not include casting.
+The APKs are exported to `app/build/exported-apks/freeRelease/`. Choose the `Sonobulle-free-universal-<version>.apk` file. For casting support, use `:app:assemblePlayRelease` and the corresponding `playRelease` output directory. The Free variant does not include casting.
 
-## Restore into Media
+## Restore into Sonobulle
 
 Install the release APK, then open **Settings → Backups & exports → Restore backup**. Select the exported `Podcini-Backups-…` folder, keep library/settings, downloaded media, and clips selected, and tap **Restore backup** once. The app restarts automatically when the restore is ready. Regrant access to local media folders if needed.
 
-Check your subscriptions, listening progress, and downloaded playback before removing the old app. Podcini.A, Media Debug, and Media Release have separate app data. Installing Media Release does not import data from either of the other apps automatically.
+Check your subscriptions, listening progress, and downloaded playback before removing the old app. Podcini.A, Sonobulle Debug, and Sonobulle Release have separate app data. Installing Sonobulle Release does not import data from either of the other apps automatically.

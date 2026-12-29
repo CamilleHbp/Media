@@ -41,8 +41,8 @@ configure<ApplicationExtension> {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 37
 
-        versionCode = 204
-        versionName = "12.12.78"
+        versionCode = 12012123
+        versionName = "12.12.123"
 
         ndkVersion = "29.0.14206865"
 
@@ -146,7 +146,7 @@ configure<ApplicationExtension> {
     buildTypes {
         getByName("release") {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            resValue("string", "app_name", "Media")
+            resValue("string", "app_name", "Sonobulle")
             resValue("string", "provider_authority", "studio.camille.podcini.provider")
 //            vcsInfo.include = false
             isMinifyEnabled = true
@@ -161,7 +161,7 @@ configure<ApplicationExtension> {
             resValue("string", "provider_authority", "studio.camille.podcini.benchmark.provider")
         }
         getByName("debug") {
-            resValue("string", "app_name", "Media Debug")
+            resValue("string", "app_name", "Sonobulle Debug")
             applicationIdSuffix = ".debug"
             resValue("string", "provider_authority", "studio.camille.podcini.debug.provider")
         }
@@ -181,7 +181,7 @@ configure<ApplicationExtension> {
 
 androidComponents {
     val androidExt = extensions.getByType<ApplicationExtension>()
-    val appName = "Media"
+    val appName = "Sonobulle"
     val versionName = androidExt.defaultConfig.versionName ?: "0.0.0"
 
     onVariants { variant ->
@@ -206,13 +206,13 @@ androidComponents {
 
 
 dependencies {
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     implementation("org.yaml:snakeyaml:2.4")
     implementation("com.mocharealm.accompanist:lyrics-core-jvm:0.4.5")
-    implementation("com.mocharealm.accompanist:lyrics-ui-android:1.0.19")
     implementation("androidx.paging:paging-runtime:3.4.2")
     implementation("androidx.paging:paging-compose:3.4.2")
     implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.0")
-    implementation(files("libs/camille-updater-1.0.5.aar"))
+    implementation(files("libs/camille-updater-1.0.7.aar"))
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("junit:junit:4.13.2")

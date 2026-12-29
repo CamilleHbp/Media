@@ -172,7 +172,7 @@
   <string name="download_type_feed">Jarioa</string>
   <string name="download_type_media">Multimedia fitxategia</string>
   <string name="null_value_podcast_error">Ez da erakutsi zitekeen podcast-ik eman.</string>
-  <string name="no_feed_url_podcast_found_by_search">Iradokitako podcastak ez zuen RSS estekarik, Podciniek bat etor zitekeen podcast bat aurkitu du</string>
+  <string name="no_feed_url_podcast_found_by_search">Iradokitako podcastak ez zuen RSS estekarik, Sonobulleek bat etor zitekeen podcast bat aurkitu du</string>
 
   <string name="confirm_mobile_download_dialog_download_later">Deskargatu beranduago</string>
   <string name="confirm_mobile_download_dialog_allow_this_time">Deskargatu hala ere</string>
@@ -182,7 +182,7 @@
   <!--Mediaplayer messages-->
 
 
-    <string name="unknown_media_key">Podcini - Media tekla ezezaguna: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - Media tekla ezezaguna: %1$d</string>
   <string name="error_file_not_found">Ez da fitxategirik aurkitu</string>
     <!--Queue operations-->
   <string name="lock_queue">Blokeatu ilara</string>
@@ -335,10 +335,10 @@
   <string name="pref_contribute">Lagundu</string>
   <!--About screen-->
   <string name="about_pref">Honi buruz</string>
-  <string name="podcini_version">Podcini bertsioa</string>
+  <string name="podcini_version">Sonobulle bertsioa</string>
     <string name="privacy_policy">Pribatutasun politika</string>
   <string name="licenses">Baimenak</string>
-  <string name="licenses_summary">Podcini-ek beste software ezin hobeak erabiltzen ditu</string>
+  <string name="licenses_summary">Sonobulle-ek beste software ezin hobeak erabiltzen ditu</string>
   <!--Search-->
 
     <string name="search_label">Bilatu</string>
@@ -365,7 +365,7 @@
     <string name="import_export_error_label">Errorea esportatzean</string>
   <string name="export_success_title">Esportatzea ongi burutu da</string>
     <string name="successful_import_label">Inportate arrakastatsua</string>
-  <string name="import_ok">Sakatu OK Podcini berrabiarazteko</string>
+  <string name="import_ok">Sakatu OK Sonobulle berrabiarazteko</string>
 
   <string name="favorites_export_label">Gogokoak esportatu</string>
   <string name="favorites_export_summary">Esportatu gordetako gogokoak fitxategian</string>
@@ -385,7 +385,7 @@
   <string name="dialog_choose_sync_service_title">Aukeratu sinkronizazio-hornitzailea</string>
     <string name="synchronization_summary_nextcloud">Gpoddersync kode irekiko Nextcloud aplikazio bat da, zure zerbitzarian erraz instala dezakezuna. Aplikazioa ez dator bat Podcini proiektuarekin.</string>
   <string name="synchronization_host_label">Zerbitzariaren helbidea</string>
-  <string name="synchronization_nextcloud_authenticate_browser">Eman sarbidea web nabigatzaile irekiaren bidez eta itzuli Podciniera.</string>
+  <string name="synchronization_nextcloud_authenticate_browser">Eman sarbidea web nabigatzaile irekiaren bidez eta itzuli Sonobulleera.</string>
   <string name="gpodnetauth_login_butLabel">Hasi saioa</string>
     <string name="username_label">Erabioltzailea</string>
   <string name="password_label">Pasahitza</string>
@@ -438,7 +438,7 @@
     <string name="local_folder">Tokiko karpeta</string>
   <string name="reconnect_local_folder">Birkonektatu tokiko karpeta</string>
   <string name="reconnect_local_folder_warning">Baimenik izan ezean, hau erabil dezakezu karpeta berdina birkonektatzeko. Ez aukeratu beste karpetarik.</string>
-  <string name="local_feed_description">Podcast birtual hau Podcini-i karpeta bat gehituta sortu da</string>
+  <string name="local_feed_description">Podcast birtual hau Sonobulle-i karpeta bat gehituta sortu da</string>
   <string name="unable_to_start_system_file_manager">Ezin da sistemaren fitxategi-kudeatzailea abiarazi</string>
 
 

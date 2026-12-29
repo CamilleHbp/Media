@@ -62,6 +62,11 @@ fun LibraryDestinationActions(destination: LibraryDestination, title: String, on
                     title = if (tag != null) tagLeafLabel(tag) else title,
                     path = if (tag != null) tagLabel(tag) else folderPath.orEmpty(),
                     commands = if (tag != null && onTagAction != null) tagFolderCommands(tag) else emptyList(),
+                    onFolderPlaylist = if (folderPath == null) null else ({
+                        expanded = false
+                        scope.launch { ac.mdiq.podcini.ui.screens.openFolderPlaylist(destination.folderId, destination.documentId.ifBlank { destination.folderId }) }
+                        Unit
+                    }),
                     pinLabel = pinLabel, onPin = togglePin, onOpen = open, onDismiss = { expanded = false },
                     onCommand = { command -> expanded = false; onTagAction?.invoke(command.key) }
                 )
@@ -90,7 +95,7 @@ private fun tagFolderCommands(path: String): List<TagCommand> =
 @Composable
 private fun FolderActionsSheet(
     title: String, path: String, commands: List<TagCommand>, pinLabel: Int,
-    onPin: () -> Unit, onOpen: () -> Unit, onDismiss: () -> Unit, onCommand: (TagCommand) -> Unit
+    onFolderPlaylist: (() -> Unit)?, onPin: () -> Unit, onOpen: () -> Unit, onDismiss: () -> Unit, onCommand: (TagCommand) -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
@@ -113,6 +118,7 @@ private fun FolderActionsSheet(
             }
             if (commands.isNotEmpty()) HorizontalDivider(Modifier.padding(horizontal = 24.dp))
             EpisodeActionRow(stringResource(R.string.folders_browse), R.drawable.ic_folder, onClick = onOpen)
+            if (onFolderPlaylist != null) EpisodeActionRow(stringResource(R.string.folder_playlist_add), R.drawable.ic_playlist_play, onClick = onFolderPlaylist)
             EpisodeActionRow(stringResource(pinLabel), R.drawable.ic_push_pin, onClick = onPin)
             if (TagCommand.Remove in commands) {
                 HorizontalDivider(Modifier.padding(horizontal = 24.dp))
@@ -205,7 +211,7 @@ fun LibraryFilterEditor(filter: LibraryFilter, catalogue: LibraryCatalogue? = nu
         OutlinedTextField(draft.text, { change(draft.copy(text = it)) }, label = { Text(stringResource(R.string.library_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         FilterSection(stringResource(R.string.browse_quick_filters)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterOption(stringResource(R.string.library_unfinished), draft.unfinished) { change(draft.copy(unfinished = !draft.unfinished)) }
+                if (draft.kind != "music") FilterOption(stringResource(R.string.library_unfinished), draft.unfinished) { change(draft.copy(unfinished = !draft.unfinished)) }
                 FilterOption(stringResource(R.string.archive_downloads), draft.downloaded) { change(draft.copy(downloaded = !draft.downloaded)) }
                 FilterOption(stringResource(R.string.library_favourites), draft.favourite) { change(draft.copy(favourite = !draft.favourite)) }
             }

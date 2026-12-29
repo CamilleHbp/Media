@@ -100,6 +100,7 @@
     <string name="music_tag_folder_hint">Add a File Tag to a track from its Organize menu.</string>
     <string name="podcast_tag_folder_hint">Add a File Tag to a podcast or episode from its Organize menu.</string>
     <string name="tag_filters_empty">No tags match these filters</string>
-    <string name="browse_empty_moods">No moods yet</string>
-    <string name="browse_empty_moods_hint">Add or refresh a device folder to read mood tags from your audio files.</string>
+    <string name="mobile_music_artwork">Music library artwork</string>
+    <string name="show_media_covers">Show media covers</string>
+    <string name="show_media_covers_summary">Display artist pictures and cover art in the library, search results and player.</string>
 </resources>

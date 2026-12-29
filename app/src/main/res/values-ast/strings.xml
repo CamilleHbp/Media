@@ -179,10 +179,10 @@
   <string name="pref_contribute">Collaborar</string>
   <!--About screen-->
   <string name="about_pref">Tocante a</string>
-  <string name="podcini_version">Versión d\'Podcini</string>
+  <string name="podcini_version">Versión d\'Sonobulle</string>
     <string name="privacy_policy">Política de privacidá</string>
   <string name="licenses">Llicencies</string>
-  <string name="licenses_summary">Podcini usa otros programes maraviyosos</string>
+  <string name="licenses_summary">Sonobulle usa otros programes maraviyosos</string>
   <!--Search-->
     <string name="search_label">Buscar</string>
   <string name="no_results_for_query">Nun s\'atoparon resultaos pa «%1$s»</string>
@@ -197,7 +197,7 @@
   <string name="opml_import_summary">Importa les soscripciones d\'otra aplicación de podcasts</string>
     <string name="export_success_title">La esportación fízose correutamente</string>
   <string name="successful_import_label">La importación fízose correutamente</string>
-  <string name="import_ok">Primi «D\'acuerdu» pa reaniciar Podcini</string>
+  <string name="import_ok">Primi «D\'acuerdu» pa reaniciar Sonobulle</string>
 
   <string name="favorites_export_label">Esportación de los favoritos</string>
   <string name="favorites_export_summary">Esporta los favoritos a un ficheru</string>
@@ -244,7 +244,7 @@
     <string name="search_powered_by">Resultaos de %1$s</string>
   <!--Local feeds-->
     <string name="local_folder">Carpeta llocal</string>
-  <string name="local_feed_description">Esti podcast virtual creóse por amestar una carpeta a Podcini.</string>
+  <string name="local_feed_description">Esti podcast virtual creóse por amestar una carpeta a Sonobulle.</string>
   <string name="unable_to_start_system_file_manager">Nun ye posible aniciar el xestor de ficheros del sistema</string>
 
     <string name="downloaded_label">Baxó</string>

@@ -7,6 +7,7 @@ import java.io.IOException
 object NativeTagCodec {
     val metadataKeys = listOf("TITLE", "ARTIST", "ALBUM", "ALBUMARTIST", "TRACKNUMBER", "DISCNUMBER")
     init { System.loadLibrary("podcini_tags") }
+    external fun addCover(path: String, jpeg: ByteArray): Boolean
     external fun readLyrics(path: String): String?
     private external fun readFields(path: String): Array<Array<String>>
     private external fun writeFields(path: String, fields: Array<Array<String>>)

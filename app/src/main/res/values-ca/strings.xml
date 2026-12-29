@@ -173,10 +173,10 @@
   <string name="download_type_feed">Canal</string>
   <string name="download_type_media">Fitxer</string>
   <string name="null_value_podcast_error">No s\'ha proporcionat cap podcast que puga mostrar-se.</string>
-  <string name="no_feed_url_podcast_found_by_search">El podcast suggerit no té cap enllaç RSS, Podcini ha trobat un podcast potser coincident</string>
+  <string name="no_feed_url_podcast_found_by_search">El podcast suggerit no té cap enllaç RSS, Sonobulle ha trobat un podcast potser coincident</string>
 
   <string name="confirm_mobile_download_dialog_title">Confirma descàrrega per xarxa mòbil</string>
-  <string name="confirm_mobile_download_dialog_message">S\'han desactivat les descàrregues per xarxa mòbil a la configuració. Podcini podrà descarregar l\'episodi automàticament quan hi hagi conexió Wi-Fi.</string>
+  <string name="confirm_mobile_download_dialog_message">S\'han desactivat les descàrregues per xarxa mòbil a la configuració. Sonobulle podrà descarregar l\'episodi automàticament quan hi hagi conexió Wi-Fi.</string>
   <string name="confirm_mobile_download_dialog_download_later">Baixa més tard</string>
   <string name="confirm_mobile_download_dialog_allow_this_time">Baixa igualment</string>
     <string name="confirm_mobile_streaming_notification_message">Streaming per xarxa mòbil està deshabilitat als ajustos. Toca la pantalla per a fer-ho de totes maners.</string>
@@ -185,7 +185,7 @@
   <!--Mediaplayer messages-->
 
 
-    <string name="unknown_media_key">Podcini - Control desconegut: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - Control desconegut: %1$d</string>
   <string name="error_file_not_found">Arxiu no trobat</string>
     <!--Queue operations-->
   <string name="lock_queue">Bloquejar cua</string>
@@ -361,10 +361,10 @@
 
   <!--About screen-->
   <string name="about_pref">Quant a</string>
-  <string name="podcini_version">Versió d\'Podcini</string>
+  <string name="podcini_version">Versió d\'Sonobulle</string>
     <string name="privacy_policy">Política de privacitat</string>
   <string name="licenses">Llicències</string>
-  <string name="licenses_summary">Podcini usa altre programari genial</string>
+  <string name="licenses_summary">Sonobulle usa altre programari genial</string>
   <!--Search-->
 
     <string name="search_label">Cerca</string>
@@ -391,7 +391,7 @@
     <string name="import_export_error_label">Error d\'exportació</string>
   <string name="export_success_title">Exportació correcta</string>
     <string name="successful_import_label">Importació correcta</string>
-  <string name="import_ok">Si us plau, premeu D\'acord per reiniciar Podcini</string>
+  <string name="import_ok">Si us plau, premeu D\'acord per reiniciar Sonobulle</string>
 
   <string name="favorites_export_label">Exportar preferits</string>
   <string name="favorites_export_summary">Exportar episodis favorits a un arxiu</string>
@@ -414,7 +414,7 @@
   <string name="synchronization_host_explanation">Podeu triar el vostre propi servidor per sincronitzar-lo. Quan hàgiu identificat el vostre servidor de sincronització preferit, introduïu la seva adreça aquí.</string>
   <string name="synchronization_host_label">Adreça del servidor</string>
   <string name="proceed_to_login_butLabel">Continua per iniciar la sessió</string>
-  <string name="synchronization_nextcloud_authenticate_browser">Concediu accés des de la finestra del navegador oberta i torneu a Podcini.</string>
+  <string name="synchronization_nextcloud_authenticate_browser">Concediu accés des de la finestra del navegador oberta i torneu a Sonobulle.</string>
   <string name="gpodnetauth_login_butLabel">Entra</string>
     <string name="username_label">Nom d\'usuari</string>
   <string name="password_label">Contrasenya</string>
@@ -473,7 +473,7 @@
     <string name="local_folder">Carpeta local</string>
   <string name="reconnect_local_folder">Torna a connectar la carpeta local</string>
   <string name="reconnect_local_folder_warning">En cas de denegació de permisos, pots utilitzar-ho per tornar a connectar a la mateixa carpeta. No seleccionis cap altra carpeta.</string>
-  <string name="local_feed_description">Aquest podcast virtual es va crear afegint una carpeta a Podcini.</string>
+  <string name="local_feed_description">Aquest podcast virtual es va crear afegint una carpeta a Sonobulle.</string>
   <string name="unable_to_start_system_file_manager">No es pot iniciar el gestor de fitxers del sistema</string>
 
 

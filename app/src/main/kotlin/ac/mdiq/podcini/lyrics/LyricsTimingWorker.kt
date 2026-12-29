@@ -37,10 +37,11 @@ class LyricsTimingWorker(context: Context, params: WorkerParameters) : Coroutine
             val lyrics = libraryJson.decodeFromString<Lyrics>(row.timingInput)
             val location = episodeById(recording)?.availableLocalLocation ?: row.timingLocation
             val lines = AudioTiming.suggest(location, lyrics.lines, inputData.getBoolean("download", false))
-            val matched = lines.any { it.start != null }
+            val proposal = timingProposal(lyrics, lines, LyricsRepository.cachedCandidates(row))
+            val matched = proposal != null
             LyricsRepository.timingEdit(recording) {
                 if (it.timingId == id.toString()) {
-                    it.timingProposal = if (matched) libraryJson.encodeToString(lyrics.copy(lines = lines)) else ""
+                    it.timingProposal = proposal?.let { value -> libraryJson.encodeToString(value) }.orEmpty()
                     it.timingInput = ""
                     it.timingLocation = ""
                 }

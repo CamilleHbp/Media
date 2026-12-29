@@ -58,3 +58,10 @@ libs
 # Python validation tools
 __pycache__/
 *.pyc
+
+# Pinned updater libraries are Android build inputs.
+!app/libs/
+app/libs/*
+!app/libs/camille-updater-*.aar
+!app/libs/camille-updater-*.aar.sha256
+!app/libs/camille-updater.md

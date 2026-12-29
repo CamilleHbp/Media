@@ -5,11 +5,9 @@ import ac.mdiq.podcini.ui.actions.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import ac.mdiq.podcini.storage.database.availableLocalLocation
-import ac.mdiq.podcini.storage.database.availableRemoteLocation
 import ac.mdiq.podcini.storage.database.libraryKind
 import ac.mdiq.podcini.storage.database.playableLocations
-import ac.mdiq.podcini.ui.actions.singlePlaybackType
+import ac.mdiq.podcini.ui.actions.playbackType
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.playback.actQueueFlow
 import ac.mdiq.podcini.playback.theatres
@@ -35,12 +33,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,12 +59,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 
+@Composable
+internal fun LibraryDrawerButton() {
+    val drawer = LocalDrawerController.current ?: return
+    IconButton(onClick = drawer::open) {
+        Icon(androidx.compose.material.icons.Icons.Filled.Menu, stringResource(R.string.ui_open_drawer))
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArchiveTopBar(title: String, back: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
         title = { Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = { if (back) IconButton(onClick = { navBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_back)) } },
+        navigationIcon = { if (back) IconButton(onClick = { navBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_back)) } else LibraryDrawerButton() },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
     )
@@ -110,7 +119,7 @@ fun ArchiveEpisodeRow(
     selected: Boolean, selecting: Boolean, isExternal: Boolean,
     statusMode: StatusRowMode, showActions: Boolean,
     downloadProgress: Int?, onOpen: () -> Unit, onSelect: () -> Unit,
-    onAction: (suspend (Episode, ButtonTypes) -> Unit)?,
+    onAction: (suspend (Episode) -> Unit)?,
     downloadQueued: Boolean = false,
     showHighlights: Boolean = false,
     fileManagementAllowed: Boolean = true,
@@ -130,7 +139,7 @@ fun PagedEpisodeRow(
     selected: Boolean, selecting: Boolean, isExternal: Boolean,
     statusMode: StatusRowMode, showActions: Boolean,
     downloadProgress: Int?, onOpen: () -> Unit, onSelect: () -> Unit,
-    onAction: (suspend (Episode, ButtonTypes) -> Unit)?,
+    onAction: (suspend (Episode) -> Unit)?,
     downloadQueued: Boolean = false,
     showHighlights: Boolean = false,
     fileManagementAllowed: Boolean = true,
@@ -146,7 +155,11 @@ fun PagedEpisodeRow(
     var rate by remember(row.id) { mutableStateOf(false) }
     var organize by remember(row.id) { mutableStateOf(false) }
     var schedule by remember(row.id) { mutableStateOf(false) }
-    val extraActions = remember(row.id) { lazy { listOf(AddComment(), Shelve(), AddTodo(), SetPlaybackState(), SetDueDate(), Timer()) } }
+    val extraActions = remember(row.id) { lazy { buildList {
+        add(AddComment()); add(Shelve()); add(AddTodo())
+        if (!row.music) add(SetPlaybackState())
+        add(SetDueDate()); add(Timer())
+    } } }
     if (extraActions.isInitialized()) extraActions.value.forEach { it.ActionOptions() }
     if (rate) ChooseRatingDialog(listOf(episode)) { rate = false }
     if (organize || schedule) CommonPopupCard(onDismiss = { organize = false; schedule = false }) {
@@ -167,9 +180,11 @@ fun PagedEpisodeRow(
     if (locations) MediaLocationsDialog(episode) { locations = false }
     var chooseQueue by remember(row.id) { mutableStateOf(false) }
     val title = row.title.ifBlank { stringResource(R.string.archive_no_title) }
-    val primaryLabel = stringResource(if (playing) R.string.archive_pause_episode else R.string.archive_play_episode, title)
+    val primaryLabel = stringResource(
+        if (row.music) if (playing) R.string.music_pause_track else R.string.music_play_track
+        else if (playing) R.string.archive_pause_episode else R.string.archive_play_episode, title)
     val largeText = LocalConfiguration.current.fontScale >= 1.3f
-    val finished = row.finished(completionPercent)
+    val finished = !row.music && row.finished(completionPercent)
     val surface = when { selected -> MaterialTheme.colorScheme.secondaryContainer; current -> MaterialTheme.colorScheme.primaryContainer; finished -> MaterialTheme.colorScheme.surfaceContainerLow; else -> MaterialTheme.colorScheme.surface }
     val downloading = downloadQueued || downloadProgress != null
     val local = row.local
@@ -194,7 +209,7 @@ fun PagedEpisodeRow(
         onDetails = { expanded = false; onOpen() }) { group ->
         when (group) {
             EpisodeActionGroup.Listen -> {
-                episode.singlePlaybackType?.let { type ->
+                episode.playbackType(single = true)?.let { type ->
                     EpisodeActionRow(stringResource(R.string.play_only_item), R.drawable.ic_play_24dp) {
                         expanded = false
                         ActionButton(episode, typeInit = type).onClick()
@@ -209,7 +224,7 @@ fun PagedEpisodeRow(
                 if (!isExternal) {
                     EpisodeActionRow(stringResource(R.string.set_rating_label), R.drawable.ic_star) { expanded = false; rate = true }
                     EpisodeActionRow(stringResource(R.string.archive_organize), R.drawable.baseline_label_24) { expanded = false; organize = true }
-                    EpisodeActionRow(stringResource(if (finished) R.string.context_mark_unplayed else R.string.archive_mark_played), R.drawable.ic_mark_played) {
+                    if (!row.music) EpisodeActionRow(stringResource(if (finished) R.string.context_mark_unplayed else R.string.archive_mark_played), R.drawable.ic_mark_played) {
                         expanded = false
                         runOnIOScope { upsert(episode) { it.setPlayState(if (finished) EpisodeState.UNPLAYED else EpisodeState.PLAYED, resetPosition = finished) } }
                     }
@@ -248,15 +263,23 @@ fun PagedEpisodeRow(
             theatres.filter { it.mPlayerFlow.value?.curMediaFlow?.value?.id == episode.id }.forEach { it.mPlayerFlow.value?.pause(false) }
             return
         }
-        button.item = episode
-        val type = when {
-            episode.availableLocalLocation != null -> if (button.preferSingle) ButtonTypes.PLAY_ONE else ButtonTypes.PLAY
-            episode.availableRemoteLocation == null -> ButtonTypes.TTS_NOW
-            else -> if (button.preferSingle) ButtonTypes.STREAM_ONE else ButtonTypes.STREAM
+        if (current) {
+            theatres.firstNotNullOfOrNull { theatre ->
+                theatre.mPlayerFlow.value?.takeIf { it.curMediaFlow.value?.id == episode.id && it.isPaused }
+            }?.let { player ->
+                player.play()
+                return
+            }
         }
-        button.type = type
-        button.beforePlayback = { onAction?.invoke(episode, type) }
-        button.onClick()
+        val action = episode.playbackType(button.preferSingle)
+        if (row.music && action == null) {
+            ac.mdiq.podcini.utils.UserError.Playback.report("MusicBrowser",
+                ac.mdiq.podcini.utils.localizedString(R.string.music_track_unavailable))
+            return
+        }
+        button.item = episode
+        button.type = action ?: ButtonTypes.TTS_NOW
+        button.onClick(onAction)
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(surface)
         .combinedClickable(
@@ -266,22 +289,28 @@ fun PagedEpisodeRow(
             onLongClickLabel = if (isExternal) stringResource(R.string.archive_episode_actions, title)
             else stringResource(if (selecting) R.string.ux_selection_range else R.string.archive_select),
             onLongClick = { if (!isExternal) onSelect() else expanded = true })) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (row.music) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selecting) Checkbox(checked = selected, onCheckedChange = { onOpen() })
-            else PodcastArtwork(row.image, Modifier.size(if (largeText) 56.dp else 72.dp), finished = finished)
+            else PodcastArtwork(row.image, Modifier.size(if (row.music) 56.dp else if (largeText) 56.dp else 72.dp), finished = finished && !row.music)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 4.dp)) {
-                Text(title, color = if (finished) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, maxLines = if (largeText) 5 else 3, overflow = TextOverflow.Ellipsis)
+                Text(title, color = if (finished && !row.music) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, maxLines = if (largeText) 5 else 3, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 if (showSource) Text(row.source.ifBlank { stringResource(R.string.archive_no_source) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val state = buildList {
-                    if (current) add(stringResource(if (playing) R.string.archive_playing else R.string.archive_paused))
-                    if (downloadQueued) add(stringResource(R.string.download_queue_waiting))
-                    if (finished) add(stringResource(R.string.playback_finished))
-                    if (row.downloaded) add(stringResource(R.string.archive_downloaded))
-                }.joinToString(" · ")
-                val time = durationStringAdapt((row.duration - row.position).coerceAtLeast(0))
-                Text(listOf(time, state).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                EpisodePlaybackHistory(row)
+                if (row.music) {
+                    val duration = durationStringAdapt(row.duration)
+                    val summary = if (current) stringResource(if (playing) R.string.archive_playing else R.string.archive_paused) + " · " + duration else duration
+                    Text(summary, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    val state = buildList {
+                        if (current) add(stringResource(if (playing) R.string.archive_playing else R.string.archive_paused))
+                        if (downloadQueued) add(stringResource(R.string.download_queue_waiting))
+                        if (finished) add(stringResource(R.string.playback_finished))
+                        if (row.downloaded) add(stringResource(R.string.archive_downloaded))
+                    }.joinToString(" · ")
+                    val time = durationStringAdapt((row.duration - row.position).coerceAtLeast(0))
+                    Text(listOf(time, state).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    EpisodePlaybackHistory(row)
+                }
                 if (showHighlights) {
                     val reasons = buildList {
                         if (row.rating >= Rating.GOOD.code) add(stringResource(R.string.archive_liked))
@@ -331,16 +360,47 @@ fun PagedEpisodeRow(
                                     progress = { downloadProgress.coerceIn(0, 100) / 100f }, modifier = Modifier.size(36.dp), strokeWidth = 2.dp)
                                 else CircularProgressIndicator(modifier = Modifier.size(36.dp), strokeWidth = 2.dp)
                             }
-                            Icon(episodeRowPainter(if (saved) R.drawable.ic_check else if (downloadQueued) R.drawable.baseline_watch_later_24 else if (cancel) R.drawable.ic_cancel else R.drawable.ic_download), label, Modifier.size(24.dp))
+                            val icon = when {
+                                saved -> R.drawable.ic_downloaded
+                                downloadQueued -> R.drawable.baseline_watch_later_24
+                                cancel -> R.drawable.ic_cancel
+                                else -> R.drawable.ic_download
+                            }
+                            Icon(episodeRowPainter(icon), label, Modifier.size(24.dp))
                         }
                     }
                 }
             }
-            if (!selecting) IconButton(onClick = { expanded = true }) {
+            if (row.music && !selecting) {
+                MusicFavouriteButton(row.rating >= Rating.GOOD.code) { toggleMusicFavourite(episode) }
+                var add by remember(row.id) { mutableStateOf(false) }
+                var tags by remember(row.id) { mutableStateOf(false) }
+                var editDetails by rememberSaveable(row.id) { mutableStateOf(false) }
+                if (tags) MediaTagsDialog(listOf(row.id)) { tags = false }
+                if (editDetails) SongDetailsEditor(episode) { editDetails = false }
+                Box {
+                    IconButton(onClick = { add = true }) {
+                        Icon(Icons.Default.MoreVert, stringResource(R.string.music_organize_track, title))
+                    }
+                    DropdownMenu(add, { add = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.music_append_queue)) }, onClick = {
+                            add = false
+                            runOnIOScope { addToQueue(listOf(episode), actQueueFlow.value, EnqueueLocation.BACK) }
+                        })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.playlist_add)) }, onClick = { add = false; chooseQueue = true })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.tags_label)) }, onClick = { add = false; tags = true })
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.music_edit_track)) },
+                            leadingIcon = { Icon(Icons.Default.Edit, null) },
+                            onClick = { add = false; editDetails = true },
+                        )
+                    }
+                }
+            } else if (!selecting) IconButton(onClick = { expanded = true }) {
                 Icon(episodeRowPainter(0), stringResource(R.string.archive_episode_actions, title))
             }
         }
-        if (row.duration > 0 && (current || row.playedPosition > 0)) LinearProgressIndicator(
+        if (row.duration > 0 && (current || (!row.music && row.playedPosition > 0))) LinearProgressIndicator(
             progress = { ((if (current) row.position else row.playedPosition).toFloat() / row.duration).coerceIn(0f, 1f) },
             color = if (finished) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
             modifier = Modifier.fillMaxWidth().height(2.dp))

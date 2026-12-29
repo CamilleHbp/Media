@@ -170,11 +170,28 @@ internal fun EpisodeActionSheet(
                 Column(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(episode.title ?: stringResource(R.string.archive_no_title), style = MaterialTheme.typography.titleMedium,
                         maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                    val source = episode.feed?.title ?: episode.parentTitle
+                    val source = if (media.libraryKind == "music") media.artist.ifBlank { media.albumArtist } else episode.feed?.title ?: episode.parentTitle
                     if (!source.isNullOrBlank()) Text(source, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+            }
+            if (media.libraryKind == "music") {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                    EpisodeActionRow(stringResource(R.string.tags_label), R.drawable.ic_tag, opensChoices = true) { editTags = true }
+                    EpisodeActionRow(stringResource(if (favourite) R.string.episode_unfavourite else R.string.episode_favourite),
+                        R.drawable.ic_star, active = favourite) {
+                        toggleMusicFavourite(media)
+                        onDismiss()
+                    }
+                    EpisodeActionRow(stringResource(R.string.music_append_queue), R.drawable.ic_playlist_play) {
+                        runOnIOScope { addToQueue(listOf(media), actQueueFlow.value, EnqueueLocation.BACK) }
+                        onDismiss()
+                    }
+                    EpisodeActionRow(stringResource(R.string.playlist_add), R.drawable.outline_playlist_add_24,
+                        opensChoices = true, onClick = onChoosePlaylist)
+                }
+                return@Column
             }
             EpisodeActionTabs(group) { group = it }
             key(group) {

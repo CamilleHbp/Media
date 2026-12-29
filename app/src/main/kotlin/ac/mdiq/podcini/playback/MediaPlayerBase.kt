@@ -91,7 +91,11 @@ abstract class MediaPlayerBase {
 
     var playerId: Int = -1
 
-    var castPlayer: Player? = null
+    private val currentPlayer = MutableStateFlow<Player?>(null)
+    internal val attachedPlayer: kotlinx.coroutines.flow.StateFlow<Player?> get() = currentPlayer
+    var castPlayer: Player?
+        get() = currentPlayer.value
+        set(value) { currentPlayer.value = value }
 
     var curState: CurrentState = CurrentState()
 
@@ -374,7 +378,9 @@ abstract class MediaPlayerBase {
         Logd(TAG) { "resetPosSaverInterval curMediaFlow.value: ${curMediaFlow.value?.title}" }
         curMediaFlow.value?.apply {
             Logd(TAG) { "resetPosSaverInterval speed: $speed duration: ${this.duration} ${(0.02 * this.duration / speed).toInt()}" }
-            positionSaverInterval = (if (appPrefsFlow!!.value.useAdaptiveProgressUpdate) max(MIN_POSITION_SAVER_INTERVAL, (0.02 * this.duration / speed).toInt()) else MIN_POSITION_SAVER_INTERVAL).toLong()
+            positionSaverInterval = if (appPrefsFlow!!.value.useAdaptiveProgressUpdate)
+                (0.02 * duration / speed).toLong().coerceIn(MIN_POSITION_SAVER_INTERVAL.toLong(), 15_000L)
+            else MIN_POSITION_SAVER_INTERVAL.toLong()
         }
     }
 
@@ -390,10 +396,11 @@ abstract class MediaPlayerBase {
         positionSaverJob = appMainScope.launch {
             while (isActive) {
                 delay(positionSaverInterval.milliseconds)
-                val position = getPosition()
+                val position = getPlayerPosition()
+                if (position < 0) continue
                 Logd(TAG) { "positionSaverTick positionSaverInterval: $positionSaverInterval currentPosition: $position $prevPosition" }
                 if (position != prevPosition) {
-                    persistCurrentPosition(false, curMediaFlow.value, position)
+                    persistCurrentPosition(curMediaFlow.value, position)
                     // skip ending
                     val duration = getDuration()
                     val remainingTime = duration - position
@@ -412,7 +419,7 @@ abstract class MediaPlayerBase {
                     samePositionCount = 0
                 } else {
                     samePositionCount++
-                    if (samePositionCount > 10) pause(false)
+                    if (samePositionCount > 10 && castPlayer?.isPlaying != true) pause(false)
                 }
             }
         }
@@ -433,6 +440,8 @@ abstract class MediaPlayerBase {
     fun getDuration(): Int = curMediaFlow.value?.duration ?: Episode.INVALID_TIME
 
     abstract fun getPlayerPosition(): Int
+
+    open fun displayPosition(): Int = getPosition()
 
     fun getPosition(): Int {
         //        showStackTrace()
@@ -469,7 +478,7 @@ abstract class MediaPlayerBase {
     fun prepareMedia(playable: Episode, streaming: Boolean, startWhenPrepared: Boolean, prepareImmediately: Boolean, audioOnly: Boolean = false, forceReset: Boolean = false, doPostPlayback: Boolean = true, repeatItem: Boolean = false, queueEntryId: Long? = null) {
         Logd(TAG) { "prepareMedia statusFlow=${status} stream=$streaming startWhenPrepared=$startWhenPrepared prepareImmediately=$prepareImmediately forceReset=$forceReset ${playable.getEpisodeTitle()} " }
 //        showStackTrace()
-        if (!forceReset && playable.id == prevMedia?.id && isPlaying) {
+        if (!forceReset && playable.id == curMediaFlow.value?.id && isPlaying) {
             Logd(TAG) { "prepareMedia Method call was ignored: media file already playing." }
             return
         }
@@ -481,24 +490,19 @@ abstract class MediaPlayerBase {
             if (doPostPlayback) {
                 Logd(TAG) { "prepareMedia: curMediaFlow.value exist statusFlow=${status}" }
                 Logd(TAG) { "prepareMedia starts new playable:${playable.id} curMediaFlow.value:${curMediaFlow.value!!.id} prevMedia:${prevMedia?.id}" }
-                // set temporarily to pause in order to update list with current position
-//                if (isPlaying || isPaused)
-                onPlaybackPause(curMediaFlow.value, getPosition())
-                // stop playback of this episode
-//                if (isPaused || isPlaying || isPrepared) castPlayer?.stop()
-                if (curMediaFlow.value?.id != playable.id) onPostPlayback(curMediaFlow.value!!, ended = false, skipped = true, true)
-//                handlePlayerStatus(PlayerStatus.INDETERMINATE, null)
+                onPlaybackPause(curMediaFlow.value, getPlayerPosition())
+                onPostPlayback(curMediaFlow.value!!, ended = false, skipped = true, playingNext = true)
             }
         }
 
         if (isCasting) setCastPlayImmediately()
         Logd(TAG) { "prepareMedia preparing for playable:${playable.id} ${playable.getEpisodeTitle()}" }
-        if (playable.playState < EpisodeState.PROGRESS.code) runOnIOScope { upsert(playable) { it.setPlayState(EpisodeState.PROGRESS) } }
+        if (playable.libraryKind != "music" && playable.playState < EpisodeState.PROGRESS.code) runOnIOScope { upsert(playable) { it.setPlayState(EpisodeState.PROGRESS) } }
         val sameMedia = playable.id == curMediaFlow.value?.id
         if (queueEntryId != null) selectQueueEntry(queueEntryId)
         setAsCurMedia(playable)
         if (forceReset) {
-            curMediaFlow.value = playable
+            curMediaFlow.value = episodeById(playable.id) ?: playable
             if (sameMedia) curClient = clientByEpisode(curMediaFlow.value!!)
         }
         Logd(TAG) { "prepareMedia media.forceVideo: ${curMediaFlow.value?.forceVideo}" }
@@ -550,19 +554,24 @@ abstract class MediaPlayerBase {
 
     fun playPause() {
         Logd(TAG) { "playPause statusFlow: $status" }
-        when {
-            isPlaying -> pause(reinit = false)
-            isPaused || isPrepared -> play()
-            isInitialized -> {
-                isStartWhenPrepared = true
-                prepareInitialized()
-            }
-            else -> Loge(TAG, localizedString(R.string.message_play_pause_button_was_pressed_and_playbackservice_state_was_unkno, (status).toString()))
-        }
+        if (isPlaying) pause(reinit = false) else play()
     }
 
     fun play() {
-        Logd(TAG) { "play(): statusFlow: $status playbackState: ${castPlayer?.playbackState}" }
+        if (curMediaFlow.value == null) return
+        if (isInitialized) {
+            isStartWhenPrepared = true
+            prepareInitialized()
+            return
+        }
+        if (isStopped || isError) {
+            if (dataSourceJob?.isActive != true) startPlaying()
+            return
+        }
+        if (isPlaying) {
+            if (shouldSetSource()) startPlaying() else castPlayer?.play()
+            return
+        }
         if (isPaused || isPrepared) {
             Logd(TAG) { "play() Resuming/Starting playback" }
             if (shouldSetSource()) setSource()
@@ -717,10 +726,7 @@ abstract class MediaPlayerBase {
                     }
                     onPostPlayback(currentMedia, hasEnded, wasSkipped, true)
                     val next = episodeById(nextMedia.id) ?: nextMedia
-                    val queueEntries = actQueueFlow.value.entries
-                    val repeated = queueEntries.takeWhile { it.id != nextEntry!!.id }.any { it.episodeId == next.id } ||
-                        queueEntries.indexOfFirst { it.id == nextEntry!!.id } <= queueEntries.indexOfFirst { it.id == currentQueueEntryId.value }
-                    val toPlay = if (next.libraryKind == "music" || repeated) upsertBlk(next) { it.position = 0 } else next
+                    val toPlay = if (next.libraryKind == "music") upsertBlk(next) { it.position = 0 } else next
                     prepareMedia(playable = toPlay, streaming = needStreaming, startWhenPrepared = wasPlayng, prepareImmediately = wasPlayng, doPostPlayback = false, forceReset = nextMedia.id == currentMedia.id, queueEntryId = nextEntry!!.id)
                     if (widgetId.isNotEmpty()) notifyWidget()
                 }
@@ -761,32 +767,26 @@ abstract class MediaPlayerBase {
                 else -> 0L
             }
             val newPosition = currentPosition - rewindTime.toInt()
-            return max(newPosition, 0)
+            return if (newPosition > 0) newPosition else currentPosition
         } else return currentPosition
     }
 
+    private var activeEpisodeId: Long? = null
+    private var segmentStartedMs = 0L
+
     protected fun onPlaybackStart(playable: Episode, position: Int) {
+        activeEpisodeId = playable.id
+        segmentStartedMs = android.os.SystemClock.elapsedRealtime()
         Logd(TAG) { "onPlaybackStart ${playable.title}" }
         Logd(TAG) { "onPlaybackStart position: $position delayInterval: $positionSaverInterval" }
-        if (position > 0) {
-            upsertBlk(playable) {
-                it.position = position
-                it.setPlaybackStart()
-            }
-        } else {
-            // skip intro
-            val feed = playable.feed
-            val skipIntro = feed?.introSkip ?: 0
-            val skipIntroMS = skipIntro * 1000
-            if (skipIntro > 0 && playable.position < skipIntroMS) {
-                val duration = getDuration()
-                if (duration !in 1..skipIntroMS) {
-                    Logd(TAG) { "onPlaybackStart skipIntro ${playable.getEpisodeTitle()}" }
-                    seekTo(skipIntroMS)
-                    LogtFor(TAG, curMediaFlow.value?.id, context.getString(R.string.pref_feed_skip_intro_toast, skipIntro))
-                }
-            }
-            upsertBlk(playable) { it.setPlaybackStart() }
+        upsertBlk(playable) {
+            if (position >= 0) it.position = position
+            it.setPlaybackStart(trackHistory = it.libraryKind != "music")
+        }
+        val introMs = (playable.feed?.introSkip ?: 0) * 1000
+        if (position == 0 && introMs > 0 && getDuration() !in 1..introMs) {
+            seekTo(introMs)
+            LogtFor(TAG, playable.id, context.getString(R.string.pref_feed_skip_intro_toast, introMs / 1000))
         }
         prevPosition = Episode.INVALID_TIME
         samePositionCount = 0
@@ -796,13 +796,21 @@ abstract class MediaPlayerBase {
     protected fun onPlaybackPause(playable: Episode?, position: Int) {
         Logd(TAG) { "onPlaybackPause $position ${playable?.title}" }
         cancelPositionSaver()
-        val saved = persistCurrentPosition(position == Episode.INVALID_TIME || playable == null, playable, position)
-        saved?.let { SynchronizationQueueSink.enqueueEpisodePlayedIfSyncActive(it, it.hasAlmostEnded()) }
+        if (playable == null || activeEpisodeId != playable.id) return
+        val saved = persistCurrentPosition(playable, position)
+        activeEpisodeId = null
+        saved?.takeUnless { it.libraryKind == "music" }?.let { SynchronizationQueueSink.enqueueEpisodePlayedIfSyncActive(it, it.hasAlmostEnded()) }
     }
 
     private fun onPostPlayback(playable: Episode, ended: Boolean, skipped: Boolean, playingNext: Boolean) {
         Logd(TAG) { "onPostPlayback(): ended=$ended skipped=$skipped playingNext=$playingNext media=${playable.getEpisodeTitle()}" }
+        activeEpisodeId = null
         val completedOrigin = playlistOriginId
+        if (playable.libraryKind == "music") {
+            if (ended || playingNext) upsertBlk(playable) { it.position = 0 }
+            if (ended && !skipped) runOnIOScope { completePlaylistItem(playable.id, completedOrigin) }
+            return
+        }
         val entries = actQueueFlow.value.entries
         val currentIndex = entries.indexOfFirst { it.id == currentQueueEntryId.value }
         val queuedAgain = entries.drop(currentIndex + 1).any { it.episodeId == playable.id } || actQueueFlow.value.repeatQueue
@@ -824,7 +832,9 @@ abstract class MediaPlayerBase {
             if (markPlayed) {
                 val keepState = it.playState == EpisodeState.FOREVER.code ||
                     (it.playState == EpisodeState.AGAIN.code && nowInMillis() - it.playStateSetTime < it.duration)
+                val resumePosition = it.position
                 if (!keepState && it.playState != EpisodeState.PLAYED.code) it.setPlayState(EpisodeState.PLAYED)
+                if (!completed) it.position = resumePosition
                 if (ended || (skipped && smartMarkAsPlayed)) it.position = 0
                 if (completed) it.playbackCompletionTime = nowInMillis()
             }
@@ -843,17 +853,28 @@ abstract class MediaPlayerBase {
         }
     }
 
-    private fun persistCurrentPosition(fromMediaPlayer: Boolean, playable_: Episode?, position_: Int): Episode? {
-        val playable = if (fromMediaPlayer) curMediaFlow.value else playable_
-        val position = if (fromMediaPlayer) getPosition() else position_
-        if (playable == null || position < 0) return null
+    private fun persistCurrentPosition(playable: Episode?, position: Int): Episode? {
+        if (playable == null || playable.id != activeEpisodeId || position < 0) return null
         val saved = upsertBlk(playable) { upsertDB(it, position) }
         prevPosition = position
         return saved
     }
 
+    protected fun onPlaybackSeek(media: Episode, from: Int, to: Int) {
+        if (to < 0) return
+        val active = activeEpisodeId == media.id
+        upsertBlk(media) {
+            if (active && from >= 0) upsertDB(it, from)
+            it.position = to
+            if (active) it.setPlaybackStart(trackHistory = it.libraryKind != "music")
+        }
+        if (active) segmentStartedMs = android.os.SystemClock.elapsedRealtime()
+    }
+
     private fun upsertDB(it: Episode, position: Int) {
-        it.recordPlaybackProgress(position, appPrefsFlow!!.value.completionPercent)
+        if (activeEpisodeId != it.id) return
+        it.recordPlaybackProgress(position, appPrefsFlow!!.value.completionPercent,
+            elapsedMs = android.os.SystemClock.elapsedRealtime() - segmentStartedMs)
     }
 
     fun setAudioStream(locale: String? = null, codec: String = "Any", aveBitrate: Int = 0) {
@@ -977,6 +998,7 @@ abstract class MediaPlayerBase {
     abstract fun recordClip(startPositionMs: Long, endPositionMs: Long? = null)
 
     open fun onDestroy() {
+        if (activeEpisodeId != null) onPlaybackPause(curMediaFlow.value, getPlayerPosition())
         currentMediaType = MediaType.UNKNOWN
         cancelPositionSaver()
         shutdown()

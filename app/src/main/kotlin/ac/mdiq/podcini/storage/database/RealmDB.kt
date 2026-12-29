@@ -3,6 +3,8 @@ package ac.mdiq.podcini.storage.database
 import ac.mdiq.podcini.config.settings.PreparedDatabaseRestore
 import ac.mdiq.podcini.BuildConfig
 import ac.mdiq.podcini.PodciniApp.Companion.appIOScope
+import ac.mdiq.podcini.lyrics.isLocalRecording
+import ac.mdiq.podcini.lyrics.manualLyricsKey
 import ac.mdiq.podcini.storage.model.AppAttribs
 import ac.mdiq.podcini.storage.model.AppPrefs
 import ac.mdiq.podcini.storage.model.AutoDLEQ
@@ -92,7 +94,7 @@ fun createRealmConfiguration(directory: String? = null): RealmConfiguration =
         ac.mdiq.podcini.lyrics.RecordingLyrics::class,
         MediaTagState::class,
         TagUndo::class,
-    )).name("Podcini.realm").schemaVersion(180)
+    )).name("Podcini.realm").schemaVersion(185)
         .migration({ mContext ->
             // Backup validation uses a private directory and must not affect the startup screen.
             if (directory == null) migrationInProgress.value = true
@@ -203,6 +205,17 @@ fun createRealmConfiguration(directory: String? = null): RealmConfiguration =
                     migrationProg.value = "episodes $offset"
                 }
                 Log.d(TAG, "migrating DB below 163 complete")
+            }
+            if (oldRealm.schemaVersion() < 185) {
+                newRealm.query("RecordingLyrics", "manual != ''").find().forEach { lyrics ->
+                    val id = lyrics.getValue<Long>("episodeId")
+                    val episode = newRealm.query("Episode", "id == $0", id).first().find() ?: return@forEach
+                    val location = listOfNotNull(episode.getNullableValue<String>("fileUrl"),
+                        episode.getNullableValue<String>("downloadUrl")).firstOrNull(::isLocalRecording) ?: return@forEach
+                    val title = episode.getNullableValue<String>("title").orEmpty()
+                    val artist = episode.getValue<String>("artist").ifBlank { episode.getValue<String>("albumArtist") }
+                    manualLyricsKey(location, title, artist)?.let { lyrics.set("manualKey", it) }
+                }
             }
         })
         .apply { if (directory != null) directory(directory) }

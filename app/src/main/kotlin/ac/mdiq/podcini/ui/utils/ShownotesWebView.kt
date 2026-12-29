@@ -95,7 +95,7 @@ class ShownotesWebView : WebView, View.OnLongClickListener {
             }
             HitTestResult.EMAIL_TYPE -> {
                 Logd(TAG) { "E-Mail of webview was long-pressed. Extra: " + r.extra }
-                ContextCompat.getSystemService(context, ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Podcini", r.extra))
+                ContextCompat.getSystemService(context, ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.app_name), r.extra))
                 // TODO: is checking SDK_INT <= 32 necessary?
                 Logt(TAG, context.getString(R.string.copied_to_clipboard))
                 return true

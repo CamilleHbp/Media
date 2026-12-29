@@ -1,4 +1,4 @@
-Podcini.C, an open source extensible media instrument, attuned to Puccini, adorned with pasticcini and aromatized with porcini, invites your harmonious heartbeats.
+Sonobulle is an open-source Android player for podcasts, music, video and local files.
 
 Notable features
 
@@ -27,5 +27,5 @@ Notable features
 
 Podcini is under active development by volunteers.
 You can contribute too, with code, comments or improvements.
-See source code on <a href="https://github.com/CamilleHbp/Podcini.C">github.com/CamilleHbp/Podcini.C</a>
+See source code on <a href="https://github.com/CamilleHbp/Media">github.com/CamilleHbp/Media</a>
 Based on <a href="https://github.com/XilinJia/Podcini.A">Podcini.A</a>.

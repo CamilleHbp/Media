@@ -100,6 +100,7 @@
     <string name="music_tag_folder_hint">Ajoutez une étiquette à une piste depuis son menu Organiser.</string>
     <string name="podcast_tag_folder_hint">Ajoutez une étiquette à un podcast ou à un épisode depuis son menu Organiser.</string>
     <string name="tag_filters_empty">Aucune étiquette ne correspond à ces filtres</string>
-    <string name="browse_empty_moods">Aucune humeur pour le moment</string>
-    <string name="browse_empty_moods_hint">Ajoutez ou actualisez un dossier de l’appareil pour lire les étiquettes d’humeur de vos fichiers audio.</string>
+    <string name="mobile_music_artwork">Images de la bibliothèque musicale</string>
+    <string name="show_media_covers">Afficher les pochettes</string>
+    <string name="show_media_covers_summary">Afficher les photos des artistes et les pochettes dans la bibliothèque, les résultats de recherche et le lecteur.</string>
 </resources>

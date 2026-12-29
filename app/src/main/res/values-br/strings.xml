@@ -153,7 +153,7 @@
   <string name="download_type_feed">Gwazh</string>
   <string name="download_type_media">Restr media</string>
   <string name="null_value_podcast_error">N\'eus podskignad ebet a glot.</string>
-  <string name="no_feed_url_podcast_found_by_search">Ar podskignad erbedet n\'en deus ket un ere RSS. Podcini en deus kavet unan a c\'hellfe klotañ.</string>
+  <string name="no_feed_url_podcast_found_by_search">Ar podskignad erbedet n\'en deus ket un ere RSS. Sonobulle en deus kavet unan a c\'hellfe klotañ.</string>
 
   <string name="confirm_mobile_streaming_notification_message">Diweredekaet eo ar streaming war ar c\'hennask hezoug en arventennoù. Stokit da lenn e streaming memestra.</string>
   <string name="confirm_mobile_streaming_button_always">Atav</string>
@@ -161,7 +161,7 @@
   <!--Mediaplayer messages-->
 
 
-    <string name="unknown_media_key">Podcini - stokell vedia dianav: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - stokell vedia dianav: %1$d</string>
   <string name="error_file_not_found">N\'eo ket bet kavet ar restr</string>
     <!--Queue operations-->
   <string name="queue_locked">Lost prennet</string>
@@ -277,10 +277,10 @@
   <string name="pref_contribute">Kemer perzh</string>
   <!--About screen-->
   <string name="about_pref">A-zivout</string>
-  <string name="podcini_version">Handelv Podcini</string>
+  <string name="podcini_version">Handelv Sonobulle</string>
     <string name="privacy_policy">Reolenn a-fet buhez prevez</string>
   <string name="licenses">Lañvazioù</string>
-  <string name="licenses_summary">Podcini a ra gant meziantoù all</string>
+  <string name="licenses_summary">Sonobulle a ra gant meziantoù all</string>
   <!--Search-->
 
     <string name="search_label">Klask</string>
@@ -306,7 +306,7 @@
     <string name="import_export_error_label">Fazi ezporzhiañ</string>
   <string name="export_success_title">Ezporzhiet gant berzh</string>
     <string name="successful_import_label">Enporzhiet gant berzh</string>
-  <string name="import_ok">Pouezit war OK evit adloc\'hañ Podcini</string>
+  <string name="import_ok">Pouezit war OK evit adloc\'hañ Sonobulle</string>
 
   <string name="favorites_export_label">Ezporzhiañ ar sinedoù</string>
   <string name="favorites_export_summary">Ezporzhiañ ar sinedoù en ur restr</string>
@@ -327,7 +327,7 @@
     <string name="synchronization_summary_nextcloud">Gpoddersync a zo un arload mammenn digor evit Nextcloud a c\'hell bezañ staliet war ho servijer en un doare aes. An arload-mañ a zo distag eus ar raktres Podcini.</string>
   <string name="synchronization_host_label">Chomlec\'h ar servijer</string>
   <string name="proceed_to_login_butLabel">Kenderc\'hel gant ar c\'hevreañ</string>
-  <string name="synchronization_nextcloud_authenticate_browser">Roit aotre ar moned war ar merdeer web digoret ha deuit en-dro da Podcini.</string>
+  <string name="synchronization_nextcloud_authenticate_browser">Roit aotre ar moned war ar merdeer web digoret ha deuit en-dro da Sonobulle.</string>
   <string name="gpodnetauth_login_butLabel">Kennaskañ</string>
     <string name="username_label">Anv implijer</string>
   <string name="password_label">Ger-tremen</string>
@@ -379,7 +379,7 @@
     <string name="local_folder">Teuliad lec\'hel</string>
   <string name="reconnect_local_folder">Adkennaskañ un teuliad lec\'hel</string>
   <string name="reconnect_local_folder_warning">Gallout a rit implijout an dra-se evit adkennaskañ ar memes teuliad pa vez nac\'het an aotre. Arabat dibab un teuliad all.</string>
-  <string name="local_feed_description">Krouet eo bet ar podskignad galloudel-mañ en ur ouzhpennañ un teuliad da Podcini.</string>
+  <string name="local_feed_description">Krouet eo bet ar podskignad galloudel-mañ en ur ouzhpennañ un teuliad da Sonobulle.</string>
   <string name="unable_to_start_system_file_manager">N\'haller ket loc\'hañ merour restroù ar reizhiad</string>
 
 

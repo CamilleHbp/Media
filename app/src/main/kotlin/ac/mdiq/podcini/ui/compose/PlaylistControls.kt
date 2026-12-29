@@ -152,8 +152,9 @@ fun PlaylistEditorDialog(existing: PlayQueue? = null, rules: PlayQueue? = null, 
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.playlist_name)) }, singleLine = true, enabled = !saving, modifier = Modifier.fillMaxWidth())
                         if (existing == null && items.isEmpty()) FilterSingleChoice(listOf("manual" to stringResource(R.string.ux_playlist_manual), "smart" to stringResource(R.string.playlist_smart)), if (smart) "smart" else "manual") { smart = it == "smart" }
-                        Text(stringResource(if (smart) R.string.ux_playlist_smart_hint else R.string.ux_playlist_manual_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (smart) {
+                        val folderPlaylist = !existing?.folderRootId.isNullOrBlank()
+                        Text(stringResource(if (folderPlaylist) R.string.folder_playlist_hint else if (smart) R.string.ux_playlist_smart_hint else R.string.ux_playlist_manual_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (smart && !folderPlaylist) {
                             val catalogue by remember { libraryCatalogueFlow() }.collectAsStateWithLifecycle(LibraryCatalogue())
                             LibraryTagRules(filter, catalogue.tags.toList()) { browseRules = it.encode() }
                             if (tag.isNotBlank()) {
@@ -192,7 +193,7 @@ fun PlaylistEditorDialog(existing: PlayQueue? = null, rules: PlayQueue? = null, 
                                 if (saved.text.isNotBlank()) Text(saved.text, style = MaterialTheme.typography.bodyMedium)
                                 LibraryAppliedFilters(saved.copy(tags = emptyList(), excludedTags = emptyList())) { browseRules = it.copy(tags = saved.tags, excludedTags = saved.excludedTags, descendants = saved.descendants, allTags = saved.allTags).encode() }
                             }
-                        } else FilterExpansion(stringResource(R.string.playlist_after_completion), stringResource(if (remove) R.string.playlist_remove_completed else R.string.playlist_keep_hint)) {
+                        } else if (!smart) FilterExpansion(stringResource(R.string.playlist_after_completion), stringResource(if (remove) R.string.playlist_remove_completed else R.string.playlist_keep_hint)) {
                             if (savingQueue) FilterSingleChoice(listOf("temporary" to stringResource(R.string.browse_temp_playlist),
                                 "permanent" to stringResource(R.string.browse_permanent_playlist)), if (remove) "temporary" else "permanent") {
                                 remove = it == "temporary"
@@ -304,6 +305,7 @@ fun MediaLocationsDialog(item: Episode, onDismiss: () -> Unit) {
 
 @Composable
 fun playlistRuleSummary(playlist: PlayQueue): String {
+    if (playlist.folderRootId.isNotBlank()) return stringResource(R.string.folder_playlist_hint)
     val filter = ac.mdiq.podcini.storage.model.decodeLibraryFilter(playlist.ruleBrowseFilter)
     val parts = mutableListOf<String>()
     val kinds = listOfNotNull(playlist.ruleKind.takeIf { it != "all" }, filter?.kind?.takeIf { it != "all" }).distinct()

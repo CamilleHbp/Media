@@ -156,7 +156,7 @@
   <!--Mediaplayer messages-->
 
 
-    <string name="unknown_media_key">Podcini - Tundmatu meedia võti: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - Tundmatu meedia võti: %1$d</string>
   <string name="error_file_not_found">Faili ei leitud</string>
     <!--Queue operations-->
   <string name="lock_queue">Lukusta järjekord</string>
@@ -266,10 +266,10 @@
 
   <!--About screen-->
   <string name="about_pref">Info</string>
-  <string name="podcini_version">Podcinii versioon</string>
+  <string name="podcini_version">Sonobullei versioon</string>
     <string name="privacy_policy">Privaatsus</string>
   <string name="licenses">Litsentsid</string>
-  <string name="licenses_summary">Podcini kasutab teiste suurepärast tarkvara</string>
+  <string name="licenses_summary">Sonobulle kasutab teiste suurepärast tarkvara</string>
   <!--Search-->
     <string name="search_label">Otsi</string>
   <string name="no_results_for_query">\"%1$s\" otsimine ei andnud tulemusi</string>
@@ -293,7 +293,7 @@
     <string name="import_export_error_label">Viga eksportimisel</string>
   <string name="export_success_title">Eksportimine edukas</string>
     <string name="successful_import_label">Importimine oli edukas</string>
-  <string name="import_ok">Vajuta OK, et Podcini taaskäivitada</string>
+  <string name="import_ok">Vajuta OK, et Sonobulle taaskäivitada</string>
 
   <string name="favorites_export_label">Lemmikute eksport</string>
   <string name="favorites_export_summary">Ekspordi salvestatud lemmikud faili</string>
@@ -349,7 +349,7 @@
     <string name="local_folder">Kohalik kaust</string>
   <string name="reconnect_local_folder">Ühenda kohalik kaust uuesti</string>
   <string name="reconnect_local_folder_warning">Ligipääsuõiguste keelamise puhul võid kasutada seda, et täpselt sama kausta uuesti ühendada. Ära valli mõnda teist kausta.</string>
-  <string name="local_feed_description">See virtuaalne taskuhääling loodi kausta lisamisega Podcinii.</string>
+  <string name="local_feed_description">See virtuaalne taskuhääling loodi kausta lisamisega Sonobullei.</string>
   <string name="unable_to_start_system_file_manager">Süsteemi failihalduri käivitamine ebaõnnestus</string>
 
 

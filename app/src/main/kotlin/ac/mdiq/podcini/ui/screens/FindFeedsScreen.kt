@@ -1,6 +1,5 @@
 package ac.mdiq.podcini.ui.screens
 
-import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.ui.compose.ArchiveTopBar
 import ac.mdiq.podcini.ui.compose.ArchiveEmpty
@@ -23,13 +22,9 @@ import ac.mdiq.podcini.storage.database.allFeeds
 import ac.mdiq.podcini.storage.database.appAttribsFlow
 import ac.mdiq.podcini.storage.database.appPrefsFlow
 import ac.mdiq.podcini.storage.database.feedCountFlow
-import ac.mdiq.podcini.sourcing.feed.loadLocalFolder
-import ac.mdiq.podcini.storage.database.runOnIOScope
 import ac.mdiq.podcini.storage.database.upsertBlk
 import ac.mdiq.podcini.storage.model.SearchHistorySize
 import ac.mdiq.podcini.storage.model.SubscriptionLog.Companion.feedLogsMap
-import ac.mdiq.podcini.storage.utils.AddLocalFolder
-import ac.mdiq.podcini.storage.utils.persistedTrees
 import ac.mdiq.podcini.ui.compose.ConfirmDialog
 import ac.mdiq.podcini.ui.compose.CommonPopupCard
 import ac.mdiq.podcini.ui.compose.OnlineFeedItem
@@ -40,9 +35,6 @@ import ac.mdiq.podcini.utils.Logd
 import ac.mdiq.podcini.utils.Logs
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -206,12 +198,7 @@ fun FindFeedsScreen() {
         performRestore()
         vm.showProgress = false
     }
-    val addLocalFolderLauncher = rememberLauncherForActivityResult(AddLocalFolder()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        getAppContext().contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        persistedTrees.add(uri)
-        runOnIOScope { loadLocalFolder(uri) }
-    }
+    val pickFolder = rememberLibraryFolderPicker()
 
     if (vm.showOpmlImportSelectionDialog) OpmlImportSelectionDialog(vm.readElements) { vm.showOpmlImportSelectionDialog = false }
 
@@ -267,7 +254,7 @@ fun FindFeedsScreen() {
                 TextButton(onClick = { navTo(TopChart) }) { Text(stringResource(R.string.top_chart)) }
                 TextButton(onClick = { showAdvanced = true }) { Text(stringResource(R.string.archive_search_services)) }
                 TextButton(onClick = {
-                    try { addLocalFolderLauncher.launch(null) } catch (e: ActivityNotFoundException) { Logs(TAG, e, context.getString(R.string.unable_to_start_system_file_manager)) }
+                    try { pickFolder(false) } catch (e: ActivityNotFoundException) { Logs(TAG, e, context.getString(R.string.unable_to_start_system_file_manager)) }
                 }) { Text(stringResource(R.string.archive_add_local)) }
             }
         }

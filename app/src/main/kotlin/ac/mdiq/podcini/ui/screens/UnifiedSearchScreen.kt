@@ -27,7 +27,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -229,7 +230,6 @@ fun UnifiedSearchScreen() {
             SearchSession.focusRequested = false
         }
     }
-    var menu by remember { mutableStateOf(false) }
     var urlDialog by remember(vm.includesOnline) { mutableStateOf(false) }
     val state = rememberLazyListState()
     LaunchedEffect(vm) {
@@ -270,25 +270,15 @@ fun UnifiedSearchScreen() {
                         modifier = Modifier.weight(1f).focusRequester(inputFocus).semantics { traversalIndex = -1f }, shape = MaterialTheme.shapes.extraLarge,
                         leadingIcon = if (canReturnFromSearch()) { { IconButton(onClick = { keyboard?.hide(); returnFromSearch() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_back))
-                        } } } else null,
+                        } } } else { { ac.mdiq.podcini.ui.compose.LibraryDrawerButton() } },
                         trailingIcon = { if (vm.query.isNotEmpty()) IconButton(onClick = { vm.changeQuery("") }) {
                             Icon(Icons.Default.Close, stringResource(R.string.search_clear))
                         } else Icon(Icons.Default.Search, null) },
                         colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { vm.submit(); keyboard?.hide() }))
-                    AppSettingsButton()
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.archive_more)) }
-                        DropdownMenu(menu, { menu = false }) {
-                            if (vm.includesOnline && vm.query.isNotBlank()) DropdownMenuItem(text = { Text(stringResource(R.string.search_add_url)) }, onClick = { menu = false; urlDialog = true })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.search_advanced)) }, onClick = { menu = false; setLegacySearchTerms(vm.query); navTo(AdvancedSearch) })
-                            if (vm.includesOnline) DropdownMenuItem(text = { Text(stringResource(R.string.search_directories)) }, onClick = { menu = false; searchFeedsOnline(query = vm.query); navTo(PodcastDirectories) })
-                            HorizontalDivider()
-                            DropdownMenuItem(text = { Text(stringResource(R.string.archive_providers)) }, onClick = {
-                                menu = false; pfBackStack.clear(); pfBackStack.add(PFNav.Portal); pfBackStack.add(PFNav.Providers); navTo(Settings)
-                            })
-                        }
+                    IconButton(onClick = { setLegacySearchTerms(vm.query); navTo(AdvancedSearch) }) {
+                        Icon(ImageVector.vectorResource(R.drawable.ic_filter), stringResource(R.string.search_advanced))
                     }
                 }
                 LazyRow(modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -296,6 +286,14 @@ fun UnifiedSearchScreen() {
                         SearchScope.Playlists to R.string.library_playlists)) { (scope, title) ->
                         FilterChip(vm.scope == scope, { vm.changeScope(scope) }, label = { Text(stringResource(title)) })
                     }
+                }
+                if (vm.includesOnline) LazyRow(modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    if (vm.query.isNotBlank()) item { TextButton(onClick = { urlDialog = true }) { Text(stringResource(R.string.search_add_url)) } }
+                    item { TextButton(onClick = { searchFeedsOnline(query = vm.query); navTo(PodcastDirectories) }) { Text(stringResource(R.string.search_directories)) } }
+                    item { TextButton(onClick = { pfBackStack.clear(); pfBackStack.add(PFNav.Portal); pfBackStack.add(PFNav.Providers); navTo(Settings) }) {
+                        Text(stringResource(R.string.archive_providers))
+                    } }
                 }
                 Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(if (!vm.includesOnline) R.string.search_local_scope else R.string.search_online_scope),
@@ -380,10 +378,10 @@ fun UnifiedSearchScreen() {
                             }
                             val episode by lazy { episodes[index] }
                             val button = remember(row.id) { lazy { ActionButton(episode) } }
-                            PagedEpisodeRow(if (current?.id == row.id) current!!.displayRow() else row, { episode }, { button.value }, current?.id == row.id && playback == PlayerStatusSimple.PLAYING,
+                            PagedEpisodeRow(if (current?.id == row.id) current!!.displayRow().copy(rating = row.rating) else row, { episode }, { button.value }, current?.id == row.id && playback == PlayerStatusSimple.PLAYING,
                                 current?.id == row.id, false, false, false, StatusRowMode.Normal, true, null,
                                 onOpen = { episodeForInfo = episode }, onSelect = { episodeForInfo = episode },
-                                onAction = { e, _ -> replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(episodes), e.id, localizedString(R.string.archive_search)) }, showHighlights = false)
+                                onAction = { e -> prepareListPlayback(episodes, e, localizedString(R.string.archive_search)) }, showHighlights = false)
                         }
                         if (vm.scope == SearchScope.All && episodes.size > 3) item { BrowseActionRow(stringResource(R.string.search_show_episodes, episodes.size), librarySectionIcon("items"),
                             { vm.changeScope(SearchScope.Episodes) }, Modifier.padding(horizontal = 16.dp)) }

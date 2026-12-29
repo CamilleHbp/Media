@@ -26,5 +26,5 @@ fun libraryCatalogue(media: List<Episode>, feeds: List<Feed>, playlists: List<Pl
             tracks.map { it.id }.toSet())
     }.sortedBy { libraryKey(it.title) }
     return LibraryCatalogue(feeds, playlists, facets, creators, albums,
-        visibleTags((media.flatMap { it.tags } + feeds.flatMap { it.tags } + playlists.flatMap { it.tags } + emptyTags + TagKind.MOOD.root).flatMap(::tagParents)), true, tagCounts = countLibraryTags(facets.values))
+        visibleTags((media.flatMap { it.tags } + feeds.flatMap { it.tags } + playlists.flatMap { it.tags } + emptyTags).flatMap(::tagParents)), true, tagCounts = countLibraryTags(facets.values))
 }

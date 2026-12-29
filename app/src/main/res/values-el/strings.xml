@@ -38,7 +38,7 @@
     <string name="language_not_supported_by_tts">Η γλώσσα δεν υποστηρίζεται από το TTS</string>
     <string name="tts_init_failed">TTS init απέτυχε</string>
     <string name="episode_has_no_content">Το επεισόδιο δεν έχει περιεχόμενο</string>
-    <string name="unrestricted_background_permission_text">Για να παίξει με επιτυχία μια λίστα με επεισόδια στο παρασκήνιο, Podcini χρειάζεται Άδεια για απεριόριστη δραστηριότητα φόντου. Σημείωση σχετικά με ορισμένες μάρκες, υπάρχουν ανασηλωμένες ρυθμίσεις για αυτό, παρακαλώ βεβαιωθείτε για να τις ρυθμίσετε αναλόγως.</string>
+    <string name="unrestricted_background_permission_text">Για να παίξει με επιτυχία μια λίστα με επεισόδια στο παρασκήνιο, Sonobulle χρειάζεται Άδεια για απεριόριστη δραστηριότητα φόντου. Σημείωση σχετικά με ορισμένες μάρκες, υπάρχουν ανασηλωμένες ρυθμίσεις για αυτό, παρακαλώ βεβαιωθείτε για να τις ρυθμίσετε αναλόγως.</string>
     <string name="notification_permission_text">Από το Android 13, απαιτείται ειδοποίηση ανωτάτου επιπέδου για κανονική ανανέωση και αναπαραγωγή. Μπορείτε να απαγορεύσετε τις ειδοποιήσεις των υπο-catergories σύμφωνα με την επιθυμία σας.</string>
     <!-- Download Statistics fragment -->
     <string name="total_size_downloaded_podcasts">Συνολικό μέγεθος επεισοδίων στη συσκευή</string>
@@ -185,7 +185,7 @@
     <string name="forever">Πάντα</string>
     <string name="ignored">Αγνοήθηκε</string>
     <string name="visit_website_label">Επισκεφθείτε την ιστοσελίδα</string>
-    <string name="delete_local_feed_warning_body">Προειδοποίηση: διαγράφετε τοπικά επεισόδια. Θα διαγράψει τα αρχεία πολυμέσων από τον αποθηκευτικό χώρο της συσκευής σας. Δεν μπορεί να γίνει ξανά λήψη μέσω του Podcini. Συνέχεια?</string>
+    <string name="delete_local_feed_warning_body">Προειδοποίηση: διαγράφετε τοπικά επεισόδια. Θα διαγράψει τα αρχεία πολυμέσων από τον αποθηκευτικό χώρο της συσκευής σας. Δεν μπορεί να γίνει ξανά λήψη μέσω του Sonobulle. Συνέχεια?</string>
     <string name="share_existing">υπάρχον</string>
     <!-- Download messages and labels -->
     <string name="download_successful">επιτυχής</string>
@@ -230,7 +230,7 @@
     <string name="null_value_podcast_error">Δεν δόθηκε podcast που θα μπορούσε να εμφανιστεί.</string>
     <string name="no_feed_url_podcast_found_by_search">Το προτεινόμενο podcast δεν είχε σύνδεση RSS, ο Πονττσίνι βρήκε ένα podcast που θα μπορούσε να ταιριάξει</string>
     <string name="confirm_mobile_download_dialog_title">Επιβεβαίωση λήψης για κινητά</string>
-    <string name="confirm_mobile_download_dialog_message">Η λήψη μέσω σύνδεσης δεδομένων κινητής τηλεφωνίας είναι απενεργοποιημένη στις ρυθμίσεις. Το Podcini μπορεί να κατεβάσει το επεισόδιο αργότερα αυτόματα όταν είναι διαθέσιμο το Wi-Fi.</string>
+    <string name="confirm_mobile_download_dialog_message">Η λήψη μέσω σύνδεσης δεδομένων κινητής τηλεφωνίας είναι απενεργοποιημένη στις ρυθμίσεις. Το Sonobulle μπορεί να κατεβάσει το επεισόδιο αργότερα αυτόματα όταν είναι διαθέσιμο το Wi-Fi.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">Η εφαρμογή VPN σας προσποιείται ότι είναι ένα δίκτυο κινητής τηλεφωνίας (σύνδεση μετρητή). Η λήψη μέσω σύνδεσης δεδομένων κινητής τηλεφωνίας είναι απενεργοποιημένη στις ρυθμίσεις. Αν θέλετε να διορθωθεί αυτό το πρόβλημα, επικοινωνήστε με τους δημιουργούς της εφαρμογής VPN σας.</string>
     <string name="confirm_mobile_download_dialog_download_later">Λήψη αργότερα</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">Λήψη ούτως ή άλλως</string>
@@ -239,7 +239,7 @@
     <string name="confirm_mobile_streaming_button_once">Μία</string>
     <!-- Mediaplayer messages -->
 
-    <string name="unknown_media_key">Podcini - Άγνωστο κλειδί πολυμέσων: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - Άγνωστο κλειδί πολυμέσων: %1$d</string>
     <string name="error_file_not_found">Το αρχείο δεν βρέθηκε</string>
     <!-- Queue operations -->
     <string name="lock_queue">Κλείδωμα ουράς</string>
@@ -281,7 +281,7 @@
     <string name="project_pref">Έργο</string>
     <string name="synchronization_pref">Συγχρονισμός</string>
     <string name="pref_backup_on_google_title">Αυτόματα αντίγραφα ασφαλείας του OPML</string>
-    <string name="pref_backup_on_google_sum">Αυτόματα αντίγραφα ασφαλείας αρχείων OPML στην Google. Μόλις ενεργοποιηθεί, μετά την απεγκατάσταση του Podcini και την επανεγκατάσταση, οι συνδρομές μπορούν να αποκατασταθούν. Εναλλαγή αυτής της ρύθμισης θα επανεκκινήσουν το Podcini.</string>
+    <string name="pref_backup_on_google_sum">Αυτόματα αντίγραφα ασφαλείας αρχείων OPML στην Google. Μόλις ενεργοποιηθεί, μετά την απεγκατάσταση του Sonobulle και την επανεγκατάσταση, οι συνδρομές μπορούν να αποκατασταθούν. Εναλλαγή αυτής της ρύθμισης θα επανεκκινήσουν το Sonobulle.</string>
 
     <string name="import_export_pref">Εισαγωγή/Εξαγωγή</string>
     <string name="pref_auto_backup_title">Αυτόματο αντίγραφο ασφαλείας</string>
@@ -318,7 +318,7 @@
     <string name="auto_delete">Αυτόματη διαγραφή</string>
     <string name="pref_auto_local_delete_title">Αυτόματη διαγραφή από τοπικούς φακέλους</string>
     <string name="pref_auto_local_delete_sum">Συμπερίληψη τοπικών φακέλων στη λειτουργία αυτόματης διαγραφής</string>
-    <string name="pref_auto_local_delete_dialog_body">Σημειώστε ότι για τοπικούς φακέλους αυτό θα αφαιρέσει επεισόδια από το Podcini και θα διαγράψει τα αρχεία πολυμέσων τους από τον αποθηκευτικό χώρο της συσκευής σας. Δεν μπορούν να κατέβουν ξανά μέσω Podcini. Ενεργοποιήστε την αυτόματη διαγραφή\?</string>
+    <string name="pref_auto_local_delete_dialog_body">Σημειώστε ότι για τοπικούς φακέλους αυτό θα αφαιρέσει επεισόδια από το Sonobulle και θα διαγράψει τα αρχεία πολυμέσων τους από τον αποθηκευτικό χώρο της συσκευής σας. Δεν μπορούν να κατέβουν ξανά μέσω Sonobulle. Ενεργοποιήστε την αυτόματη διαγραφή\?</string>
     <string name="pref_mark_played_removes_from_queue_title">Η σήμανση που παίχτηκε αφαιρεί από την ουρά</string>
     <string name="pref_mark_played_removes_from_queue_sum">Αφαιρεί τα επεισόδια από όλες τις ουρές όταν είναι σημάδι επεισόδια όπως παίζονται </string>
     <string name="pref_skip_keeps_episodes_sum">Κρατήστε τα επεισόδια όταν παραλείπονται</string>
@@ -429,7 +429,7 @@
     <string name="pref_select_properties">Επιλογή ιδιοτήτων</string>
     <string name="pref_import_media_files_later">Τα αρχεία πολυμέσων μπορούν να εισαχθούν μόνο μετά την εισαγωγή της βάσης δεδομένων.</string>
     <string name="pref_default_page">Προεπιλεγμένη σελίδα</string>
-    <string name="pref_default_page_sum">Οθόνη που ανοίγει κατά την εκκίνηση του Podcini</string>
+    <string name="pref_default_page_sum">Οθόνη που ανοίγει κατά την εκκίνηση του Sonobulle</string>
     <string name="pref_back_button_opens_drawer">Το κουμπί \"Πίσω\" ανοίγει το συρτάρι</string>
     <string name="pref_back_button_opens_drawer_summary">Πατώντας το πλήκτρο πίσω στην προεπιλεγμένη σελίδα ανοίγει το συρτάρι πλοήγησης</string>
 
@@ -438,12 +438,12 @@
     <string name="pref_contribute">Συνεισφέρετε</string>
     <!-- About screen -->
     <string name="about_pref">Σχετικά</string>
-    <string name="podcini_version">Έκδοση Podcini</string>
+    <string name="podcini_version">Έκδοση Sonobulle</string>
     <string name="online_help">Αρχική σελίδα στο διαδίκτυο</string>
     <string name="online_help_sum">Περισσότερες πληροφορίες online</string>
     <string name="privacy_policy">Πολιτική απορρήτου</string>
     <string name="licenses">Άδειες</string>
-    <string name="licenses_summary">Το Podcini χρησιμοποιεί άλλο μεγάλο λογισμικό</string>
+    <string name="licenses_summary">Το Sonobulle χρησιμοποιεί άλλο μεγάλο λογισμικό</string>
     <string name="email_sum">Αναφέρετε ζητήματα ή κάντε προτάσεις απευθείας στον προγραμματιστή.</string>
     <!-- Search -->
     <string name="search_label">Αναζήτηση</string>
@@ -472,8 +472,8 @@
     <string name="opml_reader_error">Παρουσιάστηκε σφάλμα κατά την ανάγνωση του αρχείου. Βεβαιωθείτε ότι έχετε επιλέξει ένα αρχείο OPML και ότι το αρχείο είναι έγκυρο.</string>
     <string name="progress_export_label">Εξαγωγές προόδου επεισοδίων</string>
     <string name="progress_import_label">Επεισόδια εισαγωγής προόδου</string>
-    <string name="progress_export_summary">Μεταφορά Podcini Ιστορία επεισόδια σε μια διαφορετική εγκατάσταση του Podcini. Σημειώστε ότι αυτό δεν είναι απαραίτητο αν μπορείτε να μεταφέρετε το DB.</string>
-    <string name="progress_import_summary">Εισαγωγή ιστορικό επεισοδίων Podcini από μια άλλη εγκατάσταση του Podcini. Σημειώστε ότι αυτό δεν είναι απαραίτητο αν έχετε ήδη εισαγάγει το DB. </string>
+    <string name="progress_export_summary">Μεταφορά Sonobulle Ιστορία επεισόδια σε μια διαφορετική εγκατάσταση του Sonobulle. Σημειώστε ότι αυτό δεν είναι απαραίτητο αν μπορείτε να μεταφέρετε το DB.</string>
+    <string name="progress_import_summary">Εισαγωγή ιστορικό επεισοδίων Sonobulle από μια άλλη εγκατάσταση του Sonobulle. Σημειώστε ότι αυτό δεν είναι απαραίτητο αν έχετε ήδη εισαγάγει το DB. </string>
     <string name="progress_import_warning">Η εισαγωγή προόδου επεισοδίων θα αντικαταστήσει όλο το τρέχον ιστορικό παιχνιδιού. Θα πρέπει να εξαγάγετε την τρέχουσα πρόοδο σας ως ένα αντίγραφο ασφαλείας. Θέλετε να αντικαταστήσετε\? Αν ναι, στην επόμενη οθόνη, επιλέξτε το επιθυμητό. Αρχείο γιου. Η διαδικασία μπορεί να διαρκέσει μερικά λεπτά ανάλογα με το μέγεθος. Μόλις ολοκληρωθεί, θα εμφανιστεί ένα αναδυόμενο παράθυρο είτε της επιτυχίας είτε της αποτυχίας.</string>
     <string name="opml_export_label">Εξαγωγή OPML</string>
     <string name="html_export_label">Εξαγωγή HTML</string>
@@ -493,7 +493,7 @@
     <string name="import_export_error_label">Σφάλμα εισαγωγής/εξαγωγής</string>
     <string name="export_success_title">Επιτυχής εξαγωγή</string>
     <string name="successful_import_label">Επιτυχής εισαγωγή</string>
-    <string name="import_ok">Παρακαλώ πατήστε OK για να επανεκκινήσετε το Podcini</string>
+    <string name="import_ok">Παρακαλώ πατήστε OK για να επανεκκινήσετε το Sonobulle</string>
     <string name="favorites_export_label">Εξαγωγή αγαπημένων</string>
     <string name="favorites_export_summary">Εξαγωγή αποθηκευμένων αγαπημένων σε αρχείο</string>
     <string name="restore_subscriptions_label">Επαναφορά συνδρομών</string>
@@ -524,7 +524,7 @@
     <string name="proceed_to_login_butLabel">Συνεχίστε να συνδεθείτε</string>
     <string name="wifisync_explanation_message">Αυτό εκτελεί συγχρονισμό wifi μεταξύ δύο ομότιμων συσκευών. Οι συσκευές θα πρέπει να λειτουργούν είτε ως οικοδεσπότης είτε ως επισκέπτης, αλλά όχι ως το ίδιο. Η συσκευή που λειτουργεί ως οικοδεσπότης θα εμφανιζόταν η διεύθυνση IP της. Βεβαιωθείτε ότι αντιγράψτε αυτή τη διεύθυνση στη συσκευή επισκεπτών. Ο αριθμός θύρας μπορεί να αλλάξει όπως απαιτείται, αλλά και οι δύο συσκευές θα πρέπει να χρησιμοποιούν τον ίδιο αριθμό θύρας. Μόλις επιβεβαιωθεί δεν μπορεί να ακυρωθεί. Μετά την επιβεβαίωση, ο μέγιστος χρόνος αναμονής για ανταπόκριση σε κάθε συσκευή είναι 2 λεπτά.</string>
     <string name="wifisync_progress_message">Επικοινωνία με ομότιμο</string>
-    <string name="synchronization_nextcloud_authenticate_browser">Παραχώρηση πρόσβασης με χρήση του ανοιχτού προγράμματος περιήγησης ιστού και επιστροφή στην Podcini.</string>
+    <string name="synchronization_nextcloud_authenticate_browser">Παραχώρηση πρόσβασης με χρήση του ανοιχτού προγράμματος περιήγησης ιστού και επιστροφή στην Sonobulle.</string>
     <string name="connect_to_peer">Συνδεθείτε με τον υπολογιστή</string>
     <string name="host_or_guest">Κάνε τον εαυτό σου έναν οικοδεσπότη ή έναν επισκέπτη πρώτα</string>
     <string name="gpodnetauth_login_butLabel">Είσοδος</string>
@@ -593,7 +593,7 @@
     <string name="local_folder">Τοπικός φάκελος</string>
     <string name="reconnect_local_folder">Επανασύνδεση τοπικού φακέλου</string>
     <string name="reconnect_local_folder_warning">Σε περίπτωση άρνησης άδειας, μπορείτε να χρησιμοποιήσετε αυτό για να επανασυνδεθείτε στον ίδιο ακριβώς φάκελο. Μην επιλέξετε άλλο φάκελο.</string>
-    <string name="local_feed_description">Αυτό το εικονικό podcast δημιουργήθηκε με την προσθήκη ενός φακέλου στο Podcini.</string>
+    <string name="local_feed_description">Αυτό το εικονικό podcast δημιουργήθηκε με την προσθήκη ενός φακέλου στο Sonobulle.</string>
     <string name="unable_to_start_system_file_manager">Δεν είναι δυνατή η εκκίνηση του διαχειριστή αρχείων συστήματος</string>
     <string name="downloaded_label">Λήφθηκε</string>
     <string name="auto_downloadable_label">Αυτόματη λήψη</string>

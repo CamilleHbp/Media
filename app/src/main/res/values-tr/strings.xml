@@ -55,7 +55,7 @@
     <string name="tts_init_failed">TTS başlatılamadı</string>
     <string name="episode_has_no_content">Bölümde içerik yok</string>
 
-    <string name="unrestricted_background_permission_text">Bölüm listesini arka planda başarılı bir şekilde oynatabilmek için Podcini\'nin Kısıtlanmamış Arka Plan Etkinliği İzni\'ne ihtiyacı vardır. Bazı markalarda bunun için özelleştirilmiş ayarlar bulunur, lütfen bunları uygun şekilde ayarladığınızdan emin olun.</string>
+    <string name="unrestricted_background_permission_text">Bölüm listesini arka planda başarılı bir şekilde oynatabilmek için Sonobulle\'nin Kısıtlanmamış Arka Plan Etkinliği İzni\'ne ihtiyacı vardır. Bazı markalarda bunun için özelleştirilmiş ayarlar bulunur, lütfen bunları uygun şekilde ayarladığınızdan emin olun.</string>
 
     <string name="notification_check_permission">İzni kontrol et</string>
     <string name="notification_permission_text">Android 13\'ten itibaren, normal yenileme ve oynatma için üst düzey bildirim gereklidir. Alt kategorilerin bildirimlerini isteğinize göre devre dışı bırakabilirsiniz.</string>
@@ -257,7 +257,7 @@
 
     <string name="visit_website_label">Web sitesini ziyaret et</string>
 
-    <string name="delete_local_feed_warning_body">Uyarı: Yerel bölümleri siliyorsunuz. Bu işlem, cihaz depolama alanınızdaki medya dosyalarını silecektir. Podcini üzerinden tekrar indirilemez. Devam etmek istiyor musunuz?</string>
+    <string name="delete_local_feed_warning_body">Uyarı: Yerel bölümleri siliyorsunuz. Bu işlem, cihaz depolama alanınızdaki medya dosyalarını silecektir. Sonobulle üzerinden tekrar indirilemez. Devam etmek istiyor musunuz?</string>
     <string name="delete_repeat_warning_msg">Tekrar için ayarlanmış bölümleri gerçekten silmek istiyor musunuz?</string>
 
     <string name="share_existing">mevcut</string>
@@ -303,10 +303,10 @@
     <string name="download_type_feed">Besleme</string>
     <string name="download_type_media">Medya dosyası</string>
     <string name="null_value_podcast_error">Gösterilebilecek bir podcast sağlanmadı.</string>
-    <string name="no_feed_url_podcast_found_by_search">Önerilen podcast\'te RSS bağlantısı yoktu, Podcini eşleşebilecek bir podcast buldu</string>
+    <string name="no_feed_url_podcast_found_by_search">Önerilen podcast\'te RSS bağlantısı yoktu, Sonobulle eşleşebilecek bir podcast buldu</string>
 
     <string name="confirm_mobile_download_dialog_title">Mobil indirmeyi onayla</string>
-    <string name="confirm_mobile_download_dialog_message">Ayarlarda mobil veri bağlantısı üzerinden indirme devre dışı bırakılmış. Podcini, Wi-Fi mevcut olduğunda bölümü otomatik olarak daha sonra indirebilir.</string>
+    <string name="confirm_mobile_download_dialog_message">Ayarlarda mobil veri bağlantısı üzerinden indirme devre dışı bırakılmış. Sonobulle, Wi-Fi mevcut olduğunda bölümü otomatik olarak daha sonra indirebilir.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">VPN uygulamanız mobil ağ gibi davranıyor (ölçülü bağlantı). Ayarlarda mobil veri bağlantısı üzerinden indirme devre dışı bırakılmış. Bu sorunun çözülmesini istiyorsanız, VPN uygulamanızın yaratıcılarıyla iletişime geçin.</string>
     <string name="confirm_mobile_download_dialog_download_later">Daha sonra indir</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">Yine de indir</string>
@@ -316,7 +316,7 @@
 
     <!-- Mediaplayer messages -->
 
-    <string name="unknown_media_key">Podcini - Bilinmeyen medya tuşu: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - Bilinmeyen medya tuşu: %1$d</string>
     <string name="error_file_not_found">Dosya bulunamadı</string>
 
     <!-- Queue operations -->
@@ -371,7 +371,7 @@
     <string name="project_pref">Proje</string>
     <string name="synchronization_pref">Senkronizasyon</string>
     <string name="pref_backup_on_google_title">OPML\'nin otomatik yedeklenmesi</string>
-    <string name="pref_backup_on_google_sum">OPML dosyalarını Google\'a otomatik olarak yedekle. Etkinleştirildiğinde, Podcini kaldırılıp yeniden yüklendikten sonra abonelikler geri yüklenebilir. Bu ayarı değiştirmek Podcini\'yi yeniden başlatır.</string>
+    <string name="pref_backup_on_google_sum">OPML dosyalarını Google\'a otomatik olarak yedekle. Etkinleştirildiğinde, Sonobulle kaldırılıp yeniden yüklendikten sonra abonelikler geri yüklenebilir. Bu ayarı değiştirmek Sonobulle\'yi yeniden başlatır.</string>
     <string name="automation">Otomasyon</string>
     <string name="import_export_pref">İçe/Dışa Aktar</string>
     <string name="pref_auto_backup_title">Otomatik yedekleme</string>
@@ -410,7 +410,7 @@
     <string name="auto_delete">Otomatik sil</string>
     <string name="pref_auto_local_delete_title">Yerel klasörlerden otomatik sil</string>
     <string name="pref_auto_local_delete_sum">Otomatik silme işlevine yerel klasörleri dahil et</string>
-    <string name="pref_auto_local_delete_dialog_body">Yerel klasörler için bunun, bölümleri Podcini\'den kaldıracağını ve cihaz depolama alanınızdaki medya dosyalarını sileceğini unutmayın. Bunlar Podcini üzerinden tekrar indirilemez. Otomatik silmeyi etkinleştirmek istiyor musunuz\?</string>
+    <string name="pref_auto_local_delete_dialog_body">Yerel klasörler için bunun, bölümleri Sonobulle\'den kaldıracağını ve cihaz depolama alanınızdaki medya dosyalarını sileceğini unutmayın. Bunlar Sonobulle üzerinden tekrar indirilemez. Otomatik silmeyi etkinleştirmek istiyor musunuz\?</string>
     <string name="pref_mark_played_removes_from_queue_title">Oynatıldı olarak işaretleme kuyruktan kaldırır</string>
     <string name="pref_mark_played_removes_from_queue_sum">Bölümler oynatıldı olarak işaretlendiğinde tüm kuyruklardan kaldırılır</string>
 
@@ -530,7 +530,7 @@
     <string name="pref_select_properties">Özellikleri seç</string>
     <string name="pref_import_media_files_later">Medya dosyaları yalnızca veritabanı içe aktarıldıktan sonra içe aktarılabilir.</string>
     <string name="pref_default_page">Varsayılan sayfa</string>
-    <string name="pref_default_page_sum">Podcini başlatıldığında açılan ekran</string>
+    <string name="pref_default_page_sum">Sonobulle başlatıldığında açılan ekran</string>
     <string name="pref_back_button_opens_drawer">Geri düğmesi çekmeceyi açar</string>
     <string name="pref_back_button_opens_drawer_summary">Varsayılan sayfada geri düğmesine basıldığında gezinme çekmecesi açılır</string>
 
@@ -540,12 +540,12 @@
 
     <!-- About screen -->
     <string name="about_pref">Hakkında</string>
-    <string name="podcini_version">Podcini sürümü</string>
+    <string name="podcini_version">Sonobulle sürümü</string>
     <string name="online_help">Çevrimiçi ana sayfa</string>
     <string name="online_help_sum">Çevrimiçi daha fazla bilgi edinin</string>
     <string name="privacy_policy">Gizlilik politikası</string>
     <string name="licenses">Lisanslar</string>
-    <string name="licenses_summary">Podcini başka harika yazılımlar kullanır</string>
+    <string name="licenses_summary">Sonobulle başka harika yazılımlar kullanır</string>
     <string name="email_sum">Sorunları bildirin veya geliştiriciye doğrudan önerilerde bulunun.</string>
 
     <!-- Search -->
@@ -578,8 +578,8 @@
     <string name="opml_reader_error">Dosya okunurken bir hata oluştu. Gerçekten bir OPML dosyası seçtiğinizden ve dosyanın geçerli olduğundan emin olun.</string>
     <string name="progress_export_label">Bölüm ilerlemesini dışa aktar</string>
     <string name="progress_import_label">Bölüm ilerlemesini içe aktar</string>
-    <string name="progress_export_summary">Podcini bölüm geçmişini farklı bir Podcini kurulumuna aktar. Veritabanını aktarabiliyorsanız buna gerek yoktur.</string>
-    <string name="progress_import_summary">Başka bir Podcini kurulumundan Podcini bölüm geçmişini içe aktar. Veritabanını zaten içe aktardıysanız buna gerek yoktur.</string>
+    <string name="progress_export_summary">Sonobulle bölüm geçmişini farklı bir Sonobulle kurulumuna aktar. Veritabanını aktarabiliyorsanız buna gerek yoktur.</string>
+    <string name="progress_import_summary">Başka bir Sonobulle kurulumundan Sonobulle bölüm geçmişini içe aktar. Veritabanını zaten içe aktardıysanız buna gerek yoktur.</string>
     <string name="progress_import_warning">Bölüm ilerlemesini içe aktarmak, mevcut oynatma geçmişinizin tamamını değiştirecektir. Mevcut ilerlemenizi yedek olarak dışa aktarmalısınız. Değiştirmek istiyor musunuz\? Evet ise, bir sonraki ekranda istenen .json dosyasını seçin. İşlem, boyuta bağlı olarak birkaç dakika sürebilir. Tamamlandığında, başarı veya başarısızlık bildirimi gösterilecektir.</string>
     <string name="opml_export_label">OPML dışa aktar</string>
     <string name="html_export_label">HTML dışa aktar</string>
@@ -590,7 +590,7 @@
     <string name="import_AP_label">AntennaPod veritabanını içe aktar</string>
     <string name="import_PA_label">Podcast Addict yedeğinden içe aktar</string>
     <string name="import_PA_DB_label">Abonelikleri içe aktar</string>
-    <string name="import_PA_DB_message">İçe aktarılan abonelikler, bölümler ve oynatma geçmişi Podcini\'nin veritabanına eklenecektir."</string>
+    <string name="import_PA_DB_message">İçe aktarılan abonelikler, bölümler ve oynatma geçmişi Sonobulle\'nin veritabanına eklenecektir."</string>
     <string name="import_PA_directory_label">Dizin içe aktar</string>
     <string name="import_PA_directory_message">Çevrimdışı arama için bir podcast dizini içe aktar."</string>
     <string name="import_PA_message">Onaylarsanız, Podcast Addict uygulamasından daha önce dışa aktarılmış bir yedek arşivi seçin."</string>
@@ -599,7 +599,7 @@
     <string name="import_export_error_label">İçe/Dışa Aktarma hatası</string>
     <string name="export_success_title">Dışa aktarma başarılı</string>
     <string name="successful_import_label">İçe aktarma başarılı</string>
-    <string name="import_ok">Podcini\'yi yeniden başlatmak için lütfen Tamam\'a basın</string>
+    <string name="import_ok">Sonobulle\'yi yeniden başlatmak için lütfen Tamam\'a basın</string>
 
     <string name="favorites_export_label">Favorileri dışa aktar</string>
     <string name="favorites_export_summary">Kaydedilen favorileri dosyaya dışa aktar</string>
@@ -635,7 +635,7 @@
     <string name="proceed_to_login_butLabel">Giriş yapmaya devam et</string>
     <string name="wifisync_explanation_message">Bu, iki eş cihaz arasında Wi-Fi senkronizasyonu gerçekleştirir. Cihazlar ya Ana Bilgisayar ya da Misafir olarak hareket etmelidir, aynı anda ikisi birden olamaz. Ana Bilgisayar olarak hareket eden cihazın IP adresi gösterilecektir. Bu adresi misafir cihaza kopyaladığınızdan emin olun. Port numarası gerektiğinde değiştirilebilir, ancak her iki cihaz da aynı port numarasını kullanmalıdır. Onaylandıktan sonra iptal edilemez. Onaydan sonra, her iki cihazda yanıt için maksimum bekleme süresi 2 dakikadır.</string>
     <string name="wifisync_progress_message">Eş ile iletişim kuruluyor</string>
-    <string name="synchronization_nextcloud_authenticate_browser">Açılan web tarayıcısını kullanarak erişim izni verin ve Podcini\'ye geri dönün.</string>
+    <string name="synchronization_nextcloud_authenticate_browser">Açılan web tarayıcısını kullanarak erişim izni verin ve Sonobulle\'ye geri dönün.</string>
     <string name="connect_to_peer">Eşe bağlan</string>
     <string name="host_or_guest">Önce kendinizi Ana Bilgisayar veya Misafir yapın</string>
     <string name="gpodnetauth_login_butLabel">Giriş yap</string>
@@ -715,7 +715,7 @@
     <string name="local_folder">Yerel klasör</string>
     <string name="reconnect_local_folder">Yerel klasörü yeniden bağla</string>
     <string name="reconnect_local_folder_warning">İzin reddi durumunda, aynı klasöre yeniden bağlanmak için bunu kullanabilirsiniz. Başka bir klasör seçmeyin.</string>
-    <string name="local_feed_description">Bu sanal podcast, Podcini\'ye bir klasör eklenerek oluşturuldu.</string>
+    <string name="local_feed_description">Bu sanal podcast, Sonobulle\'ye bir klasör eklenerek oluşturuldu.</string>
     <string name="unable_to_start_system_file_manager">Sistem dosya yöneticisi başlatılamadı</string>
 
     <string name="downloaded_label">İndirilmiş</string>

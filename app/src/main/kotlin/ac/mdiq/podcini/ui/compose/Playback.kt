@@ -29,7 +29,13 @@ import ac.mdiq.podcini.storage.model.Feed
 import ac.mdiq.podcini.storage.model.tmpQueue
 import ac.mdiq.podcini.storage.specs.AVQuality
 import ac.mdiq.podcini.storage.utils.durationStringFull
-import ac.mdiq.podcini.ui.actions.ActionButton.Companion.playVideoIfNeeded
+import ac.mdiq.podcini.storage.database.runOnIOScope
+import ac.mdiq.podcini.storage.database.capturePlaybackSnapshot
+import ac.mdiq.podcini.storage.database.episodeById
+import ac.mdiq.podcini.storage.database.replaceListeningQueue
+import ac.mdiq.podcini.ui.screens.playLibraryItem
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import ac.mdiq.podcini.utils.EventFlow
 import ac.mdiq.podcini.utils.FlowEvent
 import ac.mdiq.podcini.utils.Logd
@@ -526,17 +532,21 @@ fun SleepTimerDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-fun PlayRandom(episodes: List<Episode>, playNext: Boolean = false) {
-    if (episodes.isNotEmpty()) Icon(imageVector = ImageVector.vectorResource(R.drawable.random_svgrepo_com), tint = MaterialTheme.colorScheme.tertiary, contentDescription = stringResource(R.string.ui_shuffle), modifier = Modifier.clickable {
-        val item = episodes.random()
-        ac.mdiq.podcini.storage.database.runOnIOScope {
-            if (!playNext) ac.mdiq.podcini.storage.database.replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(listOf(item)), item.id, item.title.orEmpty(), continuous = false)
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                ac.mdiq.podcini.ui.screens.playLibraryItem(item)
-                playVideoIfNeeded(item)
+fun PlayRandom(episodes: List<Episode>, origin: String = stringResource(R.string.ui_shuffle), playlistId: Long = -1L) {
+    IconButton(enabled = episodes.isNotEmpty(), onClick = {
+        runOnIOScope {
+            val source = capturePlaybackSnapshot(episodes)
+            val snapshot = source.shuffled(actQueueFlow.value.lastShuffleEpisodeIds.toList())
+            val first = snapshot.ids.firstOrNull()?.let(::episodeById) ?: return@runOnIOScope
+            withContext(Dispatchers.Main) {
+                playLibraryItem(first) {
+                    replaceListeningQueue(snapshot, first.id, origin, playlistId, appendWholeSnapshot = true)
+                }
             }
         }
-    })
+    }) {
+        Icon(ImageVector.vectorResource(R.drawable.listening_shuffle), stringResource(R.string.ui_shuffle))
+    }
 }
 
 @Composable

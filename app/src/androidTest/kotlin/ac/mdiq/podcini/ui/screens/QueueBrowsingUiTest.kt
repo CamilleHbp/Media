@@ -75,9 +75,13 @@ class QueueBrowsingUiTest {
             assertNull(find(context.getString(R.string.browse_drag_item, "Track 0")))
             runBlocking {
                 val answer = async(Dispatchers.IO) { askBeforeQueueSwitch("My session") }
-                node(context.getString(R.string.browse_temp_playlist))
-                tap(context.getString(R.string.browse_save_switch))
-                assertEquals(QueueSaveChoice("My session", true), withTimeout(5000) { answer.await() })
+                val add = context.getString(R.string.queue_switch_add)
+                val replace = context.getString(R.string.replace)
+                val left = Rect().also { node(add).getBoundsInScreen(it) }
+                val right = Rect().also { node(replace).getBoundsInScreen(it) }
+                assertTrue(left.centerX() < right.centerX())
+                tap(add)
+                assertEquals(QueueSwitchChoice.ADD, withTimeout(5000) { answer.await() })
             }
         } finally {
             realm.writeBlocking {

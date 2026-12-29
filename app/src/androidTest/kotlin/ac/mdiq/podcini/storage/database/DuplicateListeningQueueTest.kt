@@ -57,13 +57,18 @@ class DuplicateListeningQueueTest {
             assertEquals(5, order.toSet().size)
             assertEquals(listOf(ids[0], ids[1], ids[0], ids[0], ids[1]), entries().map { it.episodeId })
             refreshListeningQueue()
+            // The row predates the latest save, and its new queue entry has a different ID.
+            upsertBlk(media[0]) { it.position = 800 }
             inst.runOnMainSync { PlaybackStarter(media[0], order[2]).setStartNow(false).start() }
             await("Explicit repeated occurrence selected") { theatres[0].mPlayerFlow.value?.currentQueueEntryId?.value == order[2] }
             val player = theatres[0].mPlayerFlow.value!!
+            await("Prepared without autoplay") { player.isPrepared }
+            inst.runOnMainSync { assertEquals(800, player.getPosition()) }
+            assertEquals(800, episodeById(ids[0])!!.position)
             runBlocking { shuffleListeningQueue(); shuffleListeningQueue() }
             assertEquals(order, entries().map { it.id })
             runBlocking(Dispatchers.IO) {
-                replaceListeningQueue(capturePlaybackSnapshot(listOf(media[1])), ids[1], "Replacement")
+                replaceListeningQueue(capturePlaybackSnapshot(listOf(media[1])), ids[1], "Replacement", confirmSwitch = false)
                 undoListeningQueue()
             }
             assertEquals(listOf(ids[0], ids[1], ids[0], ids[0], ids[1]), entries().map { it.episodeId })

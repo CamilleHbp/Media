@@ -23,7 +23,7 @@ class CrashReportWriter : Thread.UncaughtExceptionHandler {
         crashLogFile.sink().buffer().use { sink ->
             sink.writeString("## Crash info\n", Charsets.UTF_8)
             sink.writeString("Time: " + with(Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())) { "${day.pad()}-${month.ordinal.pad()}-$year ${hour.pad()}:${minute.pad()}:${second.pad()}" }, Charsets.UTF_8)
-            sink.writeString("Podcini version: " + BuildConfig.VERSION_NAME, Charsets.UTF_8)
+            sink.writeString("Sonobulle version: " + BuildConfig.VERSION_NAME, Charsets.UTF_8)
             sink.writeString("", Charsets.UTF_8)
             sink.writeString("## StackTrace", Charsets.UTF_8)
             sink.writeString("```", Charsets.UTF_8)

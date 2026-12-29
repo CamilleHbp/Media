@@ -9,4 +9,6 @@
     <string name="player_source">Source</string>
     <string name="player_duration">Durée</string>
     <string name="player_time_of_total">%1$s sur %2$s</string>
+    <string name="player_hide_lyrics">Masquer les paroles</string>
+    <string name="player_show_lyrics">Afficher les paroles</string>
 </resources>

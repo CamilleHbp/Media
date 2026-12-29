@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -58,6 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
@@ -197,7 +200,13 @@ fun MainScreen(restoreLastScreen: Boolean = true) {
                     }
                 }
                 if (hasMedia && psState == PSState.Expanded) {
-                    Surface(Modifier.fillMaxSize()) { AVPlayerScreen() }
+                    var dragOffset by remember { mutableFloatStateOf(0f) }
+                    CompositionLocalProvider(ac.mdiq.podcini.ui.compose.LocalMusicPlayerOffset provides { dragOffset = it }) {
+                        // Keep the gesture coordinates stationary while the sheet follows the finger.
+                        Surface(Modifier.fillMaxSize().drawWithContent {
+                            translate(top = dragOffset) { this@drawWithContent.drawContent() }
+                        }) { AVPlayerScreen() }
+                    }
                     ErrorSnackbarHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
                         psState = PSState.PartiallyExpanded
                         navTo(Notifications)

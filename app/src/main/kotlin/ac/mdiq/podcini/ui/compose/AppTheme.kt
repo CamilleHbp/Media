@@ -136,6 +136,8 @@ var appTheme: AppThemes
         upsertBlk(appPrefsFlow!!.value) { it.theme = t }
     }
 
+internal val LocalShowMediaCovers = androidx.compose.runtime.compositionLocalOf { true }
+
 @Composable
 fun PodciniTheme(forceTheme: AppThemes? = null, content: @Composable () -> Unit) {
     val appPrefs by appPrefsFlow!!.collectAsStateWithLifecycle()
@@ -167,8 +169,10 @@ fun PodciniTheme(forceTheme: AppThemes? = null, content: @Composable () -> Unit)
         else -> LightColors
     }
     MaterialTheme(colorScheme = colorScheme, shapes = Shapes, typography = CustomTypography) {
-        content()
-        QueueSwitchDialog()
+        androidx.compose.runtime.CompositionLocalProvider(LocalShowMediaCovers provides !appPrefs.hideMediaCovers) {
+            content()
+            QueueSwitchDialog()
+        }
     }
 }
 

@@ -34,6 +34,34 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LyricsPlayerUiTest {
+    @Test fun readerKeepsScreenOnUntilClosedEvenWithoutPlayback() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val activity = inst.startActivitySync(Intent(inst.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val open = androidx.compose.runtime.mutableStateOf(false)
+        val item = Episode().apply { id = getEntityId(); title = "Reader fixture" }
+        var host: android.view.View? = null
+        try {
+            runBlocking { AppConfig.awaitInitialized() }
+            inst.runOnMainSync {
+                activity.setContent {
+                    host = androidx.compose.ui.platform.LocalView.current
+                    if (open.value) PodciniTheme { LyricsPanel(item, player = null) }
+                }
+            }
+            for (visible in listOf(false, true, false)) {
+                inst.runOnMainSync { open.value = visible }
+                val deadline = android.os.SystemClock.elapsedRealtime() + 5000
+                var applied = false
+                while (!applied && android.os.SystemClock.elapsedRealtime() < deadline) {
+                    inst.runOnMainSync { applied = host?.keepScreenOn == visible }
+                    if (!applied) Thread.sleep(16)
+                }
+                inst.runOnMainSync { assertEquals(visible, host?.keepScreenOn) }
+            }
+        } finally { inst.runOnMainSync { activity.finish() } }
+    }
+
     @Test fun emptyFieldsHaveNoPreviewSections() {
         val item = Episode().apply {
             artist = "  "; album = "  "; addComment("\n", addition = false); description = "<p><br></p>"

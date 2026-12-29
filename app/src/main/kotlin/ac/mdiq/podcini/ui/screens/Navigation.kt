@@ -30,7 +30,7 @@ enum class PopMode {
 
 fun navTo(key: NavKey, popMode: PopMode = PopMode.None) {
     if (key == FindFeeds) { selectPrimary(Search); return }
-    if (key in listOf(Listen, Music, Podcasts, Search)) { selectPrimary(key); return }
+    if (key in listOf(Listen, Music, Podcasts, Library, Search)) { selectPrimary(key); return }
     SearchSession.focusRequested = false
     if (popMode != PopMode.None) {
         val from = if (popMode == PopMode.UpTo) {
@@ -217,22 +217,17 @@ fun returnFromSearch(): Boolean {
 }
 
 fun primaryDestination(): NavKey {
-    return backStack.lastOrNull { it == Listen || it == Music || it == Podcasts || it == Search || it == FindFeeds }?.let { if (it == FindFeeds) Search else it }
-        ?: when(backStack.firstOrNull()) { Library, is FeedDetails, FeedsSettings, is Queues -> Podcasts; is OnlineFeed, TopChart, AdvancedSearch, PodcastDirectories -> Search; else -> Listen }
+    return backStack.lastOrNull { it == Listen || it == Music || it == Podcasts || it == Library || it == Search || it == FindFeeds }?.let { if (it == FindFeeds) Search else it }
+        ?: when(backStack.firstOrNull()) { is FeedDetails, FeedsSettings, is Queues -> Podcasts; is OnlineFeed, TopChart, AdvancedSearch, PodcastDirectories -> Search; else -> Listen }
 }
 
 internal val browseTabResets = androidx.compose.runtime.mutableStateMapOf<String, Int>()
 
 fun selectPrimary(destination: NavKey, resetToRoot: Boolean = false, fromPrimaryNavigation: Boolean = false) {
     if (destination == FindFeeds) { selectPrimary(Search, resetToRoot, fromPrimaryNavigation); return }
-    if (destination == Library) {
-        if (primaryDestination() !in listOf(Music, Podcasts)) selectPrimary(Podcasts)
-        if (resetToRoot) {
-            LibraryBrowseRequest.destination = ac.mdiq.podcini.storage.model.LibraryDestination()
-            LibraryBrowseRequest.revision++
-        }
-        navTo(Library)
-        return
+    if (destination == Library && resetToRoot) {
+        LibraryBrowseRequest.destination = ac.mdiq.podcini.storage.model.LibraryDestination()
+        LibraryBrowseRequest.revision++
     }
     SearchSession.focusRequested = destination == Search
     val current = primaryDestination()
@@ -247,13 +242,25 @@ fun selectPrimary(destination: NavKey, resetToRoot: Boolean = false, fromPrimary
     else if (destination == Search && current != Search) searchReturnDestination = current
     ac.mdiq.podcini.ui.compose.episodeForInfo = null
     // An explicit Search entry always reaches the input, even if its tab last showed a preview.
-    if (returnToRoot || destination == Search) primaryStacks.remove(destination)
+    if (returnToRoot || destination == Search || destination == Library) primaryStacks.remove(destination)
     if (current == destination) {
         if (backStack.lastOrNull() != destination) { backStack.clear(); backStack.add(destination) }
         return
     }
     val rootIndex = backStack.indexOfLast { it == current }.coerceAtLeast(0)
-    primaryStacks[current] = backStack.drop(rootIndex)
+    if (current == Library && rootIndex > 0) {
+        // A restored Library overlay can still contain the caller's navigation history.
+        val caller = backStack.take(rootIndex)
+        val mediaRoot = caller.indexOfLast { it == Music || it == Podcasts }
+        if (mediaRoot >= 0 && !(returnToRoot && caller[mediaRoot] == destination)) {
+            primaryStacks[caller[mediaRoot]] = caller.drop(mediaRoot)
+        }
+    }
+    if (current != Library) primaryStacks[current] = backStack.drop(rootIndex)
+    if (destination == Library) {
+        backStack.add(Library)
+        return
+    }
     backStack.clear()
     backStack.addAll(primaryStacks[destination] ?: listOf(destination))
 }

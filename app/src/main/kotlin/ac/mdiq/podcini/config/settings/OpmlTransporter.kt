@@ -134,7 +134,7 @@ class OpmlTransporter {
             private val TAG: String = OpmlWriter::class.simpleName ?: "Anonymous"
             private const val ENCODING = "UTF-8"
             private const val OPML_VERSION = "2.0"
-            private const val OPML_TITLE = "Podcini Subscriptions"
+            private const val OPML_TITLE = "Sonobulle Subscriptions"
         }
     }
 

@@ -60,9 +60,26 @@ class ListeningPlaybackTest {
             assertTrue(player.shouldRepeatFlow.value)
             inst.runOnMainSync { player.setRepeat(false) }
             await("First item completed") { episodeById(ids[0])!!.playbackCompletionTime > 0 }
-            await("Second item completed") { episodeById(ids[1])!!.playbackCompletionTime > 0 }
+            await("Music follows the podcast") { player.curMediaFlow.value?.id == ids[1] && player.isPlaying }
+            inst.runOnMainSync {
+                player.seekTo(500)
+                player.pause(false)
+            }
+            await("Song position saved after seeking and pausing") { episodeById(ids[1])!!.position in 500..1500 }
+            fun mediaButton(keyCode: Int) {
+                inst.targetContext.startService(Intent(inst.targetContext, PlaybackService::class.java)
+                    .putExtra(ac.mdiq.podcini.receiver.MediaButtonReceiver.EXTRA_KEYCODE, keyCode))
+            }
+            mediaButton(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+            await("Headset Play resumes a paused song") { player.isPlaying }
+            inst.runOnMainSync { player.pause(false) }
+            mediaButton(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            await("Headset toggle resumes a paused song") { player.isPlaying }
             await("Origin playlist cleaned") { realm.query(QueueEntry::class, "queueId == $0", listId).count().find() == 0L }
             await("Playback stopped at the end") { theatres[0].mPlayerFlow.value?.isStopped == true }
+            val song = episodeById(ids[1])!!
+            assertEquals("Finished music restarts at the beginning", 0, song.position)
+            assertEquals("Music has no podcast completion history", 0L, song.playbackCompletionTime)
             assertEquals(2L, realm.query(QueueEntry::class, "queueId == $0", LISTENING_QUEUE_ID).count().find())
             assertTrue(wave.exists())
 
@@ -75,7 +92,7 @@ class ListeningPlaybackTest {
                 expectedCurrentId = player.curMediaFlow.value?.id ?: -1L
                 expectedPosition = player.getPosition().coerceAtLeast(0)
             }
-            runBlocking(Dispatchers.IO) { replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(listOf(first)), first.id, "Replacement test") }
+            runBlocking(Dispatchers.IO) { replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(listOf(first)), first.id, "Replacement test", confirmSwitch = false) }
             val replacement = realm.query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()!!
             assertEquals(expectedCurrentId, replacement.previousCurrentId)
             assertEquals(expectedPosition, replacement.previousPosition)

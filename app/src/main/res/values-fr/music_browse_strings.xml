@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_add">Ajouter de la musique</string>
+    <string name="music_release_year">Année de sortie</string>
+    <string name="music_play_track">Lire %1$s</string>
+    <string name="music_pause_track">Mettre %1$s en pause</string>
+    <string name="music_track_unavailable">Ce morceau n’est plus disponible.</string>
+    <string name="music_edit_track">Modifier le morceau</string>
+    <string name="music_track_title_required">Saisissez un titre.</string>
+    <string name="music_track_save_failed">Impossible d’enregistrer le morceau. Réessayez.</string>
+    <plurals name="music_track_count">
+        <item quantity="one">%d morceau</item>
+        <item quantity="other">%d morceaux</item>
+    </plurals>
+</resources>

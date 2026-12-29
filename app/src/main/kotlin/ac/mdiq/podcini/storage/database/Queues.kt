@@ -11,7 +11,6 @@ import ac.mdiq.podcini.storage.model.PlayQueue
 import ac.mdiq.podcini.storage.model.QueueEntry
 import ac.mdiq.podcini.storage.model.VIRTUAL_QUEUE_ID
 import ac.mdiq.podcini.storage.specs.EnqueueLocation
-import ac.mdiq.podcini.storage.specs.EpisodeSortOrder
 import ac.mdiq.podcini.storage.specs.EpisodeState
 import ac.mdiq.podcini.utils.EventFlow
 import ac.mdiq.podcini.utils.FlowEvent.QueueEvent
@@ -94,14 +93,17 @@ suspend fun addToAssQueue(episodes: List<Episode>) {
     }
 }
 
-suspend fun addToQueue(episodes: List<Episode>, queue: PlayQueue, location: EnqueueLocation? = null) {
+suspend fun addToQueue(episodes: List<Episode>, queue: PlayQueue, location: EnqueueLocation? = null,
+    expectedGeneration: Long? = null) {
     Logd(TAG) { "addToQueue( ... ) called" }
     if (queue.smart) return
     val curPlaying = if (queue.id == actQueueFlow.value.id) theatres[0].mPlayerFlow.value?.curMediaFlow?.value else null
     realm.write {
+        if (expectedGeneration != null && findLatest(queue)?.sessionGeneration != expectedGeneration)
+            throw kotlinx.coroutines.CancellationException("Listening queue changed")
         for (item in episodes) {
             val stored = query(Episode::class, "id == $0", item.id).first().find() ?: copyToRealm(item)
-            if (stored.playState < EpisodeState.QUEUE.code) stored.setPlayState(EpisodeState.QUEUE, false)
+            if (stored.libraryKind != "music" && stored.playState < EpisodeState.QUEUE.code) stored.setPlayState(EpisodeState.QUEUE, false)
         }
         if (queue.id == LISTENING_QUEUE_ID) {
             val ordered = query(QueueEntry::class, "queueId == $0 SORT(position ASC)", queue.id).find().toMutableList()
@@ -205,11 +207,6 @@ suspend fun removeQueueEntry(entryId: Long) {
         delete(entry)
         queue?.update()
     }
-}
-
-suspend fun queueToVirtual(episode: Episode, episodes: List<Episode>, listIdentity: String, sortOrder: EpisodeSortOrder, playInSequence: Boolean = true) {
-    val origin = episode.feed?.title ?: localizedString(R.string.library_items)
-    replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(episodes), episode.id, origin, continuous = playInSequence)
 }
 
 suspend fun smartRemoveFromQueues(item_: Episode, queues_: List<PlayQueue> = listOf()) {

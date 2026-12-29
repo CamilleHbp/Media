@@ -5,6 +5,7 @@ import ac.mdiq.podcini.config.AppConfig
 import ac.mdiq.podcini.shared.getEntityId
 import ac.mdiq.podcini.sourcing.feed.DocFile
 import ac.mdiq.podcini.sourcing.feed.readLocalMedia
+import ac.mdiq.podcini.sourcing.feed.scanSignature
 import ac.mdiq.podcini.storage.database.*
 import ac.mdiq.podcini.storage.model.*
 import ac.mdiq.podcini.storage.tags.MediaTagRepository
@@ -282,6 +283,7 @@ object LibraryFolders {
                 }
                 scanState.value = scanState.value.copy(rootsDone = scanState.value.rootsDone + 1)
             }
+            MusicArtworkWorker.request()
             scanState.value = scanState.value.copy(phase = "complete", current = "")
         } finally {
             inventories.values.forEach { it.close() }
@@ -335,8 +337,16 @@ object LibraryFolders {
                     var failed = false
                     var finished = true
                     try {
-                        if (!alreadyProcessed(documentId)) getAppContext().contentResolver.openFileDescriptor(file.uri, "r")?.use { } ?: throw IOException("File unavailable")
-                        val metadata by lazy { readLocalMedia(localFeed, file.copy(type = mime)) }
+                        val mediaFile = file.copy(type = mime)
+                        val known = mediaByDocument[documentId]?.let { realm.query(Episode::class, "id == $0", it).first().find() }
+                        val signature = mediaFile.scanSignature(music = known?.contentKind == "music")
+                        val listingMatches = signature.isNotEmpty() && known?.localScanSignature == signature &&
+                            known.fileUrl == file.uri.toString()
+                        if (!listingMatches && !alreadyProcessed(documentId)) {
+                            getAppContext().contentResolver.openFileDescriptor(file.uri, "r")?.use { } ?: throw IOException("File unavailable")
+                        }
+                        val metadata by lazy { readLocalMedia(localFeed, mediaFile) }
+                        var forceTags = true
                         val sourceId = replacements[documentId]?.takeIf { source ->
                             val candidateId = mediaByDocument[source]
                             val candidate = candidateId?.let { realm.query(Episode::class, "id == $0", it).first().find() }
@@ -347,13 +357,19 @@ object LibraryFolders {
                         val existingId = mediaByDocument[sourceId ?: documentId]
                         if (existingId != null) {
                             episodeId = existingId
-                            val existing = realm.query(Episode::class, "id == $0", existingId).first().find() ?: return
+                            val existing = known ?: realm.query(Episode::class, "id == $0", existingId).first().find() ?: return
                             // A download may have moved since discovery; never restore its obsolete location.
                             val previousUri = existing.fileUrl?.takeIf { it.isNotBlank() } ?: existing.identifier ?: existing.downloadUrl.orEmpty()
                             if (tagFileIdentity(previousUri) != (sourceId ?: documentId)) { partial = true; failed = true; return }
                             owned = existing.feedId != localFeed.id && existing.feed?.isLocal != true
                             // RSS remains authoritative for downloaded podcast metadata.
-                            if (!owned && !alreadyProcessed(documentId)) {
+                            if (owned && !alreadyProcessed(documentId) && existing.localScanSignature != signature) {
+                                upsert(existing) { it.localScanSignature = signature }
+                            }
+                            val unchanged = listingMatches &&
+                                existing.contentKind == localContentKind(mime, existing, localFeed, existing.contentKind)
+                            forceTags = !owned && !unchanged
+                            if (!owned && !unchanged && !alreadyProcessed(documentId)) {
                                 upsert(existing) {
                                     it.title = metadata.title; it.artist = metadata.artist; it.album = metadata.album
                                     it.albumArtist = metadata.albumArtist; it.trackNumber = metadata.trackNumber
@@ -380,6 +396,8 @@ object LibraryFolders {
                                     }
                                     it.fileUrl = file.uri.toString()
                                     it.contentKind = localContentKind(mime, metadata, localFeed, it.contentKind)
+                                    it.localScanSignature = mediaFile.scanSignature(music = it.contentKind == "music")
+                                    if (it.contentKind == "music") it.pubDate = metadata.pubDate
                                 }
                                 if (sourceId != null) {
                                     mediaByDocument.remove(sourceId)
@@ -390,10 +408,12 @@ object LibraryFolders {
                             val media = metadata.apply {
                                 id = getEntityId(); fileUrl = file.uri.toString()
                                 contentKind = localContentKind(mime, this, localFeed, "")
+                                localScanSignature = mediaFile.scanSignature(music = contentKind == "music")
+                                if (contentKind != "music" && pubDate == 0L) pubDate = file.lastModified
                             }
                             upsert(media) {}; episodeId = media.id; mediaByDocument[documentId] = episodeId
                         }
-                        if (!alreadyProcessed(documentId)) MediaTagRepository.refresh(episodeId, force = true, localAudio = !owned && mime.startsWith("audio/"))
+                        if (!alreadyProcessed(documentId)) MediaTagRepository.refresh(episodeId, force = forceTags, localAudio = !owned && mime.startsWith("audio/"))
                         count++
                     } catch (e: CancellationException) { finished = false; throw e }
                     catch (_: Exception) { partial = true; failed = true; return }

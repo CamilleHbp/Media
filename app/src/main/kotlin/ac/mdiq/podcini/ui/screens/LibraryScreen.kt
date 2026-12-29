@@ -1,5 +1,6 @@
 package ac.mdiq.podcini.ui.screens
 
+import ac.mdiq.podcini.ui.compose.LocalShowMediaCovers
 import androidx.compose.material3.OutlinedTextField
 import ac.mdiq.podcini.ui.screens.prefscreens.SettingsChoice
 
@@ -1587,7 +1588,7 @@ fun LibraryScreen() {
                                 }
                                 Logd(TAG) { "long clicked: ${feed.title}" }
                             })) {
-                            ConstraintLayout(Modifier.fillMaxSize()) {
+                            if (LocalShowMediaCovers.current) ConstraintLayout(Modifier.fillMaxSize()) {
                                 val (coverImage, episodeCount, rating, error) = createRefs()
                                 AsyncImage(model = ImageRequest.Builder(context).data(feed.images.firstOrNull()?.href).memoryCachePolicy(CachePolicy.ENABLED).build(), placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), imageLoader = imageLoader, contentDescription = stringResource(R.string.ui_cover),
                                     colorFilter = if (!feed.inNormalVolume) ColorFilter.tint(color = Color.Gray.copy(alpha = 0.5f), blendMode = BlendMode.SrcAtop) else null,
@@ -1658,7 +1659,7 @@ fun LibraryScreen() {
                         }
                         val imageSize = 60
                         Row(Modifier.heightIn(min = 92.dp).padding(horizontal = 16.dp, vertical = 12.dp).background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
-                            Box(modifier = Modifier.size(imageSize.dp)) {
+                            if (LocalShowMediaCovers.current) Box(modifier = Modifier.size(imageSize.dp)) {
                                 AsyncImage(model = ImageRequest.Builder(context).data(feed.images.firstOrNull()?.href).memoryCachePolicy(CachePolicy.ENABLED).build(), imageLoader = imageLoader, placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), contentDescription = stringResource(R.string.ui_cover),
                                     colorFilter = if (!feed.inNormalVolume) ColorFilter.tint(color = Color.Gray.copy(alpha = 0.5f), blendMode = BlendMode.SrcAtop) else null,
                                     modifier = Modifier.fillMaxSize().clickable {

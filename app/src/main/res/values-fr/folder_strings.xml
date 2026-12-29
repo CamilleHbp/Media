@@ -62,4 +62,7 @@
     <string name="folders_open_download">Ouvrir le dossier de téléchargement</string>
     <string name="folders_open">Afficher dans le gestionnaire de fichiers</string>
     <string name="folders_no_browser">Aucun gestionnaire de fichiers ne peut ouvrir ce dossier.</string>
+    <string name="folder_playlist_add">Ajouter le dossier comme liste de lecture</string>
+    <string name="folder_playlist_also">Créer aussi une liste de lecture</string>
+    <string name="folder_playlist_hint">La liste de lecture inclut les médias de ce dossier et de ses sous-dossiers. Elle est actualisée après chaque analyse de la bibliothèque.</string>
 </resources>

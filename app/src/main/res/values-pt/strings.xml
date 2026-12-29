@@ -38,7 +38,7 @@
     <string name="language_not_supported_by_tts">O idioma não é suportado pelo TTS</string>
     <string name="tts_init_failed">TTS init falhou</string>
     <string name="episode_has_no_content">Episódio não tem conteúdo</string>
-    <string name="unrestricted_background_permission_text">Para reproduzir com sucesso uma lista de episódios em segundo plano, Podcini precisa de permissão para Atividade de Fundo Irestrita. Note que em algumas marcas, há configurações suportadas para isso, certifique-se de configurá-las de acordo.</string>
+    <string name="unrestricted_background_permission_text">Para reproduzir com sucesso uma lista de episódios em segundo plano, Sonobulle precisa de permissão para Atividade de Fundo Irestrita. Note que em algumas marcas, há configurações suportadas para isso, certifique-se de configurá-las de acordo.</string>
     <string name="notification_permission_text">Desde o Android 13, a notificação de nível superior é necessária para
         atualização e reprodução normais. Você pode proibir notificações de subcategorias conforme desejar.
     </string>
@@ -230,9 +230,9 @@
     <string name="download_type_feed">Fonte</string>
     <string name="download_type_media">Ficheiro multimédia</string>
     <string name="null_value_podcast_error">Não foi possível mostrar o podcast</string>
-    <string name="no_feed_url_podcast_found_by_search">O podcast sugerido não tem uma ligação RSS mas Podcini encontrou um podcast que pode ser coincidente</string>
+    <string name="no_feed_url_podcast_found_by_search">O podcast sugerido não tem uma ligação RSS mas Sonobulle encontrou um podcast que pode ser coincidente</string>
     <string name="confirm_mobile_download_dialog_title">Confirmação de descarga através de dados móveis</string>
-    <string name="confirm_mobile_download_dialog_message">A descarga de ficheiros através de dados móveis está desativada nas definições. Podcini pode descarregar os episódios automaticamente, assim que uma rede Wi-Fi estiver disponível.</string>
+    <string name="confirm_mobile_download_dialog_message">A descarga de ficheiros através de dados móveis está desativada nas definições. Sonobulle pode descarregar os episódios automaticamente, assim que uma rede Wi-Fi estiver disponível.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">A sua VPN pretende atuar como uma rede móvel (ligação móvel com limites). A descarga de ficheiros através de dados móveis está desativada nas definições. Se quiser que este problema seja corrigido, deve contactar os criadores da VPN.</string>
     <string name="confirm_mobile_download_dialog_download_later">Descarregar mais tarde</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">Ainda assim, descarregar</string>
@@ -283,7 +283,7 @@
     <string name="project_pref">Projeto</string>
     <string name="synchronization_pref">Sincronização</string>
     <string name="pref_backup_on_google_title">Backup automático do OPML</string>
-    <string name="pref_backup_on_google_sum">O backup automático dos arquivos OPML para o Google. Uma vez ativado, depois que o Podcini for desinstalado e reinstalado, as assinaturas podem ser restauradas. Por favor, reinicie o Podcini.</string>
+    <string name="pref_backup_on_google_sum">O backup automático dos arquivos OPML para o Google. Uma vez ativado, depois que o Sonobulle for desinstalado e reinstalado, as assinaturas podem ser restauradas. Por favor, reinicie o Sonobulle.</string>
 
     <string name="import_export_pref">Importar/Exportar</string>
     <string name="pref_auto_backup_title">Backup automático</string>
@@ -431,7 +431,7 @@
     <string name="pref_select_properties">Selecione as propriedades</string>
     <string name="pref_import_media_files_later">Os arquivos de mídia só podem ser importados após a importação do banco de dados.</string>
     <string name="pref_default_page">Página inicial</string>
-    <string name="pref_default_page_sum">Ecrã a mostrar ao iniciar Podcini</string>
+    <string name="pref_default_page_sum">Ecrã a mostrar ao iniciar Sonobulle</string>
     <string name="pref_back_button_opens_drawer">Botão Recuar abre o menu</string>
     <string name="pref_back_button_opens_drawer_summary">Ao premir o botão Recuar na página padrão, abre o menu de navegação</string>
 
@@ -440,12 +440,12 @@
     <string name="pref_contribute">Participar</string>
     <!-- About screen -->
     <string name="about_pref">Acerca</string>
-    <string name="podcini_version">Versão Podcini</string>
+    <string name="podcini_version">Versão Sonobulle</string>
     <string name="online_help">Página inicial on-line</string>
     <string name="online_help_sum">Obter mais informações online</string>
     <string name="privacy_policy">Política de privacidade</string>
     <string name="licenses">Licenças</string>
-    <string name="licenses_summary">Podcini utiliza outro software grandioso</string>
+    <string name="licenses_summary">Sonobulle utiliza outro software grandioso</string>
     <string name="email_sum">Relate problemas ou faça sugestões diretamente ao desenvolvedor.</string>
     <!-- Search -->
     <string name="search_label">Pesquisar</string>
@@ -474,8 +474,8 @@
     <string name="opml_reader_error">Ocorreu um erro ao ler o ficheiro OPML:</string>
     <string name="progress_export_label">Exportação de episódios</string>
     <string name="progress_import_label">Importação de progresso de episódios</string>
-    <string name="progress_export_summary">Transfira o histórico de episódios de Podcini para uma instalação diferente do Podcini. Observe que isso não é necessário se você consegue transferir o banco de dados.</string>
-    <string name="progress_import_summary">Importar o histórico de episódios de Podcini de outra instalação do Podcini. Note que isso não é necessário se você já importou o banco de dados. </string>
+    <string name="progress_export_summary">Transfira o histórico de episódios de Sonobulle para uma instalação diferente do Sonobulle. Observe que isso não é necessário se você consegue transferir o banco de dados.</string>
+    <string name="progress_import_summary">Importar o histórico de episódios de Sonobulle de outra instalação do Sonobulle. Note que isso não é necessário se você já importou o banco de dados. </string>
     <string name="progress_import_warning">Importar o progresso de episódios substituirá todo o seu histórico de jogo atual. Você deve exportar seu progresso atual como um backup. Deseja substituir\? Se sim, na próxima tela, escolha o desejado. arquivo son. O processo pode levar alguns minutos dependendo do tamanho. Uma vez concluído, será mostrado um popup de sucesso ou falha.</string>
     <string name="opml_export_label">Exportação OPML</string>
     <string name="html_export_label">Exportação HTML</string>
@@ -526,7 +526,7 @@
     <string name="proceed_to_login_butLabel">Iniciar sessão</string>
     <string name="wifisync_explanation_message">Isto executa a sincronização wifi entre dois dispositivos de pares. Os dispositivos devem atuar como Host ou Convidado, mas não como mesmo. O dispositivo que agir como Host terá seu endereço IP mostrado. Certifique-se de copiar esse endereço no dispositivo convidado. O número da porta pode ser alterado conforme necessário, mas ambos os dispositivos devem usar o mesmo número da porta. Uma vez confirmado que ele não pode ser cancelado. Após confirmar, o tempo máximo de espera pela resposta em qualquer dispositivo é 2 minutos.</string>
     <string name="wifisync_progress_message">Comunicar com o par</string>
-    <string name="synchronization_nextcloud_authenticate_browser">Conceda o acesso necessário através do navegador web e retorne a Podcini</string>
+    <string name="synchronization_nextcloud_authenticate_browser">Conceda o acesso necessário através do navegador web e retorne a Sonobulle</string>
     <string name="connect_to_peer">Conectar ao par</string>
     <string name="host_or_guest">Faça um Anfitrião ou Convidado primeiro</string>
     <string name="gpodnetauth_login_butLabel">Acesso</string>
@@ -595,7 +595,7 @@
     <string name="local_folder">Pasta local</string>
     <string name="reconnect_local_folder">Restabelecer ligação a pasta local</string>
     <string name="reconnect_local_folder_warning">Em casos de recusa de permissões, pode utilizar isto para estabelecer uma nova ligação à mesma pasta. Não deve escolher outra pasta.</string>
-    <string name="local_feed_description">Este podcast virtual foi criado através da adição de uma pasta ao Podcini.</string>
+    <string name="local_feed_description">Este podcast virtual foi criado através da adição de uma pasta ao Sonobulle.</string>
     <string name="unable_to_start_system_file_manager">Não foi possível iniciar o gestor de ficheiros</string>
     <string name="downloaded_label">Descarregado</string>
     <string name="auto_downloadable_label">Download automático</string>

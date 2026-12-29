@@ -33,6 +33,7 @@ import coil3.compose.AsyncImage
 
 @Composable
 fun PodcastArtwork(url: String?, modifier: Modifier = Modifier, finished: Boolean = false) {
+    if (!LocalShowMediaCovers.current) return
     var fallback by remember(url) { mutableStateOf(true) }
     Box(modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
         if (!url.isNullOrBlank()) AsyncImage(model = url, imageLoader = imageLoader, contentDescription = null, contentScale = ContentScale.Fit,

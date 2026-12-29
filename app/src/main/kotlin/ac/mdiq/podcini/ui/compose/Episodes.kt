@@ -429,7 +429,7 @@ fun TranscriptMeta(episode: Episode) {
                 Text(text = t.rel ?: "", style = MaterialTheme.typography.bodyMedium)
             }
             Text(text = t.url ?: stringResource(R.string.ui_unavailable), style = MaterialTheme.typography.bodySmall, maxLines = 1, modifier = Modifier.clickable {
-                ContextCompat.getSystemService(context, ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Podcini", t.url ?: "No url"))
+                ContextCompat.getSystemService(context, ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.app_name), t.url ?: "No url"))
                 Logt(TAG, localizedString(R.string.message_url_copied_to_clipboard))
             })
         }
@@ -685,7 +685,7 @@ fun EpisodeDetails(episode: Episode, fetchWebdata: Boolean = true, fetchChapters
                                 theatres[1].mPlayerFlow.value?.seekTo(ch.start.toInt())
                             }
                             else -> {
-                                PlaybackStarter(episode).shouldStreamThisTime(episode.fileUrl == null).start(0)
+                                PlaybackStarter(episode).start(0)
                                 playVideoIfNeeded(episode)
                                 theatres[0].mPlayerFlow.value?.seekTo(ch.start.toInt())
                             }
@@ -730,7 +730,7 @@ fun RelatedEpisodesDialog(episode: Episode, onDismiss: () -> Unit) {
         text = {
             Logd(TAG) { "episode.related: ${episode.related.size}" }
             EpisodeLazyColumn(episode.related.toList(), layoutMode = LayoutMode.FeedTitle.code, forceFeedImage = true, showActionButtons = false,
-                actionButtonCB = {e1, _ ->
+                preparePlayback = { e1 ->
                     runOnIOScope {
                         realm.write {
                             val es = query(Episode::class, "id IN $0", listOf(episode.id, e1.id)).find()
@@ -1129,9 +1129,10 @@ fun EpisodesFilterDialog(filter_: EpisodeFilter, disabledSet: MutableSet<Episode
 }
 
 @Composable
-fun EpisodeSortDialog(initOrder: EpisodeSortOrder, includeConditionals: List<EpisodeSortOrder> = listOf(), feed: Feed? = null, onDismiss: () -> Unit, onSelectionChanged: (EpisodeSortOrder?) -> Unit) {
+fun EpisodeSortDialog(initOrder: EpisodeSortOrder, includeConditionals: List<EpisodeSortOrder> = listOf(), feed: Feed? = null,
+    options: Map<EpisodeSortOrder, Int>? = null, onDismiss: () -> Unit, onSelectionChanged: (EpisodeSortOrder?) -> Unit) {
     val client = remember(feed?.id) { feed?.let(::clientByFeed) }
-    val orderList = remember(feed?.id, client, includeConditionals) {
+    val orderList = options?.keys?.toList() ?: remember(feed?.id, client, includeConditionals) {
         val available = buildSet {
             addAll(includeConditionals)
             if (client?.attributes?.hasViewCount == true || (feed == null && clientsHaveViewCounts())) {
@@ -1167,7 +1168,7 @@ fun EpisodeSortDialog(initOrder: EpisodeSortOrder, includeConditionals: List<Epi
                                 onClick = { if (!selected) apply(candidate.code - if (ascending) 1 else 0) })
                             .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = selected, onClick = null)
-                            Text(stringResource(candidate.res), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(options?.get(candidate) ?: candidate.res), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }

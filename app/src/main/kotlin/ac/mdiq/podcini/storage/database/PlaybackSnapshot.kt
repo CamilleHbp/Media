@@ -11,7 +11,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** An immutable visible order. It contains no Realm objects or live query references. */
-class PlaybackSnapshot private constructor(val ids: PersistentList<Long>) {
+class PlaybackSnapshot private constructor(
+    val ids: PersistentList<Long>,
+    internal val sourceIndices: List<Long>? = null,
+) {
+    internal fun shuffled(previous: List<Long>): PlaybackSnapshot {
+        val indices = shuffledUpcoming(ids.indices.map { it.toLong() }, previous.ifEmpty { ids }) { ids[it.toInt()] }
+        return PlaybackSnapshot(indices.map { ids[it.toInt()] }.toPersistentList(), indices)
+    }
+
     companion object {
         suspend fun fromIds(ids: Iterable<Long>): PlaybackSnapshot = withContext(Dispatchers.Default) {
             val ordered = ArrayList<Long>()
@@ -56,7 +64,7 @@ internal const val STAGED_QUEUE_BOUNDARY = -4_000_000_000_000_000_000L
 internal suspend fun installPlaybackSnapshot(database: Realm, snapshot: PlaybackSnapshot, startId: Long,
     origin: String, playlistId: Long, continuous: Boolean,
     restore: ListeningRestore? = null,
-    chooseSave: (suspend (String) -> QueueSaveChoice)? = null,
+    beforeReplace: (suspend (PlayQueue) -> Boolean)? = null,
     currentPlayback: suspend () -> Pair<Long, Int> = { -1L to 0 },
 ): Boolean = withContext(Dispatchers.IO) {
     listeningSessionMutex.withLock {
@@ -64,15 +72,28 @@ internal suspend fun installPlaybackSnapshot(database: Realm, snapshot: Playback
         if (start < 0) return@withLock false
         // Also protect private/restored databases that were opened outside the application initializer.
         getEntityId(database.query(QueueEntry::class).max("id", Long::class).find() ?: 0L)
-        val oldSession = database.query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()
-        val oldOrder = database.query(QueueEntry::class, "queueId == $0 SORT(position ASC)", LISTENING_QUEUE_ID).find()
-        val linked = oldSession?.linkedPlaylistId ?: -1L
-        val hasUnsavedOrder = linked == -1L || oldSession?.playlistOrderOverridden == true ||
-            oldSession?.playlistExcludedIds?.isNotEmpty() == true || oldOrder.any { it.originPlaylistId != linked } ||
-            database.query(PlayQueue::class, "id == $0", linked).first().find() == null
-        val needsChoice = chooseSave != null && oldOrder.isNotEmpty() && hasUnsavedOrder &&
-            (playlistId != linked || oldOrder.map { it.episodeId } != snapshot.ids)
-        val choice = if (needsChoice) chooseSave.invoke(oldSession?.originName.orEmpty()) else null
+        if (beforeReplace != null) {
+            val session = database.query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()
+            val oldOrder = database.query(QueueEntry::class, "queueId == $0 SORT(position ASC)", LISTENING_QUEUE_ID).find()
+            if (session != null && oldOrder.isNotEmpty()) {
+                if (snapshot.sourceIndices == null && playlistId == session.linkedPlaylistId &&
+                    oldOrder.map { it.episodeId } == snapshot.ids) {
+                    // A jump within this list keeps entry identities, repeat mode and the previous undo target.
+                    return@withLock database.write {
+                        val live = findLatest(session) ?: return@write false
+                        val target = findLatest(oldOrder[start]) ?: return@write false
+                        if (live.sessionGeneration != session.sessionGeneration || target.queueId != LISTENING_QUEUE_ID ||
+                            query(Episode::class, "id == $0", startId).first().find() == null) return@write false
+                        live.currentEntryId = target.id
+                        live.currentEntryPosition = target.position
+                        live.playInSequence = continuous
+                        live.update()
+                        true
+                    }
+                }
+                if (!beforeReplace(session)) return@withLock false
+            }
+        }
         val stagingId = Long.MIN_VALUE + getEntityId()
         try {
             for (offset in snapshot.ids.indices step 250) {
@@ -119,17 +140,7 @@ internal suspend fun installPlaybackSnapshot(database: Realm, snapshot: Playback
                     session.previousUnshuffledIndices.clear()
                     session.previousUnshuffledIndices.addAll(session.unshuffledEntryIds.mapNotNull { oldIndices[it] })
                     session.undoAvailable = entries.isNotEmpty()
-                    if (choice?.name != null) {
-                        val saved = copyToRealm(PlayQueue().apply {
-                            id = getEntityId()
-                            name = choice.name
-                            removeWhenFinished = choice.temporary
-                        })
-                        entries.toList().forEach { entry ->
-                            entry.queueId = saved.id
-                            entry.originPlaylistId = saved.id
-                        }
-                    } else delete(entries)
+                    delete(entries)
                     // Items deleted during staging cannot become dangling queue entries.
                     while (true) {
                         val batch = query(QueueEntry::class, "queueId == $0", stagingId).limit(250).find().toList()
@@ -154,13 +165,21 @@ internal suspend fun installPlaybackSnapshot(database: Realm, snapshot: Playback
                     session.linkedPlaylistId = restore?.linkedPlaylistId ?: playlistId.takeIf {
                         it != LISTENING_QUEUE_ID && query(PlayQueue::class, "id == $0", it).first().find() != null
                     } ?: -1L
+                    val sourceOrder = snapshot.sourceIndices?.let { indices ->
+                        installed.sortedBy { entry -> indices[(entry.position / QUEUE_POSITION_DELTA - 1).toInt()] }
+                    }
                     session.playlistSourceIds.clear()
-                    session.playlistSourceIds.addAll(restore?.sourceIds ?: snapshot.ids.distinct())
+                    session.playlistSourceIds.addAll(restore?.sourceIds ?: sourceOrder?.map { it.episodeId }?.distinct() ?: snapshot.ids.distinct())
                     session.playlistExcludedIds.clear()
                     session.playlistExcludedIds.addAll(restore?.excludedIds.orEmpty())
                     session.playlistOrderOverridden = restore?.orderOverridden ?: false
                     session.sessionGeneration = getEntityId()
                     session.unshuffledIds.clear(); session.unshuffledEntryIds.clear()
+                    if (sourceOrder != null) {
+                        session.unshuffledEntryIds.addAll(sourceOrder.map { it.id })
+                        session.lastShuffleEpisodeIds.clear()
+                        session.lastShuffleEpisodeIds.addAll(installed.map { it.episodeId })
+                    }
                     restore?.unshuffledIndices?.mapNotNull { installed.getOrNull(it)?.id }?.let { session.unshuffledEntryIds.addAll(it) }
                     session.update()
                     true

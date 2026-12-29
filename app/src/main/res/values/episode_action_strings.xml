@@ -28,4 +28,10 @@
     <string name="episode_queue_library">Queue and library</string>
     <string name="episode_library_actions">Library actions</string>
     <string name="episode_files_history">Files and history</string>
+    <string name="music_append_queue">Add to current queue</string>
+    <string name="music_favourite_tracks">Favourite Tracks</string>
+    <string name="music_organize_track">Organize %1$s</string>
+    <string name="music_favourite_hint">Tap the heart beside a track to save it here.</string>
+    <string name="podcast_favourites_playlist">Favourite Podcasts</string>
+    <string name="podcast_favourites_hint">Add a podcast episode to your favourites to find it here.</string>
 </resources>

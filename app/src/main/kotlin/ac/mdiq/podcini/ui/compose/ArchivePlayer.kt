@@ -48,7 +48,7 @@ internal fun playbackPosition(player: MediaPlayerBase?): Int {
     LaunchedEffect(player, owner, media?.id) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
-                position = if (player?.castPlayer?.currentMediaItem?.mediaId == media?.id.toString()) player?.getPosition()?.coerceAtLeast(0) ?: 0 else media?.position ?: 0
+                position = if (player?.castPlayer?.currentMediaItem?.mediaId == media?.id.toString()) player?.displayPosition()?.coerceAtLeast(0) ?: 0 else media?.position ?: 0
                 delay(500)
             }
         }
@@ -58,7 +58,7 @@ internal fun playbackPosition(player: MediaPlayerBase?): Int {
 
 internal fun startArchivePlayback(episode: Episode, player: MediaPlayerBase?, playerId: Int) {
     if (player?.playbackErrorFlow?.value == true) forcePlaybackReset = true
-    PlaybackStarter(episode).shouldStreamThisTime(null).start(playerId)
+    PlaybackStarter(episode).start(playerId)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,11 +83,11 @@ internal fun ArchivePlayerChoices() {
 }
 
 @Composable
-internal fun ArchiveSeekBar(playerId: Int, onPanel: Boolean = false) {
+internal fun ArchiveSeekBar(playerId: Int, onPanel: Boolean = false, positionOverride: IntState? = null) {
     val player by theatres[playerId].mPlayerFlow.collectAsStateWithLifecycle()
     val episode by player?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
     val loading by player?.loadingFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
-    val position = playbackPosition(player)
+    val position = positionOverride?.intValue ?: playbackPosition(player)
     var seeking by remember(episode?.id) { mutableStateOf(false) }
     var target by remember { mutableFloatStateOf(0f) }
     val duration = episode?.duration?.coerceAtLeast(0) ?: 0
@@ -193,6 +193,9 @@ fun ArchivePlayerTools(vm: AVPlayerVM) {
 fun ArchiveExpandedPlayer(vm: AVPlayerVM, onDetails: () -> Unit, singleColumn: Boolean = false, onLyrics: () -> Unit, video: (@Composable () -> Unit)? = null, previewTab: Int = -1, onPreviewTabChange: ((Int) -> Unit)? = null) {
     val player by theatres[vm.playerId].mPlayerFlow.collectAsStateWithLifecycle()
     val episode by player?.curMediaFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
+    var editingSongId by rememberSaveable(vm.playerId) { mutableStateOf<Long?>(null) }
+    val editingSong = remember(editingSongId) { editingSongId?.let { episodeById(it) } }
+    if (editingSong != null) SongDetailsEditor(editingSong) { editingSongId = null }
     val item = episode
     if (item == null) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -219,7 +222,13 @@ fun ArchiveExpandedPlayer(vm: AVPlayerVM, onDetails: () -> Unit, singleColumn: B
             Column(Modifier.padding(horizontal = 12.dp)) { ArchivePlayerTools(vm) }
         }
         Column(Modifier.fillMaxSize()) {
-            if (wide) {
+            if (item.libraryKind == "music" && video == null) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    MusicPlayerContent(item, vm.playerId, onLyrics, openQueue, embedded = singleColumn,
+                        onEditSong = { editingSongId = it })
+                }
+                return@Column
+            } else if (wide) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { playback() }
                     Column(Modifier.weight(1f).fillMaxHeight()) { PlayerReadingPreview(item, player, tab, selectTab, onDetails, onLyrics) }

@@ -14,12 +14,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,11 +46,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeLineText
-import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
 import kotlinx.coroutines.*
 
 @Composable
@@ -67,12 +69,12 @@ private fun Action(label: Int, enabled: Boolean = true, onClick: () -> Unit) {
 @Composable
 internal fun LyricsPanel(item: Episode, player: MediaPlayerBase?, playerId: Int = 0,
                          onDetails: (() -> Unit)? = null, closeLabel: Int = R.string.lyrics_back, close: (() -> Unit)? = null) {
-    val song = remember(item.id, item.title, item.artist, item.album, item.duration, item.fileUrl) { Song(item) }
+    val song = remember(item.id, item.title, item.artist, item.albumArtist, item.album, item.duration, item.fileUrl) { Song(item) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var lookup by remember { mutableStateOf(Lookup()) }
     var draft by remember { mutableStateOf<Lyrics?>(null) }
-    var query by remember { mutableStateOf(song.tags) }
+    var query by remember(song.tags) { mutableStateOf(song.tags) }
     var request by remember { mutableIntStateOf(0) }
     var force by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf("") }
@@ -99,13 +101,10 @@ internal fun LyricsPanel(item: Episode, player: MediaPlayerBase?, playerId: Int 
     var sidecarDraft by remember { mutableStateOf<Lyrics?>(null) }
     var baseline by remember { mutableStateOf<Map<String,String>?>(null) }
     val current = preview ?: lookup.selected
+    val timeline = remember(current?.lines) { LyricTimeline(current?.lines.orEmpty()) }
+    val playback = lyricPosition(player, song.id, timeline, showTimeAndWords = true)
     val blank = Lyrics("manual", song.tags, emptyList())
 
-    LaunchedEffect(song, request) {
-        if (!force) LyricsRepository.playbackResults.collect { (recording, result) ->
-            if (recording == song && !lookup.override && draft == null) lookup = result
-        }
-    }
     LaunchedEffect(song, request, "lookup") {
         busy = true
         try {
@@ -148,11 +147,12 @@ internal fun LyricsPanel(item: Episode, player: MediaPlayerBase?, playerId: Int 
     }
     fun save(value: Lyrics) {
         saving = true
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 LyricsRepository.save(song, value)
                 lookup = lookup.copy(selected = value, override = true)
                 draft = null
+                message = R.string.lyrics_saved
                 if (song.location.isNotBlank() && value.lines.isNotEmpty()) {
                     sidecarDraft = value
                     sidecar(value)
@@ -201,7 +201,7 @@ internal fun LyricsPanel(item: Episode, player: MediaPlayerBase?, playerId: Int 
     val ink = if (light) colors.primaryContainer else colors.onSurface
     val canEdit = !saving && !running
     var menu by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(colors.surface), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().keepScreenOn().background(colors.surface), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (close != null) IconButton(onClick = close) {
@@ -232,7 +232,7 @@ internal fun LyricsPanel(item: Episode, player: MediaPlayerBase?, playerId: Int 
                         if (current.timed) LyricMenuItem(R.string.lyrics_shift) { open("shift") }
                         if (song.location.isNotBlank()) LyricMenuItem(R.string.lyrics_suggest) {
                             menu = false
-                            if (AudioTiming.installed) suggest(current, false) else dialog = "model"
+                            if (AudioTiming.installed(current.lines)) suggest(current, false) else dialog = "model"
                         }
                     }
                     if (lookup.override) {
@@ -242,11 +242,11 @@ internal fun LyricsPanel(item: Episode, player: MediaPlayerBase?, playerId: Int 
                 }
             }
         }
-        if (saving || running || (busy && current != null)) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (saving || running) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.weight(1f).fillMaxWidth().background(stage), contentAlignment = Alignment.Center) {
             if (current != null && current.lines.isNotEmpty()) {
                 Box(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
-                    key(current.lines) { LyricsReader(current, player, song, ink) }
+                    key(song.id) { LyricsReader(current, timeline, player, song, playback, ink, stage) }
                 }
             } else {
                 val stateLabel = when {
@@ -290,7 +290,7 @@ internal fun LyricsPanel(item: Episode, player: MediaPlayerBase?, playerId: Int 
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.weight(1f)) {
-                    if (player != null) ArchiveSeekBar(playerId)
+                    if (player != null) ArchiveSeekBar(playerId, positionOverride = playback.position)
                     else if (item.duration > 0) Text(ac.mdiq.podcini.storage.utils.durationStringFull(item.duration), style = MaterialTheme.typography.labelLarge)
                 }
                 val status by player?.statusSimpleFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(PlayerStatusSimple.OTHER) }
@@ -383,7 +383,7 @@ internal fun LyricsPanel(item: Episode, player: MediaPlayerBase?, playerId: Int 
                 } }, dismissButton = { Action(R.string.cancel_label) { dialog = "" } })
         }
         "model" -> AlertDialog(onDismissRequest = { dialog = "" }, title = { Text(stringResource(R.string.lyrics_suggest)) },
-            text = { Text(stringResource(R.string.lyrics_model)) }, confirmButton = { Action(R.string.lyrics_download) { dialog = ""; current?.let { suggest(it, true) } } },
+            text = { Text(stringResource(if (current != null && AudioTiming.usesEnglishAlignment(current.lines)) R.string.lyrics_english_model else R.string.lyrics_model)) }, confirmButton = { Action(R.string.lyrics_download) { dialog = ""; current?.let { suggest(it, true) } } },
             dismissButton = { Action(R.string.cancel_label) { dialog = "" } })
         "folder", "conflict" -> {
             val conflict = dialog == "conflict"
@@ -418,56 +418,45 @@ private fun LyricMenuItem(label: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LyricsReader(value: Lyrics, player: MediaPlayerBase?, song: Song, ink: Color) {
+private fun LyricsReader(value: Lyrics, timeline: LyricTimeline, player: MediaPlayerBase?, song: Song, playback: LyricPlaybackState, ink: Color, stage: Color) {
     val state = rememberLazyListState()
-    val timeline = remember(value.lines) { LyricTimeline(value.lines) }
     val lines = timeline.lines
-    val karaoke = remember(timeline, song.tags.duration) {
-        val rendered = value.render(song.tags.duration).lines
-        timeline.timed.zip(rendered).mapNotNull { (index, line) -> (line as? KaraokeLine)?.let { index to it } }.toMap()
-    }
-    var follow by remember(value) { mutableStateOf(true) }
-    val position = lyricPosition(player, song.id)
-    LaunchedEffect(state) {
-        state.interactionSource.interactions.collect {
-            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) follow = false
-        }
-    }
+    val secondaryInk = lerp(ink, stage, 0.18f)
+    var follow by rememberLyricFollow(state, song.id, playback.seekRevision)
+    val position = playback.position
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         val focusInset = (maxHeight * 0.18f).coerceAtMost(104.dp)
-        val lyricStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
-        val active by remember(timeline, position) { derivedStateOf { timeline.activeIndex(position.intValue) } }
-        FollowLyricLine(state, active, follow)
-            LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp, top = if (value.timed) focusInset else 24.dp, bottom = if (value.timed) maxHeight - focusInset else 24.dp)) {
-                itemsIndexed(lines) { i, line ->
-                    val focused = value.timed && i == active
-                    val text = androidx.compose.ui.text.buildAnnotatedString {
-                        if (line.needsReview || (value.timed && line.start == null)) append(if (line.start == null) "—  " else "≈  ")
-                        if (!focused || line.words.isEmpty()) append(line.text)
-                        else for (word in line.words) {
+        val lyricStyle = MaterialTheme.typography.headlineMedium
+        val cue by remember(timeline, position) { derivedStateOf { timeline.cueAt(position.intValue) } }
+        FollowLyricLine(state, timeline, cue?.anchor ?: -1, position, follow, playback.seekRevision, player?.getPlaybackSpeed() ?: 1f)
+        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp, top = if (value.timed) focusInset else 24.dp, bottom = if (value.timed) maxHeight - focusInset else 24.dp)) {
+            itemsIndexed(lines) { i, line ->
+                val focused = value.timed && i == cue?.highlighted
+                val text = buildAnnotatedString {
+                    if (line.needsReview || (value.timed && line.start == null)) append(if (line.start == null) "—  " else "≈  ")
+                    if (line.words.isEmpty()) append(line.text)
+                    else if (!focused) line.words.forEach { append(it.text) }
+                    else {
+                        val time = position.intValue
+                        for (word in line.words) {
                             val offset = length
                             append(word.text)
-                            if (position.intValue in word.start until word.end) addStyle(androidx.compose.ui.text.SpanStyle(
-                                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline), offset, length)
+                            if (time < word.start) addStyle(SpanStyle(color = secondaryInk), offset, length)
+                            else if (time < word.end) addStyle(SpanStyle(textDecoration = TextDecoration.Underline), offset, length)
                         }
                     }
-                    val modifier = if (line.start == null || player == null) Modifier else Modifier.clickable { player.seekTo(line.start) }
-                    val wordLine = karaoke[i]
-                    if (wordLine != null && !line.needsReview && android.os.Build.VERSION.SDK_INT >= 29) {
-                        KaraokeLineText(wordLine, { position.intValue }, modifier = modifier.fillMaxWidth().semantics {
-                            contentDescription = line.text
-                            selected = focused
-                        }, normalLineTextStyle = lyricStyle, activeColor = if (focused) ink else ink.copy(alpha = 0.72f),
-                            blendMode = BlendMode.SrcOver)
-                    } else Text(text, modifier = modifier.fillMaxWidth().heightIn(min = if (line.start != null) 48.dp else 0.dp)
-                        .wrapContentHeight(Alignment.CenterVertically).padding(vertical = 10.dp).semantics { if (focused) selected = true },
-                        style = when {
-                            !value.timed -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium)
-                            else -> lyricStyle
-                        }, color = if (focused || !value.timed) ink else ink.copy(alpha = 0.72f))
                 }
+                val modifier = if (line.start == null || player == null) Modifier else Modifier.clickable { player.seekTo(line.start) }
+                Text(text, modifier = modifier.fillMaxWidth().heightIn(min = if (line.start != null) 48.dp else 0.dp)
+                    .lyricMarker(focused, ink).wrapContentHeight(Alignment.CenterVertically)
+                    .padding(start = if (value.timed) 10.dp else 0.dp, top = 10.dp, bottom = 10.dp).semantics { if (focused) selected = true },
+                    style = when {
+                        !value.timed -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium)
+                        else -> lyricStyle.copy(fontWeight = FontWeight.Medium)
+                    }, color = if (focused || !value.timed) ink else secondaryInk)
             }
+        }
         if (!follow && value.timed) FilledTonalButton(onClick = { follow = true },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { Text(stringResource(R.string.lyrics_follow)) }
     }

@@ -145,7 +145,7 @@ internal class LibraryAggregateIndex(private val checkpointRoot: java.io.File? =
         if (full) {
             // Bootstrap and completion-policy changes are cancellable; ordinary writes only visit changed rows.
             val checkpoint = checkpointRoot?.let { root ->
-                AggregateCheckpoint(root, "2:$databaseIdentity:${change.list.version().version}:$threshold:$keys")
+                AggregateCheckpoint(root, "3:$databaseIdentity:${change.list.version().version}:$threshold:$keys")
             }
             for (offset in change.list.indices step 250) {
                 currentCoroutineContext().ensureActive()
@@ -200,7 +200,7 @@ internal class LibraryAggregateIndex(private val checkpointRoot: java.io.File? =
         creatorsDirty = false
         if (albumsDirty) albumRows = albums.values.sortedBy { libraryKey(it.title) }
         albumsDirty = false
-        val tags = visibleTags((paths.keys + feeds.flatMap { it.tags } + playlists.flatMap { it.tags } + emptyTags + TagKind.MOOD.root).flatMap(::tagParents))
+        val tags = visibleTags((paths.keys + feeds.flatMap { it.tags } + playlists.flatMap { it.tags } + emptyTags).flatMap(::tagParents))
         return LibraryCatalogue(feeds, playlists, facets, creatorRows, albumRows, tags, true, reset = reset, tagCounts = counts, changedIds = changedIds.toSet())
     }
 }

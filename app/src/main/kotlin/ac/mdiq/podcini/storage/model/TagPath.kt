@@ -45,11 +45,12 @@ fun decodeTagSegments(value: String): List<String>? {
 }
 
 fun tagIdentity(path: String): String = (decodeTagSegments(path)?.let(::encodeTagSegments) ?: path.trim()).lowercase(Locale.ROOT)
-/** Library paths share one branch for TAGS and GENRE. File paths retain their field. */
-fun libraryTagPath(path: String): String = when {
-    path.equals("Genre", true) || path.equals("Tags", true) -> TagKind.CUSTOM.root
-    path.startsWith("Genre/", true) || path.startsWith("Tags/", true) -> "Tags/" + path.substringAfter('/')
-    else -> path
+/** The browser shares one hierarchy across file fields. */
+fun libraryTagPath(path: String): String {
+    val root = path.substringBefore('/')
+    return if (TagKind.entries.any { it.root.equals(root, ignoreCase = true) })
+        TagKind.CUSTOM.root + path.substring(root.length)
+    else path
 }
 
 fun libraryTagKey(path: String): String = tagIdentity(libraryTagPath(path))

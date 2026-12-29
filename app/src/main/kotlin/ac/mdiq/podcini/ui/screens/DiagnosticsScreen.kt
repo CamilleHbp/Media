@@ -93,7 +93,7 @@ fun DiagnosticsScreen(onBack: (() -> Unit)? = null) {
                         context.startActivity(Intent.createChooser(intent, context.getString(R.string.diagnostics_share)))
                     } }) { Text(stringResource(R.string.diagnostics_share)) }
                     OutlinedButton(enabled = !busy, onClick = {
-                        try { save.launch("Media-logs.txt") }
+                        try { save.launch("Sonobulle-logs.txt") }
                         catch (e: Exception) { failed = true; status = R.string.diagnostics_failed; Loge("Diagnostics", e, "No document picker") }
                     }) { Text(stringResource(R.string.diagnostics_save)) }
                 }

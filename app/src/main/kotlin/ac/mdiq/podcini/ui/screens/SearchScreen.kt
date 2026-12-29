@@ -1,5 +1,6 @@
 package ac.mdiq.podcini.ui.screens
 
+import ac.mdiq.podcini.ui.compose.LocalShowMediaCovers
 import androidx.compose.ui.res.pluralStringResource
 
 import ac.mdiq.podcini.utils.localizedString
@@ -13,7 +14,6 @@ import ac.mdiq.podcini.shared.getEntityId
 import ac.mdiq.podcini.sourcing.clientBySearcher
 import ac.mdiq.podcini.sourcing.sourceClients
 import ac.mdiq.podcini.storage.database.appAttribsFlow
-import ac.mdiq.podcini.storage.database.queueToVirtual
 import ac.mdiq.podcini.storage.database.realm
 import ac.mdiq.podcini.storage.database.runOnIOScope
 import ac.mdiq.podcini.storage.database.upsert
@@ -28,7 +28,6 @@ import ac.mdiq.podcini.storage.specs.EpisodeSortOrder.Companion.reorderWith
 import ac.mdiq.podcini.storage.specs.FeedType
 import ac.mdiq.podcini.storage.specs.Rating
 import ac.mdiq.podcini.storage.utils.durationInHours
-import ac.mdiq.podcini.ui.actions.ButtonTypes
 import ac.mdiq.podcini.ui.actions.SwipeActions
 import ac.mdiq.podcini.ui.compose.AmendSyntheticFeed
 import ac.mdiq.podcini.ui.compose.CommonPopupCard
@@ -184,7 +183,6 @@ class SearchVM: ViewModel() {
     val tabTitles = listOf(R.string.episodes_label, R.string.feeds, R.string.remote, R.string.pafeeds)
     var selectedTabIndex by mutableIntStateOf(0)
 
-    var listIdentity by mutableStateOf("")
 
     init {
         Logd(TAG) { "init $curSearchString" }
@@ -257,7 +255,6 @@ class SearchVM: ViewModel() {
             if (queryText.isEmpty()) Triplet(emptyFlow(), listOf(), listOf())
             else {
                 val queryWords = (if (queryText.contains(",")) queryText.split(",").map { it.trim() } else queryText.split("\\s+".toRegex())).dropWhile { it.isEmpty() }
-                listIdentity = "Search.${queryWords.joinToString()}"
                 try {
                     val items = algo.searchEpisodes(0L, queryWords, sortBY = order)
                     val feeds = algo.searchFeeds(queryWords)
@@ -431,7 +428,7 @@ fun SearchScreen() {
                     @Composable
                     fun FeedRow(feed: Feed) {
                         Row(Modifier.background(MaterialTheme.colorScheme.surface)) {
-                            AsyncImage(model = ImageRequest.Builder(context).data(feed.images.firstOrNull()?.href).memoryCachePolicy(CachePolicy.ENABLED).build(), imageLoader = imageLoader, placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), contentDescription = stringResource(R.string.ui_cover), modifier = Modifier.width(80.dp).height(80.dp).clickable {
+                            if (LocalShowMediaCovers.current) AsyncImage(model = ImageRequest.Builder(context).data(feed.images.firstOrNull()?.href).memoryCachePolicy(CachePolicy.ENABLED).build(), imageLoader = imageLoader, placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), contentDescription = stringResource(R.string.ui_cover), modifier = Modifier.width(80.dp).height(80.dp).clickable {
                                 Logd(TAG) { "icon clicked!" }
                                 if (!feed.isBuilding) navTo(FeedDetails(feedId = feed.id, modeName = FeedScreenMode.Info.name))
                             })
@@ -471,7 +468,7 @@ fun SearchScreen() {
                     LazyColumn(state = lazyListState, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         itemsIndexed(vm.pafeeds, key = { _, feed -> feed.id }) { _, feed ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                AsyncImage(model = ImageRequest.Builder(context).data(feed.imageUrl).memoryCachePolicy(CachePolicy.ENABLED).build(), imageLoader = imageLoader, placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), contentDescription = stringResource(R.string.ui_cover), modifier = Modifier.width(60.dp).height(60.dp).clickable { if (feed.feedUrl.isNotBlank()) navTo(OnlineFeed(url = feed.feedUrl)) })
+                                if (LocalShowMediaCovers.current) AsyncImage(model = ImageRequest.Builder(context).data(feed.imageUrl).memoryCachePolicy(CachePolicy.ENABLED).build(), imageLoader = imageLoader, placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), contentDescription = stringResource(R.string.ui_cover), modifier = Modifier.width(60.dp).height(60.dp).clickable { if (feed.feedUrl.isNotBlank()) navTo(OnlineFeed(url = feed.feedUrl)) })
                                 Column(Modifier.weight(1f).padding(start = 10.dp).clickable { if (feed.feedUrl.isNotBlank()) navTo(OnlineFeed(url = feed.feedUrl)) }) {
                                     Text(feed.name, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
                                     Text(feed.author, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
@@ -487,7 +484,7 @@ fun SearchScreen() {
                 when (vm.selectedTabIndex) {
                     0 -> {
                         EpisodeListInfoBar(episodes, infoBarText.value, swipeActions)
-                        EpisodeLazyColumn(episodes, swipeActions = swipeActions, actionButtonCB = { e, type -> if (type in listOf(ButtonTypes.PLAY, ButtonTypes.PLAY_LOCAL, ButtonTypes.STREAM)) queueToVirtual(e, episodes, vm.listIdentity, EpisodeSortOrder.DATE_DESC) })
+                        EpisodeLazyColumn(episodes, swipeActions = swipeActions, playbackOrigin = stringResource(R.string.archive_search))
                     }
                     1 -> FeedsColumn()
                     2 -> {
@@ -498,7 +495,7 @@ fun SearchScreen() {
                             Spacer(modifier = Modifier.weight(0.1f))
                             PlayRandom(vm.remoteMedia)
                         }
-                        EpisodeLazyColumn(vm.remoteMedia, isExternal = true, layoutMode = LayoutMode.WideImage.code, swipeActions = null, actionButtonCB = { e, type -> if (type in listOf(ButtonTypes.PLAY, ButtonTypes.PLAY_LOCAL, ButtonTypes.STREAM)) ac.mdiq.podcini.storage.database.replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(vm.remoteMedia), e.id, ac.mdiq.podcini.utils.localizedString(R.string.archive_search)) })
+                        EpisodeLazyColumn(vm.remoteMedia, isExternal = true, layoutMode = LayoutMode.WideImage.code, swipeActions = null, playbackOrigin = stringResource(R.string.archive_search))
                     }
                     3 -> PAFeedsColumn()
                 }

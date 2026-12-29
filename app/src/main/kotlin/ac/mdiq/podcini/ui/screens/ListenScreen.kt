@@ -10,8 +10,6 @@ import ac.mdiq.podcini.ui.compose.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -35,6 +33,7 @@ internal val LocalPlayerInSidePane = staticCompositionLocalOf { false }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListenScreen() {
+    val pickFolder = rememberLibraryFolderPicker { openLibrary(ac.mdiq.podcini.storage.model.LibraryDestination("folders")) }
     val controls = LocalPlayerControls.current
     LaunchedEffect(controls) { controls?.restoreDismissedPlayer() }
     val queue by actQueueFlow.collectAsStateWithLifecycle()
@@ -51,7 +50,6 @@ fun ListenScreen() {
     val byId = items.orEmpty().associateBy { it.id }
     val visible = visibleEntries.filter { it.episodeId in byId }
     val scope = rememberCoroutineScope()
-    var menu by remember { mutableStateOf(false) }
     var save by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -73,18 +71,42 @@ fun ListenScreen() {
     Box(Modifier.fillMaxSize()) {
         Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), topBar = {
             ArchiveTopBar(stringResource(R.string.listening_now_playing)) {
-                NotificationBell()
-                AppSettingsButton()
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.archive_more)) }
-                    DropdownMenu(menu, { menu = false }) {
-                        if (!items.isNullOrEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.playlist_save_queue)) }, onClick = { menu = false; save = true })
-                        if (editing || (items?.size ?: 0) > 1) DropdownMenuItem(text = { Text(stringResource(if (editing) R.string.playlist_done else R.string.playlist_edit_order)) }, onClick = { menu = false; editing = !editing })
-                        if (editing || !items.isNullOrEmpty()) HorizontalDivider()
-                        DropdownMenuItem(text = { Text(stringResource(R.string.archive_history)) }, onClick = { menu = false; navTo(Facets(QuickAccess.History.name)) })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.statistics_label)) }, onClick = { menu = false; navTo(Statistics) })
+                if (editing) {
+                    SelectionIconAction(ImageVector.vectorResource(R.drawable.ic_check), stringResource(R.string.playlist_done)) { editing = false }
+                } else if (!items.isNullOrEmpty() || queue.undoAvailable) {
+                    var menuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        SelectionIconAction(ImageVector.vectorResource(R.drawable.ic_playlist_play), stringResource(R.string.listening_queue_actions)) { menuOpen = true }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            if (!items.isNullOrEmpty()) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.playlist_save_queue)) }, onClick = {
+                                    menuOpen = false
+                                    save = true
+                                })
+                                if (items.orEmpty().size > 1) DropdownMenuItem(text = { Text(stringResource(R.string.playlist_edit_order)) }, onClick = {
+                                    menuOpen = false
+                                    editing = true
+                                })
+                            }
+                            if (cursor > 0) DropdownMenuItem(text = {
+                                Text(if (showEarlier) stringResource(R.string.browse_hide_earlier) else stringResource(R.string.browse_show_earlier, cursor))
+                            }, onClick = {
+                                menuOpen = false
+                                showEarlier = !showEarlier
+                            })
+                            if (queue.undoAvailable) DropdownMenuItem(text = { Text(stringResource(R.string.listening_undo)) }, onClick = {
+                                menuOpen = false
+                                scope.launch {
+                                    player?.pause(false)
+                                    val restored = withContext(Dispatchers.IO) { undoListeningQueue() }
+                                    if (restored != null) PlaybackStarter(restored).setStartNow(false).start(0)
+                                }
+                            })
+                        }
                     }
                 }
+                NotificationBell()
+                AppSettingsButton()
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
@@ -96,37 +118,20 @@ fun ListenScreen() {
                 }
                 if (error) Text(stringResource(R.string.listening_unavailable), color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-                if (queue.undoAvailable) TextButton(onClick = { scope.launch {
-                    player?.pause(false)
-                    val restored = withContext(Dispatchers.IO) { undoListeningQueue() }
-                    if (restored != null) PlaybackStarter(restored).shouldStreamThisTime(null).setStartNow(false).start(0)
-                } }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(stringResource(R.string.listening_undo)) }
                 if (editing) {
                     if (!playerInSidePane) CurrentItemPlayer(playerId = actPlayerId)
-                    TextButton(onClick = { editing = false }) { Text(stringResource(R.string.playlist_done)) }
                     OrderingList(items.orEmpty(), queue)
                 } else when {
                     items == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
                     items!!.isEmpty() && current == null -> {
                         val count by remember { realm.query(Episode::class).count().asFlow() }.collectAsStateWithLifecycle(initialValue = null)
                         if (count == 0L) {
-                            val folder = androidx.activity.compose.rememberLauncherForActivityResult(ac.mdiq.podcini.storage.utils.AddLocalFolder()) { uri ->
-                                if (uri != null) runOnIOScope {
-                                    try {
-                                        ac.mdiq.podcini.sourcing.feed.loadLocalFolder(uri)
-                                        withContext(Dispatchers.Main) { openLibrary(ac.mdiq.podcini.storage.model.LibraryDestination("folders")) }
-                                    } catch (e: Exception) { ac.mdiq.podcini.utils.UserError.Storage.report("Listen", e) }
-                                }
-                            }
-                            Column(Modifier.verticalScroll(rememberScrollState())) { FirstLibraryActions { folder.launch(null) } }
+                            Column(Modifier.verticalScroll(rememberScrollState())) { FirstLibraryActions { pickFolder(false) } }
                         } else if (count != null) ArchiveEmpty(R.string.listening_empty, R.string.listening_empty_hint, R.string.archive_browse_library) { selectPrimary(Library) }
                     }
                     else -> EpisodeLazyColumn(visible.mapNotNull { byId[it.episodeId] }, curQueue = queue, lazyListState = listState, queueEntryIds = visible.map { it.id },
                         headerContent = {
                             if (!playerInSidePane) CurrentItemPlayer(playerId = actPlayerId)
-                            if (cursor > 0) TextButton(onClick = { showEarlier = !showEarlier }, modifier = Modifier.padding(horizontal = 12.dp)) {
-                                Text(if (showEarlier) stringResource(R.string.browse_hide_earlier) else stringResource(R.string.browse_show_earlier, cursor))
-                            }
                         })
                 }
             }

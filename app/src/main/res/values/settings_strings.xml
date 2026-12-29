@@ -18,7 +18,7 @@
     <string name="settings_choose_file">Choose file</string>
     <string name="settings_app_information">App information</string>
     <string name="settings_copy_version">Tap to copy version details.</string>
-    <string name="settings_privacy_summary">Read how Media handles your data.</string>
+    <string name="settings_privacy_summary">Read how Sonobulle handles your data.</string>
     <string name="settings_help_feedback">Help &amp; feedback</string>
     <string name="settings_android_notifications">Android notifications</string>
     <string name="settings_manage_notifications">Manage notifications</string>
@@ -28,7 +28,7 @@
     <string name="settings_theme">Theme</string>
     <string name="settings_navigation">Navigation</string>
     <string name="settings_diagnostics">Messages &amp; reminders</string>
-    <string name="settings_receive_summary">Connect to another Media device on the same network.</string>
+    <string name="settings_receive_summary">Connect to another Sonobulle device on the same network.</string>
     <string name="settings_backup_summary">Create or restore backups; import and export your data</string>
     <string name="settings_license_credit">By %1$s · %2$s</string>
     <string name="settings_external_sources">External sources</string>
@@ -44,12 +44,12 @@
     <string name="settings_silent">Silent</string>
     <string name="settings_proxy_none">No proxy</string>
     <string name="settings_report_issue">Report an issue</string>
-    <string name="settings_report_issue_summary">Open the Media issue tracker.</string>
+    <string name="settings_report_issue_summary">Open the Sonobulle issue tracker.</string>
     <string name="settings_upstream_project">Original Podcini.A project</string>
     <string name="settings_upstream_summary">Visit the upstream project and its contributors.</string>
-    <string name="settings_upstream_attribution">Media is an independent fork of Podcini.A. Thanks to the original developers and contributors.</string>
+    <string name="settings_upstream_attribution">Sonobulle is an independent fork of Podcini.A. Thanks to the original developers and contributors.</string>
     <string name="settings_open_source">Open source</string>
-    <string name="settings_licenses_intro">Read the project license and credits for Media and the libraries it uses.</string>
+    <string name="settings_licenses_intro">Read the project license and credits for Sonobulle and the libraries it uses.</string>
     <string name="settings_app_license">App license</string>
     <string name="settings_app_license_summary">Read the project’s license on GitHub.</string>
     <string name="settings_library_licenses">Library licenses</string>

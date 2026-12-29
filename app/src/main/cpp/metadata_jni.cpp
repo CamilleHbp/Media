@@ -89,3 +89,21 @@ Java_ac_mdiq_podcini_storage_tags_NativeTagCodec_readLyrics(JNIEnv *env, jobject
         return nullptr;
     } catch(const std::exception &e) { fail(env, e.what()); return nullptr; }
 }
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_ac_mdiq_podcini_storage_tags_NativeTagCodec_addCover(JNIEnv *env, jobject, jstring path, jbyteArray jpeg) {
+    try {
+        const auto filename = fromJava(env, path).to8Bit(true);
+        TagLib::FileRef file(filename.c_str(), true, TagLib::AudioProperties::Fast);
+        PodciniTags::validate(file);
+        if(!file.complexProperties("PICTURE").isEmpty()) return false;
+        const auto size = env->GetArrayLength(jpeg);
+        TagLib::ByteVector data(size, 0);
+        env->GetByteArrayRegion(jpeg, 0, size, reinterpret_cast<jbyte *>(data.data()));
+        if(!file.setComplexProperties("PICTURE", {{{"data", data}, {"mimeType", "image/jpeg"},
+             {"pictureType", "Front Cover"}}}) || !file.save()) return false;
+        TagLib::FileRef check(filename.c_str(), false);
+        const auto pictures = check.complexProperties("PICTURE");
+        return !pictures.isEmpty() && pictures.front().value("data").toByteVector() == data;
+    } catch(const std::exception &e) { fail(env, e.what()); return false; }
+}

@@ -26,3 +26,6 @@
 # -optimizations !code/simplification/inline,!code/merging/*,!class/merging/*,!method/propagation/parameter
 
 -keep class ac.mdiq.podcini.storage.tags.NativeTagCodec { *; }
+
+# ONNX Runtime looks up its Java types and members from JNI.
+-keep class ai.onnxruntime.** { *; }

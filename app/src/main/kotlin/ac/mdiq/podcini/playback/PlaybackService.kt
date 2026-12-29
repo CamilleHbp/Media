@@ -5,11 +5,13 @@ import ac.mdiq.podcini.PodciniApp
 import ac.mdiq.podcini.storage.model.displayName
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.config.AppConfig
+import ac.mdiq.podcini.storage.database.availableLocalLocation
 import ac.mdiq.podcini.storage.database.appPrefsFlow
 import ac.mdiq.podcini.storage.database.episodeById
 import ac.mdiq.podcini.storage.database.fastForwardSecs
 import ac.mdiq.podcini.storage.database.feedsMap
 import ac.mdiq.podcini.storage.database.getEpisodes
+import ac.mdiq.podcini.storage.database.libraryKind
 import ac.mdiq.podcini.storage.database.queuesLive
 import ac.mdiq.podcini.storage.database.realm
 import ac.mdiq.podcini.storage.database.rewindSecs
@@ -78,6 +80,12 @@ import kotlinx.coroutines.launch
 class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val ready = CompletableDeferred<Unit>()
+
+    internal fun whenPlaybackReady(action: () -> Unit) {
+        scope.launch {
+            if (runCatching { ready.await() }.isSuccess) action()
+        }
+    }
     private var serviceReady = false
     private var receiversRegistered = false
     private var bootstrapPlayer: androidx.media3.exoplayer.ExoPlayer? = null
@@ -246,13 +254,16 @@ class PlaybackService : MediaLibraryService() {
         override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             if (!serviceReady) return afterReady { onPlaybackResumption(mediaSession, controller, isForPlayback) }
             Logd(TAG) { "MyMediaSessionCallback onPlaybackResumption isForPlayback: $isForPlayback" }
-            mediaSession.player.playWhenReady = false
             val player = theatres[0].mPlayerFlow.value as? Media3Player
-            val lastItem = player?.mediaItem
-            if (lastItem != null) {
-                val lastPositionMs = player.getPosition().toLong()
-                val result = MediaSession.MediaItemsWithStartPosition(listOf(lastItem), 0, lastPositionMs)
-                return Futures.immediateFuture(result)
+            val media = player?.curMediaFlow?.value
+            if (player != null && media != null) {
+                val item = player.mediaItem?.takeIf { it.mediaId == media.id.toString() }
+                    ?: media.availableLocalLocation?.let { location ->
+                        MediaItem.Builder().setMediaId(media.id.toString()).setUri(location.toSafeUri())
+                            .setCustomCacheKey(media.id.toString()).setMediaMetadata(Media3Player.buildMetadata(media)).build()
+                    }
+                if (item != null) return Futures.immediateFuture(
+                    MediaSession.MediaItemsWithStartPosition(listOf(item), 0, player.getPosition().coerceAtLeast(0).toLong()))
             }
             return super.onPlaybackResumption(mediaSession, controller, isForPlayback)
         }
@@ -338,7 +349,7 @@ class PlaybackService : MediaLibraryService() {
             if (!sameMedia || player.mediaItem == null) {
                 Logd(TAG) { "MyMediaSessionCallback onAddMediaItems preparing mediaItem" }
                 player.deferredMediaItem = CompletableDeferred()
-                PlaybackStarter(episode).shouldStreamThisTime(null).setAudioOnly().start(playerId)
+                PlaybackStarter(episode).setAudioOnly().start(playerId)
                 return CallbackToFutureAdapter.getFuture { completer ->
                     serviceIOScope.launch {
                         try {
@@ -361,6 +372,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        playbackService = this
         // Controllers can bind immediately; all database-dependent commands await readiness.
         bootstrapPlayer = androidx.media3.exoplayer.ExoPlayer.Builder(this).build()
         mediaLibrarySession = MediaLibrarySession.Builder(this, bootstrapPlayer!!, MediaLibrarySessionCK()).setId(packageName).build()
@@ -411,7 +423,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
-    private fun initializePlayback() {
+    private suspend fun initializePlayback() {
         activeTheatresCount.value = 1
 
         Logd(TAG) { "onCreate Service created." }
@@ -422,7 +434,6 @@ class PlaybackService : MediaLibraryService() {
         carConnection.type.observeForever(carConnectionObserver)
 
         isRunning = true
-        playbackService = this
 
 //        if (Build.VERSION.SDK_INT >= VERSION_CODES.TIRAMISU) {
 //            registerReceiver(autoStateUpdated, IntentFilter("com.google.android.gms.car.media.STATUS"), RECEIVER_EXPORTED)
@@ -451,7 +462,7 @@ class PlaybackService : MediaLibraryService() {
         timeIt("$TAG onCreate Service end")
     }
 
-    private fun createMediaSessionAndPlayers() {
+    private suspend fun createMediaSessionAndPlayers() {
         Logd(TAG) { "recreateMediaSession" }
         setMediaNotificationProvider(CustomMediaNotificationProvider())
 
@@ -487,7 +498,7 @@ class PlaybackService : MediaLibraryService() {
 
     fun switchPlayersMode() {
         recreateMediaPlayers()
-        startTheatres()
+        scope.launch { startTheatres() }
         mediaLibrarySession?.player = theatres[0].mPlayerFlow.value!!.castPlayer!!
     }
 
@@ -536,41 +547,10 @@ class PlaybackService : MediaLibraryService() {
     private fun handleKeycode(keycode: Int, notificationButton: Boolean): Boolean {
         val player = theatres[0].mPlayerFlow.value ?: return false
         LogtFor(TAG, player.curMediaFlow.value?.id, "Handling keycode: $keycode")
-        // TODO: check out this
-        fun startPlayingFromPreferences() {
-            if (mediaLibrarySession == null) createMediaSessionAndPlayers()
-            try {
-                startTheatres()
-                player.startPlaying()
-            } catch (e: Throwable) {
-                LogsFor(TAG, player.curMediaFlow.value?.id, e, "EpisodeMedia was not loaded from preferences.")
-            }
-        }
         when (keycode) {
-            KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                when {
-                    player.isPlaying -> player.pause(false)
-                    player.isPlaying || player.isPrepared -> player.play()
-                    player.isInitialized -> {
-                        player.isStartWhenPrepared = true
-                        player.prepareInitialized()
-                    }
-                    player.curMediaFlow.value == null -> startPlayingFromPreferences()
-                    else -> return false
-                }
-                SleepManager.sleepManager?.restart()
-                return true
-            }
-            KeyEvent.KEYCODE_MEDIA_PLAY -> {
-                when {
-                    player.isPlaying || player.isPrepared -> player.play()
-                    player.isInitialized -> {
-                        player.isStartWhenPrepared = true
-                        player.prepareInitialized()
-                    }
-                    player.curMediaFlow.value == null -> startPlayingFromPreferences()
-                    else -> return false
-                }
+            KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                if (player.curMediaFlow.value == null) return false
+                if (keycode == KeyEvent.KEYCODE_MEDIA_PLAY) player.play() else player.playPause()
                 SleepManager.sleepManager?.restart()
                 return true
             }
@@ -581,11 +561,12 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
             KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                val isMusic = player.curMediaFlow.value?.libraryKind == "music"
                 when {
                     // Handle remapped button as notification button which is not remapped again.
-                    !notificationButton -> return handleKeycode(appPrefsFlow!!.value.hardwareForwardButton.toInt(), true)
+                    !isMusic && !notificationButton -> return handleKeycode(appPrefsFlow!!.value.hardwareForwardButton.toInt(), true)
                     player.isPlaying || player.isPaused -> {
-                        player.skip()
+                        player.skip(force = isMusic)
                         return true
                     }
                 }
@@ -767,7 +748,7 @@ class PlaybackService : MediaLibraryService() {
                     val isVideo = player.playingVideoFlow.value
                     if (isVideo) {
                         forcePlaybackReset = true
-                        if (isPlaying) PlaybackStarter(media).shouldStreamThisTime(null).start()
+                        if (isPlaying) PlaybackStarter(media).start()
                     }
                 }
             }

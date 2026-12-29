@@ -154,11 +154,9 @@ class LibraryBrowseUiTest {
             assertTrue(editor()!!.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, urlInput))
             visible(activity.getString(R.string.search_in_your_library))
             assertNull(find(activity.getString(R.string.search_preview)))
-            click(activity.getString(R.string.archive_more))
             visible(activity.getString(R.string.search_advanced))
             assertNull(find(activity.getString(R.string.search_add_url)))
             assertNull(find(activity.getString(R.string.search_directories)))
-            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             click(activity.getString(R.string.library_podcasts))
             visible(activity.getString(R.string.search_preview))
         } finally {
@@ -503,6 +501,10 @@ class LibraryBrowseUiTest {
                 main { selectPrimary(tab, resetToRoot = true) }
                 val options = if (tab == Music) "Music options" else "Podcasts options"
                 waitUntil("Scoped browser is ready") { actionable(options) != null }
+                if (tab == Music) {
+                    assertNull(find(context.getString(R.string.tag_folder_jump)))
+                    click(context.getString(R.string.browse_tag_folders))
+                }
                 click(context.getString(ac.mdiq.podcini.R.string.tag_folder_jump))
                 searchFolder("evening")
                 waitUntil("Matching folders show distinct parent paths") {
@@ -524,8 +526,10 @@ class LibraryBrowseUiTest {
                 waitUntil("Jump selects media in this tab") { find(expected) != null }
                 assertNull(find(other))
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-                waitUntil("Back returns to the starting tab") { actionable(options) != null }
-                click("Tags")
+                if (tab == Podcasts) {
+                    waitUntil("Back returns to the starting tab") { actionable(options) != null }
+                    click("Tags")
+                }
                 if (tab == Music) {
                     assertNull(find("Genre"))
                 }

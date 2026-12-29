@@ -57,7 +57,7 @@
     <string name="diagnostics_intro">Share app logs to help the developer investigate a problem.</string>
     <string name="diagnostics_privacy">Logs stay on this device until you save or share them. Common credentials and web addresses are masked, but logs may still contain episode names or file paths. Review the file before sending it.</string>
     <string name="diagnostics_share">Share logs</string>
-    <string name="diagnostics_share_subject">Media diagnostic logs</string>
+    <string name="diagnostics_share_subject">Sonobulle diagnostic logs</string>
     <string name="diagnostics_save">Save to file</string>
     <string name="diagnostics_saved">Logs saved.</string>
     <string name="diagnostics_failed">Could not prepare or save the logs. Check the destination and available space, then try again.</string>

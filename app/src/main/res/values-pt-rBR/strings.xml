@@ -178,10 +178,10 @@
   <string name="download_type_feed">Feed</string>
   <string name="download_type_media">Arquivo de mídia</string>
   <string name="null_value_podcast_error">Nenhum podcast foi fornecido para ser exibido.</string>
-  <string name="no_feed_url_podcast_found_by_search">O podcast sugerido não tem um link RSS mas Podcini achou um podcast que pode corresponder</string>
+  <string name="no_feed_url_podcast_found_by_search">O podcast sugerido não tem um link RSS mas Sonobulle achou um podcast que pode corresponder</string>
 
   <string name="confirm_mobile_download_dialog_title">Confirmar o download utilizando dados móveis</string>
-  <string name="confirm_mobile_download_dialog_message">A utilização de dados móveis para o download está desabilitada nas configurações. Podcini baixará automaticamente o episódio mais tarde quando o Wi-Fi estiver disponível.</string>
+  <string name="confirm_mobile_download_dialog_message">A utilização de dados móveis para o download está desabilitada nas configurações. Sonobulle baixará automaticamente o episódio mais tarde quando o Wi-Fi estiver disponível.</string>
   <string name="confirm_mobile_download_dialog_download_later">Baixar mais tarde</string>
   <string name="confirm_mobile_download_dialog_allow_this_time">Baixar assim mesmo</string>
   <string name="confirm_mobile_streaming_notification_message">O streaming pela conexão de dados móveis está desativado nas configurações. Toque para transmitir de qualquer maneira.</string>
@@ -190,7 +190,7 @@
   <!--Mediaplayer messages-->
 
 
-  <string name="unknown_media_key">Podcini - Chave de mídia desconhecida: %1$d</string>
+  <string name="unknown_media_key">Sonobulle - Chave de mídia desconhecida: %1$d</string>
   <string name="error_file_not_found">Arquivo não encontrado</string>
     <!--Queue operations-->
   <string name="lock_queue">Bloquear fila</string>
@@ -353,10 +353,10 @@
 
   <!--About screen-->
   <string name="about_pref">Sobre</string>
-  <string name="podcini_version">Versão do Podcini</string>
+  <string name="podcini_version">Versão do Sonobulle</string>
     <string name="privacy_policy">Política de privacidade</string>
   <string name="licenses">Licenças</string>
-  <string name="licenses_summary">O Podcini usa outros ótimos softwares</string>
+  <string name="licenses_summary">O Sonobulle usa outros ótimos softwares</string>
   <!--Search-->
 
   <string name="search_label">Pesquisar</string>
@@ -382,7 +382,7 @@
     <string name="import_export_error_label">Erro na exportação</string>
   <string name="export_success_title">Exportado com sucesso</string>
     <string name="successful_import_label">Importação bem sucedida</string>
-  <string name="import_ok">Por favor, pressione OK para reiniciar o Podcini</string>
+  <string name="import_ok">Por favor, pressione OK para reiniciar o Sonobulle</string>
 
   <string name="favorites_export_label">Exportar favoritos</string>
   <string name="favorites_export_summary">Exportar favoritos salvos para arquivo</string>
@@ -404,7 +404,7 @@
   <string name="synchronization_host_explanation">Você pode escolher seu próprio servidor de sincronização. Assim que identificar o servidor preferido, introduza aqui o endereço.</string>
   <string name="synchronization_host_label">Endereço do servidor</string>
   <string name="proceed_to_login_butLabel">Ir para o login</string>
-  <string name="synchronization_nextcloud_authenticate_browser">Conceda o acesso necessário através do navegador web e retorne a Podcini.</string>
+  <string name="synchronization_nextcloud_authenticate_browser">Conceda o acesso necessário através do navegador web e retorne a Sonobulle.</string>
   <string name="gpodnetauth_login_butLabel">Login</string>
     <string name="username_label">Nome do usuário</string>
   <string name="password_label">Senha</string>
@@ -460,7 +460,7 @@
   <string name="local_folder">Pasta local</string>
   <string name="reconnect_local_folder">Reconectar pasta local</string>
   <string name="reconnect_local_folder_warning">Em caso de negação de permissão, você pode usar isso para se reconectar exatamente à mesma pasta. Não selecione outra pasta.</string>
-  <string name="local_feed_description">Este podcast virtual foi criado adicionando uma pasta ao Podcini.</string>
+  <string name="local_feed_description">Este podcast virtual foi criado adicionando uma pasta ao Sonobulle.</string>
   <string name="unable_to_start_system_file_manager">Incapaz de iniciar o gerenciador de arquivos do sistema</string>
 
 

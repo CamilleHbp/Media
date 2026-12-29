@@ -38,7 +38,7 @@
     <string name="language_not_supported_by_tts">De taal wordt niet ondersteund door TTS</string>
     <string name="tts_init_failed">TTS init mislukt</string>
     <string name="episode_has_no_content">Aflevering heeft geen inhoud</string>
-    <string name="unrestricted_background_permission_text">Om een lijst van afleveringen op de achtergrond af te spelen heeft Podcini toestemming nodig voor onbeperkte achtergrondactiviteit. Opmerking op sommige merken, er zijn sustomized instellingen hiervoor, zorg er alstublieft voor dat je ze als zodanig instelt.</string>
+    <string name="unrestricted_background_permission_text">Om een lijst van afleveringen op de achtergrond af te spelen heeft Sonobulle toestemming nodig voor onbeperkte achtergrondactiviteit. Opmerking op sommige merken, er zijn sustomized instellingen hiervoor, zorg er alstublieft voor dat je ze als zodanig instelt.</string>
     <string name="notification_permission_text">Sinds Android 13 is de top level notificatie nodig voor normaal verversen en afspelen. Je mag subcatergories niet toestaan op je eigen wens.</string>
     <!-- Download Statistics fragment -->
     <string name="total_size_downloaded_podcasts">Totaalgrootte van lokale afleveringen</string>
@@ -185,7 +185,7 @@
     <string name="forever">Voor altijd</string>
     <string name="ignored">Genegeerd</string>
     <string name="visit_website_label">Website bezoeken</string>
-    <string name="delete_local_feed_warning_body">Waarschuwing: u verwijdert lokale afleveringen. Dit zal de mediabestanden verwijderen uit de opslag van uw apparaat. Het kan niet opnieuw via Podcini worden gedownload. Doorgaan?</string>
+    <string name="delete_local_feed_warning_body">Waarschuwing: u verwijdert lokale afleveringen. Dit zal de mediabestanden verwijderen uit de opslag van uw apparaat. Het kan niet opnieuw via Sonobulle worden gedownload. Doorgaan?</string>
     <string name="share_existing">bestaande</string>
     <!-- Download messages and labels -->
     <string name="download_successful">voltooid</string>
@@ -228,9 +228,9 @@
     <string name="download_type_feed">Feed</string>
     <string name="download_type_media">Mediabestand</string>
     <string name="null_value_podcast_error">Er is geen podcast verstrekt die kon worden getoond.</string>
-    <string name="no_feed_url_podcast_found_by_search">De voorgestelde podcast bevat geen RSS link, Podcini vond mogelijk een alternatief</string>
+    <string name="no_feed_url_podcast_found_by_search">De voorgestelde podcast bevat geen RSS link, Sonobulle vond mogelijk een alternatief</string>
     <string name="confirm_mobile_download_dialog_title">Bevestig downloaden via mobiel internet</string>
-    <string name="confirm_mobile_download_dialog_message">Downloaden via mobiele gegevensverbinding is uitgeschakeld in de instellingen. Podcini kan de aflevering later automatisch downloaden als wifi beschikbaar is.</string>
+    <string name="confirm_mobile_download_dialog_message">Downloaden via mobiele gegevensverbinding is uitgeschakeld in de instellingen. Sonobulle kan de aflevering later automatisch downloaden als wifi beschikbaar is.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">Uw VPN-app pretendeert een mobiel netwerk (verbinding met datalimiet) te zijn. Downloaden via mobiele gegevensverbinding is uitgeschakeld in de instellingen. Als u dit probleem wilt oplossen, neem dan contact op met de makers van uw VPN-app.</string>
     <string name="confirm_mobile_download_dialog_download_later">Later downloaden</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">Toch downloaden</string>
@@ -239,7 +239,7 @@
     <string name="confirm_mobile_streaming_button_once">Eenmalig</string>
     <!-- Mediaplayer messages -->
 
-    <string name="unknown_media_key">Podcini - onbekende mediasleutel: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - onbekende mediasleutel: %1$d</string>
     <string name="error_file_not_found">Bestand niet aangetroffen</string>
     <!-- Queue operations -->
     <string name="lock_queue">Wachtrij vergrendelen</string>
@@ -281,7 +281,7 @@
     <string name="project_pref">Project</string>
     <string name="synchronization_pref">Synchronisatie</string>
     <string name="pref_backup_on_google_title">Automatische back-up van OPML</string>
-    <string name="pref_backup_on_google_sum">Automatisch een back-up van OPML-bestanden naar Google. Zodra ingeschakeld, nadat Podcini is verwijderd en opnieuw geïnstalleerd, kunnen de abonnementen hersteld worden. Schakel deze instelling in om Podcini te herstarten.</string>
+    <string name="pref_backup_on_google_sum">Automatisch een back-up van OPML-bestanden naar Google. Zodra ingeschakeld, nadat Sonobulle is verwijderd en opnieuw geïnstalleerd, kunnen de abonnementen hersteld worden. Schakel deze instelling in om Sonobulle te herstarten.</string>
 
     <string name="import_export_pref">Importeren/Exporteren</string>
     <string name="pref_auto_backup_title">Automatische back-up</string>
@@ -318,7 +318,7 @@
     <string name="auto_delete">Automatisch verwijderen</string>
     <string name="pref_auto_local_delete_title">Automatisch verwijderen uit lokale mappen</string>
     <string name="pref_auto_local_delete_sum">Lokale mappen opnemen in de functionaliteit automatisch verwijderen</string>
-    <string name="pref_auto_local_delete_dialog_body">Merk op dat dit voor lokale mappen afleveringen van Podcini verwijdert en hun mediabestanden uit de opslag van uw apparaat verwijdert. Ze kunnen niet opnieuw worden gedownload via Podcini. Automatisch verwijderen inschakelen?</string>
+    <string name="pref_auto_local_delete_dialog_body">Merk op dat dit voor lokale mappen afleveringen van Sonobulle verwijdert en hun mediabestanden uit de opslag van uw apparaat verwijdert. Ze kunnen niet opnieuw worden gedownload via Sonobulle. Automatisch verwijderen inschakelen?</string>
     <string name="pref_mark_played_removes_from_queue_title">Afgespeelde verwijderingen van wachtrij markeren</string>
     <string name="pref_mark_played_removes_from_queue_sum">Verwijdert afleveringen van alle wachtrijen wanneer ze gemarkeerd zijn als afgespeeld </string>
     <string name="pref_skip_keeps_episodes_sum">Bewaar afleveringen wanneer ze worden overgeslagen</string>
@@ -429,7 +429,7 @@
     <string name="pref_select_properties">Selecteer eigenschappen</string>
     <string name="pref_import_media_files_later">Mediabestanden kunnen alleen worden geïmporteerd na het importeren van de database.</string>
     <string name="pref_default_page">Standaard pagina</string>
-    <string name="pref_default_page_sum">Scherm dat wordt geopend bij het starten van Podcini</string>
+    <string name="pref_default_page_sum">Scherm dat wordt geopend bij het starten van Sonobulle</string>
     <string name="pref_back_button_opens_drawer">App-overzicht van de terugknop opent</string>
     <string name="pref_back_button_opens_drawer_summary">Het indrukken van de terugknop op de standaard pagina opent de navigatie lade</string>
 
@@ -438,12 +438,12 @@
     <string name="pref_contribute">Bijdragen</string>
     <!-- About screen -->
     <string name="about_pref">Over Podcini</string>
-    <string name="podcini_version">Podcini-versie</string>
+    <string name="podcini_version">Sonobulle-versie</string>
     <string name="online_help">Online startpagina</string>
     <string name="online_help_sum">Verkrijg meer online informatie</string>
     <string name="privacy_policy">Privacybeleid</string>
     <string name="licenses">Licenties</string>
-    <string name="licenses_summary">Podcini maakt gebruik van andere geweldige software</string>
+    <string name="licenses_summary">Sonobulle maakt gebruik van andere geweldige software</string>
     <string name="email_sum">Rapporteer problemen of suggesties rechtstreeks aan de ontwikkelaar.</string>
     <!-- Search -->
     <string name="search_label">Zoeken</string>
@@ -472,8 +472,8 @@
     <string name="opml_reader_error">Er is iets misgegaan tijdens het lezen van het OPML-bestand:</string>
     <string name="progress_export_label">Afleveringen voortgang exporteren</string>
     <string name="progress_import_label">Afleveringen voortgang import</string>
-    <string name="progress_export_summary">Verplaats de afleveringen van Podcini naar een andere installatie van de Podcini. Dit is niet nodig als je de DB kunt overdragen.</string>
-    <string name="progress_import_summary">Importeer Podcini afleveringen geschiedenis van een andere installatie van Podcini. Dit is niet nodig als je de DB al hebt geïmporteerd. </string>
+    <string name="progress_export_summary">Verplaats de afleveringen van Sonobulle naar een andere installatie van de Sonobulle. Dit is niet nodig als je de DB kunt overdragen.</string>
+    <string name="progress_import_summary">Importeer Sonobulle afleveringen geschiedenis van een andere installatie van Sonobulle. Dit is niet nodig als je de DB al hebt geïmporteerd. </string>
     <string name="progress_import_warning">Het importeren van afleveringen voortgang zal al je huidige speelgeschiedenis vervangen. U moet uw huidige voortgang exporteren in een back-up. Wilt u deze vervangen? Zo ja, kies dan op het volgende scherm. zoon-bestand. Het proces kan een paar minuten duren, afhankelijk van de grootte. Eenmaal voltooid, wordt een pop-up van succes of mislukking getoond.</string>
     <string name="opml_export_label">OPML exporteren</string>
     <string name="html_export_label">HTML exporteren</string>
@@ -493,7 +493,7 @@
     <string name="import_export_error_label">Exportfout</string>
     <string name="export_success_title">Geëxporteerd</string>
     <string name="successful_import_label">Importeren voltooid</string>
-    <string name="import_ok">Druk op \'OK\' om Podcini opnieuw te starten.</string>
+    <string name="import_ok">Druk op \'OK\' om Sonobulle opnieuw te starten.</string>
     <string name="favorites_export_label">Favorieten exporteren</string>
     <string name="favorites_export_summary">Exporteer opgeslagen favorieten naar een bestand</string>
     <string name="restore_subscriptions_label">Abonnementen herstellen</string>
@@ -524,7 +524,7 @@
     <string name="proceed_to_login_butLabel">Doorgaan met inloggen</string>
     <string name="wifisync_explanation_message">Dit voert wifi-synchronisatie tussen twee peerapparaten uit. De apparaten moeten fungeren als host of gast maar niet hetzelfde. Het apparaat dat handelt als Host zou zijn IP-adres laten zien. Zorg ervoor dat het adres op gastapparaat wordt gekopieerd. Poortnummer kan indien nodig worden gewijzigd, maar beide apparaten moeten hetzelfde poortnummer gebruiken. Eenmaal bevestigd dat het niet kan worden geannuleerd. Na bevestiging, maximale tijd om te wachten op reactie op elk apparaat is 2 minuten.</string>
     <string name="wifisync_progress_message">Communiceren met peer</string>
-    <string name="synchronization_nextcloud_authenticate_browser">Verleen toegang in de geopende webbrowser en keer terug naar Podcini.</string>
+    <string name="synchronization_nextcloud_authenticate_browser">Verleen toegang in de geopende webbrowser en keer terug naar Sonobulle.</string>
     <string name="connect_to_peer">Verbinding maken met peer</string>
     <string name="host_or_guest">Maak jezelf eerst een host of gast</string>
     <string name="gpodnetauth_login_butLabel">Inloggen</string>
@@ -593,7 +593,7 @@
     <string name="local_folder">Lokale map</string>
     <string name="reconnect_local_folder">Lokale map opnieuw koppelen</string>
     <string name="reconnect_local_folder_warning">Als je geen rechten hebt, gebruik dan dit om de map opnieuw te koppelen. Kies geen andere map.</string>
-    <string name="local_feed_description">De virtuele podcast is aangemaakt door een aan Podcini toegevoegde map.</string>
+    <string name="local_feed_description">De virtuele podcast is aangemaakt door een aan Sonobulle toegevoegde map.</string>
     <string name="unable_to_start_system_file_manager">Kan systeembestandsbeheer niet openen</string>
     <string name="downloaded_label">Gedownload</string>
     <string name="auto_downloadable_label">Automatisch downloadbaar</string>

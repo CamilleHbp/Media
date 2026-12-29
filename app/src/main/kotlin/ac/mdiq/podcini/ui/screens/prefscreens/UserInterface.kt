@@ -67,7 +67,10 @@ fun UserInterfaceScreen() {
             upsertBlk(appPrefs) { p-> p.useDynamicThemes = it } }
         if (themeIndex != 1) SettingsSwitch(R.string.pref_black_theme_title, R.string.pref_black_theme_message, appPrefs.themeBlack) {
             upsertBlk(appPrefs) { p-> p.themeBlack = it } }
-        SettingsSwitch(R.string.pref_episode_cover_title, R.string.pref_episode_cover_summary, appPrefs.useEpisodeCover) {
+        SettingsSwitch(R.string.show_media_covers, R.string.show_media_covers_summary, !appPrefs.hideMediaCovers) { show ->
+            upsertBlk(appPrefs) { it.hideMediaCovers = !show }
+        }
+        SettingsSwitch(R.string.pref_episode_cover_title, R.string.pref_episode_cover_summary, appPrefs.useEpisodeCover, enabled = !appPrefs.hideMediaCovers) {
             upsertBlk(appPrefs) { p-> p.useEpisodeCover = it } }
         SettingsSection(R.string.settings_navigation)
         LibraryNavigationShortcutSetting()

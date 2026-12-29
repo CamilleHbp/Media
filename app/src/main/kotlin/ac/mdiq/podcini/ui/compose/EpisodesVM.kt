@@ -8,6 +8,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import ac.mdiq.podcini.storage.library.EpisodeSnapshotPagingSource
 import ac.mdiq.podcini.storage.database.appPrefsFlow
 
+import ac.mdiq.podcini.storage.database.prepareListPlayback
 import ac.mdiq.podcini.storage.database.LISTENING_QUEUE_ID
 import ac.mdiq.podcini.storage.model.displayName
 import androidx.compose.material3.TextButton
@@ -148,8 +149,7 @@ fun EpisodeListInfoBar(
     episodes: List<Episode>,
     infoText: String,
     swipeActions: SwipeActions? = null,
-    showRandom: Boolean = true,
-    playNext: Boolean = false
+    showRandom: Boolean = true
 ) {
     if (episodes.isEmpty()) return
 
@@ -157,7 +157,7 @@ fun EpisodeListInfoBar(
         Text(infoText, style = MaterialTheme.typography.bodyMedium)
         if (showRandom) {
             Spacer(Modifier.weight(0.1f))
-            PlayRandom(episodes, playNext = playNext)
+            PlayRandom(episodes)
         }
     }
 }
@@ -197,11 +197,12 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
                       swipeActions: SwipeActions? = null,
                       refreshCB: (()->Unit)? = null, selectModeCB: ((Boolean)->Unit)? = null,
                       showActionButtons: Boolean = true, preferSingleAction: Boolean = false, showHighlights: Boolean = false,
-                      actionButtonType: ButtonTypes? = null, actionButtonCB: (suspend (Episode, ButtonTypes)->Unit)? = null,
-                      fileManagementAllowed: Boolean = true,
+                      actionButtonType: ButtonTypes? = null, preparePlayback: (suspend (Episode) -> Unit)? = null,
+                      playbackOrigin: String? = null, fileManagementAllowed: Boolean = true,
                       librarySelection: Boolean = false, selectionScope: Any? = null,
                       selectionRequest: Int = 0, showSelectionControl: Boolean = true, onSelectionRequestHandled: () -> Unit = {},
                       queueEntryIds: List<Long>? = null,
+                      trailingListPadding: androidx.compose.ui.unit.Dp = 0.dp,
                       headerContent: (@Composable () -> Unit)? = null, onFirstPage: (() -> Unit)? = null) {
 
     val pageFlow = remember(ReferenceKey(episodes)) {
@@ -364,7 +365,7 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
         val currentEntry by player0?.currentQueueEntryId?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(0L) }
         //        Logd(TAG) { "outside of LazyColumn" }
         CompositionLocalProvider(LocalEpisodeRowPainters provides rememberEpisodeRowPainters()) {
-        LazyColumn(state = lazyListState, modifier = Modifier.fillMaxSize().padding(top = if (selectMode) selectionHeight else 0.dp).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(state = lazyListState, modifier = Modifier.fillMaxSize().padding(top = if (selectMode) selectionHeight else 0.dp).padding(start = 8.dp, end = 8.dp + trailingListPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (headerContent != null) item(key = "library-header", contentType = "header") { headerContent() }
             if (librarySelection && showSelectionControl && !selectMode && episodes.isNotEmpty()) item(key = "select-media") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -403,7 +404,7 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
                     if (right) rightSwipeCB?.invoke(episode) else leftSwipeCB?.invoke(episode)
                 }) {
                     PagedEpisodeRow(
-                        row = active?.displayRow() ?: row, resolveEpisode = { episode }, resolveButton = { actionButton.value }, fileManagementAllowed = fileManagementAllowed, playlist = curQueue,
+                        row = active?.displayRow()?.copy(rating = row.rating) ?: row, resolveEpisode = { episode }, resolveButton = { actionButton.value }, fileManagementAllowed = fileManagementAllowed, playlist = curQueue,
                         completionPercent = listPrefs.completionPercent, queueEntryId = entryId,
                         playing = (entryId == null || entryId == currentEntry) && ((curMedia0?.id == row.id && statusSimple0 == PlayerStatusSimple.PLAYING) || (curMedia1?.id == row.id && statusSimple1 == PlayerStatusSimple.PLAYING)),
                         current = (entryId == null || entryId == currentEntry) && (curMedia0?.id == row.id || curMedia1?.id == row.id),
@@ -425,9 +426,9 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
                             selectMode = true
                             selectModeCB?.invoke(true)
                         },
-                        onAction = { item, type ->
-                            if (actionButtonCB != null) actionButtonCB(item, type)
-                            else if (curQueue == null) ac.mdiq.podcini.storage.database.replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(episodes), item.id, item.feed?.title.orEmpty())
+                        onAction = { item ->
+                            if (preparePlayback != null) preparePlayback(item)
+                            else prepareListPlayback(episodes, item, playbackOrigin, curQueue)
                         }
                     )
                 }

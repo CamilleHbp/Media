@@ -143,14 +143,25 @@ fun matchScore(query: Recording, result: Recording): Double {
 
 private fun exactRecording(query: Recording, lyrics: Lyrics): Boolean {
     val track = lyrics.track
-    return lyrics.recordingLookup && query.album.isNotBlank() && query.artist.isNotBlank() &&
+    return query.album.isNotBlank() && query.artist.isNotBlank() &&
         normalized(query.album) == normalized(track.album) && normalized(query.title) == normalized(track.title) &&
         normalized(query.artist) == normalized(track.artist) && query.duration > 0 && track.duration > 0 &&
-        abs(query.duration.toLong() - track.duration) <= 2000
+        abs(query.duration.toLong() - track.duration) <= 750
+}
+
+internal fun preferredLyrics(manual: Lyrics?, local: Lyrics?, remote: Lyrics?): Lyrics? =
+    manual ?: local?.takeIf { it.timed || it.instrumental } ?: remote?.takeIf { it.timed } ?: local ?: remote
+
+private fun confidentTimed(query: Recording, lyrics: Lyrics): Boolean {
+    val track = lyrics.track
+    return lyrics.timed && query.artist.isNotBlank() && normalized(query.artist) == normalized(track.artist) &&
+        normalized(query.title) == normalized(track.title) && recordingVersions(query) == recordingVersions(track) &&
+        query.duration > 0 && track.duration > 0 && abs(query.duration.toLong() - track.duration) <= 3000
 }
 
 fun ranked(query: Recording, pool: List<Lyrics>) = pool.sortedWith(
-    compareByDescending<Lyrics> { exactRecording(query, it) && (it.timed || it.instrumental) }.thenByDescending { matchScore(query, it.track) }
+    compareByDescending<Lyrics> { exactRecording(query, it) && (it.timed || it.instrumental) }.thenByDescending { confidentTimed(query, it) }.thenByDescending { matchScore(query, it.track) }
+        .thenByDescending { it.recordingLookup }
         .thenByDescending { it.wordTimed }.thenByDescending { it.timed }).distinctBy { it.copy(recordingLookup = false) }
 
 fun clearMatch(query: Recording, options: List<Lyrics>): Lyrics? {
@@ -163,8 +174,13 @@ fun clearMatch(query: Recording, options: List<Lyrics>): Lyrics? {
     })
     val first = eligible.firstOrNull() ?: return null
     if (matchScore(query, first.track) < 0.85) return null
-    if (exactRecording(query, first) && (first.timed || first.instrumental)) return first
-    val alternative = eligible.drop(1).firstOrNull {
+    if (exactRecording(query, first) && (first.timed || first.instrumental)) {
+        return first.takeUnless { eligible.drop(1).any {
+            exactRecording(query, it) && (it.instrumental != first.instrumental ||
+                ((!first.recordingLookup || it.recordingLookup) && conflictingTiming(first, it)))
+        } }
+    }
+    val alternative = eligible.drop(1).filterNot { confidentTimed(query, first) && !it.timed && !it.instrumental }.firstOrNull {
         normalized(it.track.title) != normalized(first.track.title) || normalized(it.track.artist) != normalized(first.track.artist) ||
             recordingVersions(it.track) != recordingVersions(first.track) ||
             (it.track.duration > 0 && first.track.duration > 0 && abs(it.track.duration - first.track.duration) > 3000) ||

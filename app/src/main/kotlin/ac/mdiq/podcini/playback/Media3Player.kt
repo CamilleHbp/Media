@@ -99,6 +99,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -163,10 +164,27 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
 
     private var playbackParameters: PlaybackParameters
 
+    private val displayClock = PlaybackClock()
+    private var audioIsOffloaded = false
+
+    private fun sampleDisplayClock(player: Player, position: Long = player.currentPosition, reset: Boolean = false): Int {
+        val time = displayClock.update(position, android.os.SystemClock.elapsedRealtime(), player.isPlaying,
+            player.playbackParameters.speed, reset)
+        val limit = player.duration.takeIf { it >= 0 } ?: Int.MAX_VALUE.toLong()
+        return time.coerceIn(0L, minOf(limit, Int.MAX_VALUE.toLong())).toInt()
+    }
+
+    override fun displayPosition(): Int {
+        val local = exoPlayer ?: return getPosition()
+        if (isCasting || curMediaFlow.value?.libraryKind != "music" || !audioIsOffloaded ||
+            local.currentMediaItem == null) return getPosition()
+        return sampleDisplayClock(local)
+    }
+
     private var speedEnablesOffload = true
     private var silenceEnablesOffload = !isSkipSilence
+    private var offloadFailed = false
     private var offloadEnabled = speedEnablesOffload && silenceEnablesOffload
-    private var needChangeOffload = false
 
     private val formats: List<Format>
         get() {
@@ -209,8 +227,6 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
         if (exoPlayer == null) {
             exoplayerListener = object: Listener {
                 private var hasStarted = false
-                private var isSeeking = false
-                private var wasPlayingBeforeSeek = false
                 override fun onPlaybackStateChanged(playbackState: @State Int) {
                     loadingFlow.value = playbackState == STATE_BUFFERING
                     if (playbackState == STATE_READY) playbackErrorFlow.value = false
@@ -248,7 +264,13 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                 }
                 override fun onPositionDiscontinuity(oldPosition: PositionInfo, newPosition: PositionInfo, reason: Int) {
                     Logd(TAG) { "onPositionDiscontinuity ${oldPosition.positionMs} ${newPosition.positionMs} $reason" }
-                    if (reason == Player.DISCONTINUITY_REASON_SEEK) isSeeking = true
+                    exoPlayer?.let { sampleDisplayClock(it, newPosition.positionMs, reset = true) }
+                    val media = curMediaFlow.value ?: return
+                    if (reason == Player.DISCONTINUITY_REASON_SEEK &&
+                        oldPosition.mediaItem?.mediaId == media.id.toString() &&
+                        newPosition.mediaItem?.mediaId == media.id.toString()) {
+                        onPlaybackSeek(media, oldPosition.positionMs.toInt(), newPosition.positionMs.toInt())
+                    }
                 }
                 override fun onEvents(player: Player, events: Player.Events) {
                     val media = curMediaFlow.value ?: return
@@ -283,37 +305,27 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                     }
                 }
                 override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                    exoPlayer?.let { sampleDisplayClock(it) }
                     curPlayerSpeedFlow.value = playbackParameters.speed
                 }
                 override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                     Logd(TAG) { "exoplayerListener onMediaItemTransition $reason" }
+                    exoPlayer?.let { sampleDisplayClock(it, reset = true) }
                     if (item == null) return
                     if (isAutoController) exoPlayer?.seekTo(curMediaFlow.value!!.position.toLong())
 //                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) endPlayback(hasEnded = true, wasSkipped = false)
                 }
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    Logd(TAG) { "exoplayerListener onIsPlayingChanged $isPlaying $isSeeking $wasPlayingBeforeSeek" }
+                    exoPlayer?.let { sampleDisplayClock(it) }
+                    Logd(TAG) { "exoplayerListener onIsPlayingChanged $isPlaying" }
                     val media = curMediaFlow.value
                     // Completion is handled before media/queue changes in onPlaybackStateChanged.
                     if (exoPlayer?.playbackState == STATE_ENDED || media == null ||
                         exoPlayer?.currentMediaItem?.mediaId != media.id.toString()) return
-                    if (isSeeking) {
-                        if (isPlaying) {
-                            if (wasPlayingBeforeSeek) {
-                                isSeeking = false
-                                return
-                            }
-                            isSeeking = false
-                        } else return
-                    }
                     if (isPlaying) {
                         hasStarted = true
-                        wasPlayingBeforeSeek = true
-                        media.let { onPlaybackStart(it, getPosition()) }
-                    } else {
-                        wasPlayingBeforeSeek = false
-                        onPlaybackPause(media, getPosition())
-                    }
+                        onPlaybackStart(media, getPosition())
+                    } else onPlaybackPause(media, getPlayerPosition())
                     handlePlayerStatus(if (isPlaying) PlayerStatus.PLAYING else PlayerStatus.PAUSED, media)
                 }
                 override fun onPlayerError(error: PlaybackException) {
@@ -328,6 +340,17 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                     }
                     Loge(TAG, error, localizedString(R.string.message_exoplayerlistener_onplayererror_error_code, (error.errorCode).toString()))
                     when (error.errorCode) {
+                        PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+                        PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED -> {
+                            // A route change can invalidate the hardware audio track. Retry
+                            // once on the normal output path, retaining playWhenReady and position.
+                            val local = exoPlayer ?: return
+                            if (!isCasting && offloadEnabled && !offloadFailed) {
+                                offloadFailed = true
+                                updateAudioOffload()
+                                local.prepare()
+                            } else handlePlayerStatus(PlayerStatus.ERROR, curMediaFlow.value)
+                        }
                         PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED -> {
                             val mediaId = curMediaFlow.value?.id?.toString()
                             if (mediaId != null) runOnIOScope { clearMediaCache(mediaId) }
@@ -465,8 +488,8 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
                 }
             }
             exoplayerOffloadListener = object: ExoPlayer.AudioOffloadListener {
-                override fun onOffloadedPlayback(offloadSchedulingEnabled: Boolean) {
-                    Logd(TAG) { "AudioOffloadListener Offload scheduling enabled: $offloadSchedulingEnabled" }
+                override fun onOffloadedPlayback(isOffloadedPlayback: Boolean) {
+                    Logd(TAG) { "AudioOffloadListener audio offloaded: $isOffloadedPlayback" }
                 }
                 override fun onSleepingForOffloadChanged(isSleepingForOffload: Boolean) {
                     Logd(TAG) { "AudioOffloadListener CPU is sleeping for offload: $isSleepingForOffload" }
@@ -490,34 +513,29 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
         }
     }
 
-    private fun switchOffload() {
-        if (!needChangeOffload || exoPlayer == null || isCasting) return
-
-        Logd(TAG) { "switchOffload offloadSpeedEnabled: $speedEnablesOffload offloadSilenceEnabled: $silenceEnablesOffload" }
-        val enabled = speedEnablesOffload && silenceEnablesOffload
-        if (enabled == offloadEnabled) {
-            needChangeOffload = false
-            return
-        }
-        offloadEnabled = enabled
-        Logd(TAG) { "switchOffload set audio offload $offloadEnabled" }
-
-        val wasPlaying = castPlayer!!.isPlaying
-        castPlayer!!.pause()
-        exoPlayer!!.trackSelectionParameters = exoPlayer!!.trackSelectionParameters
-            .buildUpon()
-            .setAudioOffloadPreferences(AudioOffloadPreferences.Builder()
-                .setAudioOffloadMode(if (offloadEnabled) AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED else AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED)
-                .build())
+    private fun updateAudioOffload(): Boolean {
+        val player = exoPlayer ?: return false
+        val enabled = !offloadFailed && speedEnablesOffload && silenceEnablesOffload
+        if (enabled == offloadEnabled) return false
+        val mode = if (enabled) AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+            else AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setAudioOffloadPreferences(AudioOffloadPreferences.Builder().setAudioOffloadMode(mode).build())
             .build()
+        offloadEnabled = enabled
+        return true
+    }
 
-        needChangeOffload = false
-
-        if (mediaSource != null) exoPlayer?.setMediaSource(mediaSource!!, curMediaFlow.value!!.position.toLong())
-        else if (mediaItem != null) castPlayer?.setMediaItem(mediaItem!!)
-
-        castPlayer!!.prepare()
-        if (wasPlaying) castPlayer!!.play()
+    private fun switchOffload() {
+        if (isCasting || !updateAudioOffload()) return
+        val player = castPlayer ?: return
+        val position = player.currentPosition
+        val wasPlaying = player.isPlaying
+        player.pause()
+        if (mediaSource != null) exoPlayer?.setMediaSource(mediaSource!!, position)
+        else if (mediaItem != null) player.setMediaItem(mediaItem!!, position)
+        player.prepare()
+        if (wasPlaying) player.play()
     }
 
     abstract class ChannelAudioProcessor : BaseAudioProcessor() {
@@ -664,6 +682,12 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
             .setSeekBackIncrementMs(rewindSecs * 1000L)
             .setSeekForwardIncrementMs(fastForwardSecs * 1000L)
             .build()
+        audioIsOffloaded = false
+        exoPlayer?.addAnalyticsListener(object : AnalyticsListener {
+            override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                audioIsOffloaded = audioTrackConfig.offload
+            }
+        })
         exoPlayer?.setSeekParameters(SeekParameters.DEFAULT)
 
         exoPlayer?.trackSelectionParameters = exoPlayer!!.trackSelectionParameters.buildUpon()
@@ -852,6 +876,7 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
         Logd(TAG) { "prepareDataSource position: ${media.position} uri: $uri" }
         mediaItem = MediaItem.Builder().setMediaId(media.id.toString()).setUri(uri).setCustomCacheKey(media.id.toString()).setMediaMetadata(metadata).build()
         setSourceCredentials(user, password)
+        mediaItem?.let { deferredMediaItem?.complete(it) }
     }
 
     private fun setSourceCredentials(user: String?, password: String?) {
@@ -876,21 +901,17 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
     override fun setSource() {
         Logd(TAG) { "setSource() called isCasting: $isCasting" }
         if (mediaSource == null && mediaItem == null) return
-        if (needChangeOffload) {
-            val enabled = speedEnablesOffload && silenceEnablesOffload
-            if (enabled != offloadEnabled) {
-                offloadEnabled = enabled
-//                Logt(TAG, "switchOffload set audio offload $offloadEnabled")
-                exoPlayer!!.trackSelectionParameters = exoPlayer!!.trackSelectionParameters.buildUpon().setAudioOffloadPreferences(AudioOffloadPreferences.Builder().setAudioOffloadMode(if (offloadEnabled) AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED else AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED).build()).build()
-            }
-            needChangeOffload = false
+        if (!isCasting) updateAudioOffload()
+        val selected = curMediaFlow.value ?: return
+        val current = ac.mdiq.podcini.storage.database.episodeById(selected.id) ?: selected
+        if (isCasting) castPlayer?.setMediaItem(mediaItem!!, current.position.toLong())
+        else {
+            val startPosition = if (current.libraryKind == "music") current.position
+                else positionWithRewind(current.position, current.lastPlayedTime)
+            if (mediaSource != null) exoPlayer?.setMediaSource(mediaSource!!, startPosition.toLong())
+            else castPlayer?.setMediaItem(mediaItem!!, startPosition.toLong())
         }
-        if (isCasting) castPlayer?.setMediaItem(mediaItem!!, curMediaFlow.value!!.position.toLong())
-        else if (!isAutoController || true) {
-            if (mediaSource != null) exoPlayer?.setMediaSource(mediaSource!!, positionWithRewind(curMediaFlow.value!!.position, curMediaFlow.value!!.lastPlayedTime).toLong())
-            else castPlayer?.setMediaItem(mediaItem!!, positionWithRewind(curMediaFlow.value!!.position, curMediaFlow.value!!.lastPlayedTime).toLong())
-        }
-        if (!isAutoController || true) castPlayer?.prepare()
+        castPlayer?.prepare()
     }
 
     override fun setPlaybackParams() {
@@ -908,7 +929,6 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
         val wantsOffload = speed == 1f
         if (wantsOffload != speedEnablesOffload) {
             speedEnablesOffload = wantsOffload
-            needChangeOffload = true
             if (isPlaying) switchOffload()
         }
 
@@ -935,7 +955,6 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
         val wantsOffload = !skipSilence
         if (wantsOffload != silenceEnablesOffload) {
             silenceEnablesOffload = wantsOffload
-            needChangeOffload = true
             if (isPlaying) switchOffload()
         }
         exoPlayer?.skipSilenceEnabled = skipSilence
@@ -949,7 +968,11 @@ class Media3Player(playerId: Int, val lr: Int) : MediaPlayerBase() {
     }
 
     override fun getPlayerPosition(): Int {
-        return if (castPlayer?.isCommandAvailable(COMMAND_GET_CURRENT_MEDIA_ITEM) == true) castPlayer!!.currentPosition.toInt() else Episode.INVALID_TIME
+        val player = castPlayer ?: return Episode.INVALID_TIME
+        val media = curMediaFlow.value ?: return Episode.INVALID_TIME
+        if (!player.isCommandAvailable(COMMAND_GET_CURRENT_MEDIA_ITEM) ||
+            player.currentMediaItem?.mediaId != media.id.toString()) return Episode.INVALID_TIME
+        return player.currentPosition.toInt()
     }
 
     override fun setCastPlayImmediately() {

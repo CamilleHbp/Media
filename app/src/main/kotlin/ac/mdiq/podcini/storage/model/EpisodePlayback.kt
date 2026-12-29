@@ -1,6 +1,7 @@
 package ac.mdiq.podcini.storage.model
 
 import ac.mdiq.podcini.shared.nowInMillis
+import ac.mdiq.podcini.storage.database.libraryKind
 import ac.mdiq.podcini.storage.specs.EpisodeState
 
 const val DEFAULT_COMPLETION_PERCENT = 97
@@ -16,8 +17,12 @@ fun Episode.isPlaybackFinished(threshold: Int): Boolean =
     playState == EpisodeState.PLAYED.code || completionReached(position, duration, threshold)
 
 /** Called in a Realm write with a position captured from the player, never an old flow snapshot. */
-fun Episode.recordPlaybackProgress(playerPosition: Int, threshold: Int, ended: Boolean = false, now: Long = nowInMillis()) {
+fun Episode.recordPlaybackProgress(playerPosition: Int, threshold: Int, ended: Boolean = false, now: Long = nowInMillis(), elapsedMs: Long? = null) {
     if (playerPosition < 0 && !ended) return
+    if (libraryKind == "music") {
+        position = if (ended) 0 else playerPosition
+        return
+    }
     val savedPosition = if (ended) maxOf(duration, playerPosition, 0) else playerPosition
     position = savedPosition
     if ((duration > 0 || ended) && savedPosition > duration) duration = savedPosition
@@ -25,14 +30,9 @@ fun Episode.recordPlaybackProgress(playerPosition: Int, threshold: Int, ended: B
     if (startPosition >= 0 && savedPosition > startPosition) {
         playedDuration = (playedDurationWhenStarted.toLong() + savedPosition - startPosition).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
-    if (startTime > 0) {
-        var delta = (now - startTime).coerceAtLeast(0)
-        if (delta > 3L * maxOf(playedDuration, 60_000)) {
-            startTime = now
-            delta = 0
-        }
-        timeSpent = timeSpentOnStart + delta
-    }
+    // Only the active player owns a running clock. Persisted wall timestamps
+    // can span a pause, process death or a change to the device clock.
+    if (elapsedMs != null) timeSpent = timeSpentOnStart + elapsedMs.coerceAtLeast(0)
     lastPlayedTime = now
     val finished = ended || completionReached(savedPosition, duration, threshold)
     if (finished) {

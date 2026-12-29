@@ -6,6 +6,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PlaybackSnapshotTest {
+    @Test fun listShuffleConfirmsBeforeReplacingAndRetainsEachSourceOccurrence() = runBlocking {
+        LargeLibraryFixture(1_000).use { fixture ->
+            val db = fixture.database
+            migrateListeningLibrary(db)
+            val source = PlaybackSnapshot.fromIds(listOf(100000L, 100001L, 100000L, 100002L))
+            val shuffled = source.shuffled(emptyList())
+            val first = shuffled.ids.first()
+            // Even when the active order already matches, a list shuffle asks before restarting playback.
+            assertTrue(installPlaybackSnapshot(db, shuffled, first, "Tracks", -1, true,
+                beforeReplace = { error("Empty queue needs no confirmation") }))
+            fun session() = db.query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()!!
+            val generation = session().sessionGeneration
+            assertFalse(installPlaybackSnapshot(db, shuffled, first, "Tracks", -1, true, beforeReplace = { false }))
+            assertEquals(generation, session().sessionGeneration)
+
+            val next = source.shuffled(session().lastShuffleEpisodeIds)
+            assertNotEquals(shuffled.ids, next.ids)
+            assertTrue(installPlaybackSnapshot(db, next, next.ids.first(), "Tracks", -1, true, beforeReplace = { true }))
+            val queue = session()
+            val entries = db.query(QueueEntry::class, "queueId == $0 SORT(position ASC)", LISTENING_QUEUE_ID).find()
+            val byId = entries.associateBy { it.id }
+            assertEquals(next.ids, entries.map { it.episodeId })
+            assertEquals(entries.first().id, queue.currentEntryId)
+            assertTrue(queue.playInSequence)
+            assertEquals(source.ids, queue.unshuffledEntryIds.map { byId.getValue(it).episodeId })
+            assertEquals(shuffled.ids, queue.previousIds.toList())
+        }
+    }
+
     @Test fun persistedIdsAheadOfTheClockCannotCollideAfterRestartOrRestore() = runBlocking {
         LargeLibraryFixture(1_000).use { fixture ->
             val db = fixture.database
@@ -55,32 +84,30 @@ class PlaybackSnapshotTest {
         }
     }
 
-    @Test fun queueSwitchPreservesOccurrencesAndTemporaryCompletionPolicy() = runBlocking {
+    @Test fun queueSwitchCanKeepOrReplaceTheCurrentOrder() = runBlocking {
         LargeLibraryFixture(1_000).use { fixture ->
             val db = fixture.database
             migrateListeningLibrary(db)
             val old = PlaybackSnapshot.fromIds(listOf(100000L, 100001L, 100000L))
             val next = PlaybackSnapshot.fromIds(listOf(100002L, 100003L, 100004L))
-            for (temporary in listOf(true, false)) {
-                assertTrue(installPlaybackSnapshot(db, old, 100001L, "From search", -1, true))
-                val name = if (temporary) "Temporary" else "Permanent"
-                assertTrue(installPlaybackSnapshot(db, next, 100003L, "Next", -1, true, chooseSave = { origin ->
-                    assertEquals("From search", origin)
-                    QueueSaveChoice(name, temporary)
-                }))
-                val saved = db.query(PlayQueue::class, "name == $0", name).first().find()!!
-                fun savedIds() = db.query(QueueEntry::class, "queueId == $0 SORT(position ASC)", saved.id).find().map { it.episodeId }
-                assertEquals(old.ids, savedIds())
-                completePlaylistItem(100001L, saved.id, db)
-                assertEquals(if (temporary) listOf(100000L, 100000L) else old.ids, savedIds())
-                val session = db.query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()!!
-                assertEquals(100003L, db.query(QueueEntry::class, "id == $0", session.currentEntryId).first().find()!!.episodeId)
-                try {
-                    installPlaybackSnapshot(db, old, 100000L, "Cancelled", -1, true, chooseSave = { throw CancellationException() })
-                    fail("Cancellation should stop playback preparation")
-                } catch (_: CancellationException) { }
-                assertEquals(next.ids, db.query(QueueEntry::class, "queueId == $0 SORT(position ASC)", LISTENING_QUEUE_ID).find().map { it.episodeId })
-            }
+            fun ids() = db.query(QueueEntry::class, "queueId == $0 SORT(position ASC)", LISTENING_QUEUE_ID).find().map { it.episodeId }
+            assertTrue(installPlaybackSnapshot(db, old, 100001L, "From search", -1, true,
+                beforeReplace = { error("Empty queue needs no confirmation") }))
+            assertFalse(installPlaybackSnapshot(db, next, 100003L, "Next", -1, true, beforeReplace = { session ->
+                assertEquals("From search", session.originName)
+                false
+            }))
+            assertEquals(old.ids, ids())
+            try {
+                installPlaybackSnapshot(db, next, 100003L, "Cancelled", -1, true, beforeReplace = { throw CancellationException() })
+                fail("Cancellation should stop playback preparation")
+            } catch (_: CancellationException) { }
+            assertEquals(old.ids, ids())
+            assertTrue(installPlaybackSnapshot(db, next, 100003L, "Next", -1, true, beforeReplace = { true }))
+            assertEquals(next.ids, ids())
+            val session = db.query(PlayQueue::class, "id == $0", LISTENING_QUEUE_ID).first().find()!!
+            assertEquals(old.ids, session.previousIds.toList())
+            assertEquals(100003L, db.query(QueueEntry::class, "id == $0", session.currentEntryId).first().find()!!.episodeId)
         }
     }
 

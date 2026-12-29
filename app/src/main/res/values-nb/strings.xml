@@ -172,10 +172,10 @@
   <string name="download_type_feed">Strøm</string>
   <string name="download_type_media">Mediafil</string>
   <string name="null_value_podcast_error">Ingen podkast ble gitt som kunne vises.</string>
-  <string name="no_feed_url_podcast_found_by_search">Foreslått podcast hadde ingen RSS link, Podcini fant en podcast som kunne passe.</string>
+  <string name="no_feed_url_podcast_found_by_search">Foreslått podcast hadde ingen RSS link, Sonobulle fant en podcast som kunne passe.</string>
 
   <string name="confirm_mobile_download_dialog_title">Bekreft nedlasting over mobildata</string>
-  <string name="confirm_mobile_download_dialog_message">Nedlasting via mobildata har blitt slått av i innstillingene. Podcini kan nedlaste episoden automatisk senere, når trådløst nettet er tilgjengelig.</string>
+  <string name="confirm_mobile_download_dialog_message">Nedlasting via mobildata har blitt slått av i innstillingene. Sonobulle kan nedlaste episoden automatisk senere, når trådløst nettet er tilgjengelig.</string>
   <string name="confirm_mobile_download_dialog_download_later">Last ned senere</string>
   <string name="confirm_mobile_download_dialog_allow_this_time">Last ned uansett</string>
     <string name="confirm_mobile_streaming_notification_message">Strømming over mobildata er deaktivert i innstillingene. Trykk for å strømme likevel.</string>
@@ -184,7 +184,7 @@
   <!--Mediaplayer messages-->
 
 
-    <string name="unknown_media_key">Podcini - Ukjent medienøkkel: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - Ukjent medienøkkel: %1$d</string>
   <string name="error_file_not_found">Fil ikke funnet</string>
     <!--Queue operations-->
   <string name="lock_queue">Lås køen</string>
@@ -359,10 +359,10 @@
 
   <!--About screen-->
   <string name="about_pref">Om</string>
-  <string name="podcini_version">Podcini versjon</string>
+  <string name="podcini_version">Sonobulle versjon</string>
     <string name="privacy_policy">Personvern</string>
   <string name="licenses">Lisenser</string>
-  <string name="licenses_summary">Podcini bruker annen flott programvare</string>
+  <string name="licenses_summary">Sonobulle bruker annen flott programvare</string>
   <!--Search-->
 
     <string name="search_label">Søk</string>
@@ -388,7 +388,7 @@
     <string name="import_export_error_label">Feil ved eksportering</string>
   <string name="export_success_title">Eksportering vellykket!</string>
     <string name="successful_import_label">Eksportering vellykket</string>
-  <string name="import_ok">Trykk OK for å starte Podcini på nytt</string>
+  <string name="import_ok">Trykk OK for å starte Sonobulle på nytt</string>
 
   <string name="favorites_export_label">Favoritt eksportering</string>
   <string name="favorites_export_summary">Eksporter lagret favoritter til en fil</string>
@@ -411,7 +411,7 @@
   <string name="synchronization_host_explanation">Du kan velge din egen server for å synkronisere med. Når du har valgt ditt favoritt server, legg til adressen her.</string>
   <string name="synchronization_host_label">Server adressen</string>
   <string name="proceed_to_login_butLabel">Forsett til login</string>
-  <string name="synchronization_nextcloud_authenticate_browser">Gir tilgang med åpnet nettleseren og kommer tilbake inni Podcini.</string>
+  <string name="synchronization_nextcloud_authenticate_browser">Gir tilgang med åpnet nettleseren og kommer tilbake inni Sonobulle.</string>
   <string name="gpodnetauth_login_butLabel">Logg inn</string>
     <string name="username_label">Brukernavn</string>
   <string name="password_label">Passord</string>
@@ -470,7 +470,7 @@
     <string name="local_folder">Lokale mappe</string>
   <string name="reconnect_local_folder">Tilkoble lokal mappe igjen</string>
   <string name="reconnect_local_folder_warning">Hvis rettighetene er ikke godkjent, så kan du bruke denne tilkoblingen til akkurat samme mappen. Ikke velg en annen mappe.</string>
-  <string name="local_feed_description">Denne virtuelle podkasten ble laget ved å legge en mappe til i Podcini.</string>
+  <string name="local_feed_description">Denne virtuelle podkasten ble laget ved å legge en mappe til i Sonobulle.</string>
   <string name="unable_to_start_system_file_manager">Kan ikke start systemets fil eksplorer.</string>
 
 

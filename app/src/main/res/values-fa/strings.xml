@@ -38,7 +38,7 @@
     <string name="language_not_supported_by_tts">The language is not supported by TTS</string>
     <string name="tts_init_failed">TTS init failed</string>
     <string name="episode_has_no_content">Episode has not content</string>
-    <string name="unrestricted_background_permission_text">In order to successfully play a list of episodes in the background, Podcini needs Permission for Unrestricted Background Activity. Note on some brands, there are sustomized settings for this, please ensure to set them accordingly.</string>
+    <string name="unrestricted_background_permission_text">In order to successfully play a list of episodes in the background, Sonobulle needs Permission for Unrestricted Background Activity. Note on some brands, there are sustomized settings for this, please ensure to set them accordingly.</string>
     <string name="notification_permission_text">Since Android 13, top level notification is needed for normal refresh and playback. You may disallow notifications of sub-catergories at your wish.</string>
     <!-- Download Statistics fragment -->
     <string name="total_size_downloaded_podcasts">مجموع اندازهٔ قسمت‌ها روی افزاره</string>
@@ -185,7 +185,7 @@
     <string name="forever">Forever</string>
     <string name="ignored">Ignored</string>
     <string name="visit_website_label">رفتن به پایگاه وب</string>
-    <string name="delete_local_feed_warning_body">Warning: you are deleting local episodes. It will delete the media files from your device storage. It cannot be downloaded again through Podcini. Continue?</string>
+    <string name="delete_local_feed_warning_body">Warning: you are deleting local episodes. It will delete the media files from your device storage. It cannot be downloaded again through Sonobulle. Continue?</string>
     <string name="share_existing">existing</string>
     <!-- Download messages and labels -->
     <string name="download_successful">موفقیت‌آمیز</string>
@@ -228,7 +228,7 @@
     <string name="download_type_feed">خوراک</string>
     <string name="download_type_media">پروندهٔ رسانه</string>
     <string name="null_value_podcast_error">پادکستی که بتواند نمایش داده شود فراهم نشده است.</string>
-    <string name="no_feed_url_podcast_found_by_search">پادکست پیشنهادی پیوند RSS نداشت، Podcini پادکستی پیدا کرد که می تواند مطابقت داشته باشد</string>
+    <string name="no_feed_url_podcast_found_by_search">پادکست پیشنهادی پیوند RSS نداشت، Sonobulle پادکستی پیدا کرد که می تواند مطابقت داشته باشد</string>
     <string name="confirm_mobile_download_dialog_title">تأیید بارگیری همراه</string>
     <string name="confirm_mobile_download_dialog_message">بارگیری روی دادهٔ همراه در تنظیمات از کار افتاده. آنتناپاد می‌تواند قسمت را بعداً که وای‌فای موجود بود به صورت خودکار بار بگیرد.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">Your VPN app pretends to be a mobile network (metered connection). Downloading over mobile data connection is disabled in the settings. If you want this problem to be fixed, contact the creators of your VPN app.</string>
@@ -281,7 +281,7 @@
     <string name="project_pref">پروژه</string>
     <string name="synchronization_pref">هم‌گام‌سازی</string>
     <string name="pref_backup_on_google_title">Auto backup of OPML</string>
-    <string name="pref_backup_on_google_sum">Auto backup OPML files to Google. Once enabled, after Podcini is uninstalled and re-installed, the subscriptions can be restored. Toggle this setting will restart Podcini.</string>
+    <string name="pref_backup_on_google_sum">Auto backup OPML files to Google. Once enabled, after Sonobulle is uninstalled and re-installed, the subscriptions can be restored. Toggle this setting will restart Sonobulle.</string>
 
     <string name="import_export_pref">وارد/صادر کرد</string>
     <string name="pref_auto_backup_title">Auto backup</string>
@@ -318,7 +318,7 @@
     <string name="auto_delete">حذف خودکار</string>
     <string name="pref_auto_local_delete_title">Auto delete from local folders</string>
     <string name="pref_auto_local_delete_sum">Include local folders in Auto delete functionality</string>
-    <string name="pref_auto_local_delete_dialog_body">Note that for local folders this will remove episodes from Podcini and delete their media files from your device storage. They cannot be downloaded again through Podcini. Enable auto delete\?</string>
+    <string name="pref_auto_local_delete_dialog_body">Note that for local folders this will remove episodes from Sonobulle and delete their media files from your device storage. They cannot be downloaded again through Sonobulle. Enable auto delete\?</string>
     <string name="pref_mark_played_removes_from_queue_title">Mark played removes from queue</string>
     <string name="pref_mark_played_removes_from_queue_sum">Removes the episodes from all queues when they are mark episodes as played </string>
     <string name="pref_skip_keeps_episodes_sum">نگه داشتن قسمت‌ها هنگام پریدن از رویشان</string>
@@ -429,7 +429,7 @@
     <string name="pref_select_properties">Select properties</string>
     <string name="pref_import_media_files_later">Media files can only be imported after importing the database.</string>
     <string name="pref_default_page">صفحهٔ پیش‌گزیده</string>
-    <string name="pref_default_page_sum">Screen that is opened when starting Podcini</string>
+    <string name="pref_default_page_sum">Screen that is opened when starting Sonobulle</string>
     <string name="pref_back_button_opens_drawer">دکمهٔ بارگشت کشو را می‌گشاید</string>
     <string name="pref_back_button_opens_drawer_summary">زدن دکمهٔ بارگگشت روی صفحهٔ پیش‌گزیده، گشوی ناوبری را می‌گشاید</string>
 
@@ -438,7 +438,7 @@
     <string name="pref_contribute">مشارکت</string>
     <!-- About screen -->
     <string name="about_pref">درباره</string>
-    <string name="podcini_version">نسخه Podcini</string>
+    <string name="podcini_version">نسخه Sonobulle</string>
     <string name="online_help">Online home page</string>
     <string name="online_help_sum">Get more info online</string>
     <string name="privacy_policy">سیاست حریم شخصی</string>
@@ -472,8 +472,8 @@
     <string name="opml_reader_error">هنگام خواندن سند OPML خطایی رخ داده است:</string>
     <string name="progress_export_label">Episodes progress export</string>
     <string name="progress_import_label">Episodes progress import</string>
-    <string name="progress_export_summary">Transfer Podcini episodes history to a different install of Podcini. Note this is not necessary if you can transfer the DB.</string>
-    <string name="progress_import_summary">Import Podcini episodes history from another install of Podcini. Note this is not necessary if you already imported the DB. </string>
+    <string name="progress_export_summary">Transfer Sonobulle episodes history to a different install of Sonobulle. Note this is not necessary if you can transfer the DB.</string>
+    <string name="progress_import_summary">Import Sonobulle episodes history from another install of Sonobulle. Note this is not necessary if you already imported the DB. </string>
     <string name="progress_import_warning">Importing episodes progress will replace all of your current playing history. You should export your current progress as a backup. Do you want to replace\? If yes, in the next screen, choose the desired .json file. The process can take a couple minutes depending on size. Once completed, a popup of either success or failure will be shown.</string>
     <string name="opml_export_label">خارج کردن OPML</string>
     <string name="html_export_label">خارج کردن HTML</string>
@@ -524,7 +524,7 @@
     <string name="proceed_to_login_butLabel">برای ورود به سیستم اقدام کنید</string>
     <string name="wifisync_explanation_message">This performs wifi sync between two peer devices. The devices should act as either Host or Guest but not the same. The device acting as Host would have its IP address shown. Ensure to copy that address on guest device. Port number can be changed as needed, but both device should use the same port number. Once confirmed it can not be cancelled.  After confirm, maximum time to wait for response on either device is 2 minutes.</string>
     <string name="wifisync_progress_message">Communicating with peer</string>
-    <string name="synchronization_nextcloud_authenticate_browser">با استفاده از مرورگر وب باز شده اجازه دسترسی بدهید و به Podcini بازگردید.</string>
+    <string name="synchronization_nextcloud_authenticate_browser">با استفاده از مرورگر وب باز شده اجازه دسترسی بدهید و به Sonobulle بازگردید.</string>
     <string name="connect_to_peer">Connect to peer</string>
     <string name="host_or_guest">Make yourself a Host or Guest first</string>
     <string name="gpodnetauth_login_butLabel">ورود</string>

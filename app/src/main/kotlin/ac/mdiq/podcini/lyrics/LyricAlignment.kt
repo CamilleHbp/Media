@@ -96,3 +96,68 @@ internal fun recognitionLanguage(lines: List<LyricLine>): String {
         else -> "auto"
     }
 }
+
+/** Use reliable vocal onsets across the song to keep, shift, or replace a timed file.
+ * Analysis runs only in the user-requested timing worker. Save still requires review. */
+internal fun timingProposal(original: Lyrics, aligned: List<LyricLine>, alternatives: List<Lyrics>): Lyrics? {
+    if (!original.timed) return original.copy(lines = aligned).takeIf { it.timed }
+    val audible = original.lines.indices.filter { original.lines[it].text.isNotBlank() }
+    val anchors = audible.withIndex().filter { (_, i) ->
+        aligned.getOrNull(i)?.let { it.start != null && !it.needsReview } == true
+    }
+    if (anchors.isEmpty()) return null
+    val spansSong = anchors.size >= 4 && anchors.first().index <= audible.size / 3 &&
+        anchors.last().index >= audible.size * 2 / 3
+
+    val text = audible.map { normalized(original.lines[it].text) }
+    fun errors(value: Lyrics): List<Int>? {
+        val lines = value.lines.filter { it.text.isNotBlank() }
+        if (lines.size != text.size || lines.indices.any { normalized(lines[it].text) != text[it] }) return null
+        return anchors.map { (index, i) -> aligned[i].start!! - (lines[index].start ?: return null) }
+    }
+    fun spread(errors: List<Int>, shift: Int = 0): Int =
+        errors.map { kotlin.math.abs(it - shift) }.sorted()[(errors.size * 4 - 1) / 5]
+
+    val baseline = errors(original)
+    if (spansSong && baseline != null) {
+        val shift = baseline.sorted()[baseline.size / 2]
+        // A whole-file shift also moves unrecognized lines, so require consistent evidence.
+        if (kotlin.math.abs(shift) > 400 && baseline.all { kotlin.math.abs(it - shift) <= 150 }) {
+            return original.copy(lines = original.lines.map { line ->
+                line.start?.let { line.at((it + shift).coerceAtLeast(0)) } ?: line
+            })
+        }
+        if (spread(baseline) > 400) {
+            alternatives.mapNotNull { candidate -> errors(candidate)?.let { candidate to spread(it) } }
+                .filter { (_, error) -> error <= 150 }.minByOrNull { it.second }?.first?.let { return it }
+        }
+    }
+
+    val updated = original.lines.toMutableList()
+    val ordered = original.lines.indices.filter { original.lines[it].start != null }.sortedBy { original.lines[it].start }
+    val reliable = anchors.mapTo(mutableSetOf()) { it.value }
+    for ((n, index) in ordered.withIndex()) {
+        val line = original.lines[index]
+        if (index !in reliable) continue
+        val start = line.start!!
+        val onset = aligned[index].start!!
+        val previous = ordered.getOrNull(n - 1)
+        val following = ordered.getOrNull(n + 1)
+        if (kotlin.math.abs(onset - start) !in 120..1500 ||
+            previous != null && (original.lines[previous].start == start || onset <= updated[previous].start!!) ||
+            following != null && (original.lines[following].start == start || onset >= original.lines[following].start!!)) continue
+        updated[index] = line.at(onset)
+    }
+    if (updated == original.lines) return if (spansSong && baseline?.all { kotlin.math.abs(it) < 120 } == true) original else null
+    // Keep karaoke ends inside their new line interval, including the line before an earlier cue.
+    for (n in 0 until ordered.lastIndex) {
+        val index = ordered[n]
+        val next = ordered[n + 1]
+        if (updated[index] == original.lines[index] && updated[next].start == original.lines[next].start) continue
+        val boundary = updated[next].start!!
+        val line = updated[index]
+        if (boundary > line.start!!) updated[index] = line.copy(end = line.end?.coerceAtMost(boundary),
+            words = line.words.map { it.copy(start = minOf(it.start, boundary), end = minOf(it.end, boundary)) })
+    }
+    return original.copy(lines = updated)
+}

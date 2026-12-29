@@ -1,8 +1,10 @@
 package ac.mdiq.podcini.ui.screens
 
+import ac.mdiq.podcini.ui.compose.LocalShowMediaCovers
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.storage.library.openFolder
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import android.net.Uri
 import kotlinx.coroutines.launch
 import ac.mdiq.podcini.storage.database.*
@@ -12,10 +14,8 @@ import ac.mdiq.podcini.storage.library.PlaylistRow as PlaylistBrowseRow
 import ac.mdiq.podcini.storage.library.podcastRow
 import ac.mdiq.podcini.storage.specs.EpisodeSortOrder
 import ac.mdiq.podcini.storage.specs.EpisodeSortOrder.Companion.reorderWith
-import ac.mdiq.podcini.storage.utils.AddLocalFolder
 import ac.mdiq.podcini.ui.compose.*
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
@@ -91,11 +90,12 @@ fun UnifiedLibraryScreen(tabSection: String? = null) {
     var folderError by rememberSaveable { mutableIntStateOf(0) }
     val prefs by appPrefsFlow!!.collectAsStateWithLifecycle()
     val preferences = remember(prefs.libraryBrowsePreferences) { decodeBrowsePreferences(prefs.libraryBrowsePreferences) }
-    var stackJson by rememberSaveable { mutableStateOf(libraryJson.encodeToString(listOf(LibraryDestination(section = tabSection ?: preferences.start)))) }
+    var stackJson by rememberSaveable { mutableStateOf(libraryJson.encodeToString(listOf(preferences.sectionDestination(tabSection ?: preferences.start)))) }
     val stack = remember(stackJson) { runCatching { libraryJson.decodeFromString<List<LibraryDestination>>(stackJson) }.getOrDefault(listOf(LibraryDestination())).ifEmpty { listOf(LibraryDestination()) } }
     val destination = stack.last().let {
         when {
             it.section == "pins" -> LibraryDestination()
+            it.browsesMusic -> it.copy(sort = it.musicSortOrder().code, filter = it.filter.copy(unfinished = false))
             tabSection == "podcasts" -> it.copy(podcastOnly = true)
             else -> it
         }
@@ -105,7 +105,7 @@ fun UnifiedLibraryScreen(tabSection: String? = null) {
     var handledReset by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(reset, LibraryBrowseRequest.revision) {
         if (tabSection != null && handledReset != reset) {
-            stackJson = libraryJson.encodeToString(listOf(LibraryDestination(tabSection)))
+            stackJson = libraryJson.encodeToString(listOf(preferences.sectionDestination(tabSection)))
             handledReset = reset
         } else if (tabSection == null && LibraryBrowseRequest.revision > 0 && LibraryBrowseRequest.revision != acceptedRequest) {
             val requested = LibraryBrowseRequest.destination
@@ -114,9 +114,8 @@ fun UnifiedLibraryScreen(tabSection: String? = null) {
         }
     }
     fun visit(next: LibraryDestination) { stackJson = libraryJson.encodeToString(stack + next) }
-    fun change(next: LibraryDestination) { stackJson = libraryJson.encodeToString(stack.dropLast(1) + next) }
     fun back() { stackJson = libraryJson.encodeToString(if (stack.size > 1) stack.dropLast(1) else listOf(LibraryDestination())) }
-    fun root(section: String) { stackJson = libraryJson.encodeToString(if (section == "home") listOf(LibraryDestination()) else listOf(LibraryDestination(), LibraryDestination(section = section, grid = section == "albums"))) }
+    fun root(section: String) { stackJson = libraryJson.encodeToString(if (section == "home") listOf(LibraryDestination()) else listOf(LibraryDestination(), preferences.sectionDestination(section))) }
     var retry by remember { mutableIntStateOf(0) }
     var addMenu by remember(destination) { mutableStateOf(false) }
     var tagActions by remember(destination) { mutableStateOf(false) }
@@ -133,7 +132,7 @@ fun UnifiedLibraryScreen(tabSection: String? = null) {
             if (!tagMatches(entry.tag, from)) entry
             else remapLibraryTag(entry.tag, from, to)?.let { entry.copy(tag = it, title = "") }
         }
-        stackJson = libraryJson.encodeToString(updated.ifEmpty { listOf(LibraryDestination(tabSection ?: "home")) })
+        stackJson = libraryJson.encodeToString(updated.ifEmpty { listOf(preferences.sectionDestination(tabSection ?: "home")) })
     }
     var error by remember { mutableStateOf(false) }
     var playlistRules by remember { mutableStateOf<PlayQueue?>(null) }
@@ -152,9 +151,13 @@ fun UnifiedLibraryScreen(tabSection: String? = null) {
     val details = remember { MutableStateFlow<List<Episode>>(emptyList()) }
     val saveable = rememberSaveableStateHolder()
     fun preferencesEdit(change: (LibraryBrowsePreferences) -> LibraryBrowsePreferences) { runOnIOScope { try { updateLibraryPreferences(change) } catch (_: Exception) { error = true } } }
-    val folderLauncher = rememberLauncherForActivityResult(AddLocalFolder()) { uri -> if (uri != null) runOnIOScope {
-        try { ac.mdiq.podcini.storage.library.LibraryFolders.connect(uri, music = destination.browsesMusic); withContext(Dispatchers.Main) { visit(LibraryDestination("folders")) } } catch (_: Exception) { error = true }
-    } }
+    fun change(next: LibraryDestination) {
+        stackJson = libraryJson.encodeToString(stack.dropLast(1) + next)
+        if (destination.section == "music" && next.sort != destination.sort) {
+            preferencesEdit { it.copy(musicSort = next.sort) }
+        }
+    }
+    val pickFolder = rememberLibraryFolderPicker(music = destination.browsesMusic) { visit(LibraryDestination("folders")) }
     val canBrowseBack = stack.size > 1 || (tabSection == null && destination.section != "home")
     BackHandler(episodeForInfo != null || canBrowseBack) { if (episodeForInfo != null) episodeForInfo = null else back() }
     if (folderError != 0) AlertDialog(onDismissRequest = { folderError = 0 },
@@ -211,14 +214,23 @@ fun UnifiedLibraryScreen(tabSection: String? = null) {
     Box(Modifier.fillMaxSize()) {
         Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), topBar = {
             TopAppBar(title = { Text(title, style = if (destination.section == "podcast") MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { if (canBrowseBack) IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_back)) } },
+                navigationIcon = { if (canBrowseBack) IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_back)) } else ac.mdiq.podcini.ui.compose.LibraryDrawerButton() },
                 actions = {
+                    if (destination.section == "music") {
+                        val addMusic = stringResource(R.string.music_add)
+                        val configuration = LocalConfiguration.current
+                        if (configuration.screenWidthDp < 360 || configuration.fontScale > 1.3f) {
+                            IconButton(onClick = { pickFolder(false) }) {
+                                Icon(ImageVector.vectorResource(R.drawable.ic_folder), addMusic)
+                            }
+                        } else {
+                            TextButton(onClick = { pickFolder(false) }) { Text(addMusic) }
+                        }
+                    }
                     // Creation belongs to the destination; detail views have no global add action.
                     val addLabel = when (destination.section) {
                         "home" -> R.string.library_add
-                        "music" -> R.string.library_add_directory
-                        "playlists" -> R.string.playlist_new
-                        "podcasts" -> R.string.archive_find_podcasts
+                        "podcasts" -> R.string.library_add
                         "tags" -> if (destination.browseKind == null) R.string.browse_new_tag else null
                         "tag" -> if (destination.browseKind == null) R.string.browse_add_subtag else null
                         "folders", "folderManage" -> if (destination.documentId.isBlank()) R.string.folders_add else null
@@ -228,49 +240,63 @@ fun UnifiedLibraryScreen(tabSection: String? = null) {
                     if (addLabel != null) Box {
                         IconButton(onClick = {
                             when (destination.section) {
-                                "playlists" -> dialog = "playlist"
                                 "tags", "tag" -> editFolder(destination.tag, "newTag")
-                                "podcasts" -> openEverywhereSearch(scope = ac.mdiq.podcini.sourcing.searcher.SearchScope.Podcasts)
-                                "music", "folders", "folderManage" -> folderLauncher.launch(null)
+                                "folders", "folderManage" -> pickFolder(false)
                                 "items" -> dialog = "url"
                                 else -> addMenu = true
                             }
                         }) { Icon(Icons.Default.Add, stringResource(addLabel)) }
                         DropdownMenu(addMenu, { addMenu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.archive_find_podcasts)) }, onClick = { addMenu = false; openEverywhereSearch(scope = ac.mdiq.podcini.sourcing.searcher.SearchScope.Podcasts) })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.library_add_directory)) }, onClick = { addMenu = false; folderLauncher.launch(null) })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.media_add_url)) }, onClick = { addMenu = false; dialog = "url" })
-                            HorizontalDivider()
-                            DropdownMenuItem(text = { Text(stringResource(R.string.playlist_new)) }, onClick = { addMenu = false; dialog = "playlist" })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.browse_new_tag)) }, onClick = { addMenu = false; editFolder(destination.tag, "newTag") })
+                            if (destination.section == "podcasts") {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.archive_find_podcasts)) }, onClick = {
+                                    addMenu = false; openEverywhereSearch(scope = ac.mdiq.podcini.sourcing.searcher.SearchScope.Podcasts)
+                                })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.browse_save_smart)) }, onClick = {
+                                    addMenu = false
+                                    playlistRules = PlayQueue().apply { smart = true; ruleBrowseFilter = destination.query().encode(); sortOrder = EpisodeSortOrder.fromCode(destination.sort) }
+                                })
+                                val shortcut = preferences.drawerPins().firstOrNull { it.destination == destination }
+                                DropdownMenuItem(text = { Text(stringResource(if (shortcut == null) R.string.navigation_shortcut_set else R.string.navigation_shortcut_remove)) }, onClick = {
+                                    addMenu = false
+                                    if (shortcut == null) dialog = "navigationShortcut" else preferencesEdit { it.removeDrawerPin(shortcut.id) }
+                                })
+                            } else {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.archive_find_podcasts)) }, onClick = { addMenu = false; openEverywhereSearch(scope = ac.mdiq.podcini.sourcing.searcher.SearchScope.Podcasts) })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.library_add_directory)) }, onClick = { addMenu = false; pickFolder(false) })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.media_add_url)) }, onClick = { addMenu = false; dialog = "url" })
+                                HorizontalDivider()
+                                DropdownMenuItem(text = { Text(stringResource(R.string.playlist_new)) }, onClick = { addMenu = false; dialog = "playlist" })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.browse_new_tag)) }, onClick = { addMenu = false; editFolder(destination.tag, "newTag") })
+                            }
                         }
                     }
-                    AppSettingsButton()
-                    if (destination.section != "manage" || tabSection != null) Box {
-                        IconButton(onClick = { tagActions = false; menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.context_destination_options, title)) }
+                    if (destination.section != "podcasts" && (destination.section != "manage" || tabSection != null)) Box {
+                        IconButton(onClick = { tagActions = false; menu = true }) {
+                            val optionsIcon = if (destination.section in listOf("music", "playlists")) Icons.Default.MoreVert
+                                else ImageVector.vectorResource(R.drawable.ic_settings)
+                            Icon(optionsIcon, stringResource(R.string.context_destination_options, title))
+                        }
                         DropdownMenu(menu, { menu = false }) {
                             if (tagActions) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.archive_back)) }, onClick = { tagActions = false })
                                 TagFolderCommands(destination.tag) { action -> menu = false; editFolder(destination.tag, action) }
                             } else {
-                                if (destination.section == "podcasts") DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.browse_tag_folders)) }, onClick = {
-                                        menu = false
-                                        visit(LibraryDestination("tags", musicOnly = destination.section == "music", podcastOnly = destination.section == "podcasts"))
-                                    })
-                                if (destination.section in listOf("home", "music", "podcasts")) DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.download_queue_title)) }, onClick = { menu = false; navTo(DownloadTransfers) })
-                                if (tabSection != null) DropdownMenuItem(text = { Text(stringResource(R.string.library)) },
-                                    onClick = { menu = false; selectPrimary(Library, resetToRoot = true) })
-                                if (destination.section == tabSection && tabSection in listOf("music", "podcasts")) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.folders_open_download)) }, onClick = {
+                                if (destination.section == "playlists") DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.folder_playlist_add)) },
+                                    onClick = { menu = false; pickFolder(true) })
+                                if (destination.section == "folders" && destination.folderId.isNotBlank()) DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.folder_playlist_add)) }, onClick = {
                                         menu = false
                                         folderScope.launch {
-                                            val folder = if (prefs.useCustomMediaFolder) Uri.parse(prefs.customMediaUri) else null
-                                            folderError = openFolder(context, folder) ?: 0
+                                            openFolderPlaylist(destination.folderId, destination.documentId.ifBlank { destination.folderId })
                                         }
                                     })
-                                }
+                                if (tabSection != null) DropdownMenuItem(text = { Text(stringResource(R.string.library)) },
+                                    onClick = { menu = false; selectPrimary(Library, resetToRoot = true) })
+                                if (destination.section == "folders") DropdownMenuItem(text = { Text(stringResource(R.string.folders_open_download)) }, onClick = {
+                                    menu = false
+                                    folderScope.launch { folderError = openFolder(context, if (prefs.useCustomMediaFolder) Uri.parse(prefs.customMediaUri) else null) ?: 0 }
+                                })
                                 if (destination.section in listOf("folders", "folderManage")) {
                                     val scanProgress by ac.mdiq.podcini.storage.library.LibraryFolders.progress.collectAsStateWithLifecycle()
                                     DropdownMenuItem(text = { Text(stringResource(R.string.folders_refresh)) }, enabled = !scanProgress.active,
@@ -330,18 +356,18 @@ fun UnifiedLibraryScreen(tabSection: String? = null) {
                         val key = "${destination.browsesMusic}:${destination.folderId}:${destination.documentId}:${stack.size}:${destination.section}:${destination.tag}:${destination.creator}:${destination.album}:${destination.feedId}"
                         saveable.SaveableStateProvider(key) {
                             when (destination.section) {
-                                "home" -> LibraryIndex(preferences, ::visit) { folderLauncher.launch(null) }
+                                "home" -> LibraryIndex(preferences, ::visit) { pickFolder(false) }
                                 "folders", "folderManage" -> LibraryFoldersScreen(destination, catalogue, ::visit, details)
                                 "highlights" -> SavedLibraryScreen()
                                 "manage" -> LazyColumn { item { LibraryBrowseRow(stringResource(R.string.file_tags_settings), onClick = { dialog = "fileTags" }) }
                                     items(listOf("creators", "albums")) { section -> LibraryBrowseRow(stringResource(librarySectionLabel(section)), onClick = { visit(LibraryDestination(section)) }) }
                                     item { LibraryBrowseRow(stringResource(R.string.search_import_library), onClick = ::importLibrary) }
-                                    item { LibraryBrowseRow(stringResource(R.string.library_add_directory), onClick = { folderLauncher.launch(null) }) }
+                                    item { LibraryBrowseRow(stringResource(R.string.library_add_directory), onClick = { pickFolder(false) }) }
                                     item { LibraryBrowseRow(stringResource(R.string.media_add_url), onClick = { dialog = "url" }) }
                                     item { LibraryBrowseRow(stringResource(R.string.search_podcast_settings), onClick = { feedsToSet = emptyList(); navTo(FeedsSettings) }) }
                                     item { LibraryBrowseRow(stringResource(R.string.folders_manage), onClick = { visit(LibraryDestination("folderManage")) }) }
                                 }
-                                else -> LibraryBrowser(destination, catalogue, ::change, ::visit, ::editFolder, { retryLibraryCatalogue(); retry++ }, details, { folderLauncher.launch(null) }, { dialog = "playlist" })
+                                else -> LibraryBrowser(destination, catalogue, ::change, ::visit, ::editFolder, { retryLibraryCatalogue(); retry++ }, details, { pickFolder(false) }, { dialog = "playlist" })
                             }
                         }
                     }
@@ -430,7 +456,7 @@ private fun LibraryIndex(preferences: LibraryBrowsePreferences, visit: (LibraryD
                     librarySections.filterNot { it == "tags" }.chunked(columns).forEach { sections ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             sections.forEach { section ->
-                                val target = LibraryDestination(section, grid = section == "albums")
+                                val target = preferences.sectionDestination(section)
                                 LibraryDestinationActions(target, stringResource(librarySectionLabel(section)), { visit(target) },
                                     Modifier.weight(1f).fillMaxHeight()) { actionModifier ->
                                 Card(modifier = actionModifier.fillMaxHeight().semantics { role = Role.Button },
@@ -450,8 +476,8 @@ private fun LibraryIndex(preferences: LibraryBrowsePreferences, visit: (LibraryD
             }
         } else items(librarySections.filterNot { it == "tags" }, key = { it }) { section ->
             LibraryBrowseRow(stringResource(librarySectionLabel(section)), stringResource(librarySectionHint(section)),
-                icon = librarySectionIcon(section), destination = LibraryDestination(section, grid = section == "albums"),
-                onClick = { visit(LibraryDestination(section, grid = section == "albums")) })
+                icon = librarySectionIcon(section), destination = preferences.sectionDestination(section),
+                onClick = { visit(preferences.sectionDestination(section)) })
         }
         item { HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)); LibraryBrowseRow(stringResource(R.string.search_highlights), onClick = { visit(LibraryDestination("highlights")) }) }
 
@@ -476,7 +502,7 @@ internal class LibraryIndexArrangement(private val headerCount: Int, private val
 @Composable
 internal fun librarySectionIcon(section: String): ImageVector = ImageVector.vectorResource(when (section) {
     "folders", "folder", "folderManage" -> R.drawable.ic_folder
-    "podcasts", "podcast" -> R.drawable.archive_headphones
+    "podcasts", "podcast" -> R.drawable.ic_podcast
     "creators", "creator" -> R.drawable.baseline_people_alt_24
     "albums", "album" -> R.drawable.library_album
     "tags", "tag" -> R.drawable.ic_tag
@@ -499,6 +525,7 @@ private fun librarySectionHint(section: String): Int = when (section) {
 private class LibraryResults(val media: List<Episode> = emptyList(), val podcasts: List<PodcastBrowseRow> = emptyList(),
     val albums: List<LibraryAlbum> = emptyList(), val creators: List<LibraryCreator> = emptyList(), val playlists: List<PlaylistBrowseRow> = emptyList(), val tagCounts: Map<String, Int> = emptyMap(), val failed: Boolean = false)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryBrowser(destination: LibraryDestination, catalogue: LibraryCatalogue, change: (LibraryDestination) -> Unit,
                            visit: (LibraryDestination) -> Unit, editFolder: (String, String) -> Unit, retry: () -> Unit, details: MutableStateFlow<List<Episode>>, addFolder: () -> Unit, createPlaylist: () -> Unit) {
@@ -524,7 +551,7 @@ private fun LibraryBrowser(destination: LibraryDestination, catalogue: LibraryCa
     val requiresAggregates = !compactPodcast && !directPodcastList && section != "playlists"
     var loadAttempt by remember { mutableIntStateOf(0) }
     val browsingTags = destination.section == "tag" || destination.section == "tags"
-    val canJump = browsingTags || destination.section in listOf("music", "podcasts")
+    val canJump = browsingTags || destination.section == "podcasts"
     var jumpOpen by rememberSaveable { mutableStateOf(false) }
     if (jumpOpen) {
         val tagSearch = if (section == "tags") destination.filter.text else ""
@@ -597,7 +624,9 @@ private fun LibraryBrowser(destination: LibraryDestination, catalogue: LibraryCa
             filterOpen = false
         }
     }
-    if (sortOpen) EpisodeSortDialog(initOrder = EpisodeSortOrder.fromCode(destination.sort), onDismiss = { sortOpen = false }) { order -> if (order != null) change(destination.copy(sort = order.code)) }
+    if (sortOpen) EpisodeSortDialog(initOrder = EpisodeSortOrder.fromCode(destination.sort),
+        options = if (destination.browsesMusic) destination.musicSortOptions() else null,
+        onDismiss = { sortOpen = false }) { order -> if (order != null) change(destination.copy(sort = order.code)) }
     Column(Modifier.fillMaxSize()) {
         if (compactPodcast && !selecting) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -613,14 +642,13 @@ private fun LibraryBrowser(destination: LibraryDestination, catalogue: LibraryCa
                     tint = if (showSearch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (destination.section in listOf("music", "podcasts") && !selecting) {
-            val music = destination.section == "music"
+        if (destination.section == "podcasts" && !selecting) {
             val destinations = listOf("tags", "playlists")
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(destinations, key = { it }) { section ->
-                    val target = if (section == "tags") destination.copy(section = "tags", group = "items", musicOnly = music, podcastOnly = !music)
-                        else LibraryDestination(section, musicOnly = music, podcastOnly = !music)
+                    val target = if (section == "tags") destination.copy(section = "tags", group = "items", podcastOnly = true)
+                        else LibraryDestination(section, podcastOnly = true)
                     val label = stringResource(librarySectionLabel(section))
                     LibraryDestinationActions(target, label, { visit(target) }) { actions ->
                         val featured = section == "tags"
@@ -637,21 +665,54 @@ private fun LibraryBrowser(destination: LibraryDestination, catalogue: LibraryCa
                 }
             }
         }
-        if (destination.section == "music" && !selecting) LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(listOf("items" to R.string.browse_tracks, "creators" to R.string.library_artists, "albums" to R.string.browse_albums)) { (group, label) ->
-                FilterChip(destination.group == group, { change(destination.copy(group = group)) }, label = { Text(stringResource(label)) })
+        if (destination.section == "music" && !selecting) MusicBrowseNavigation(destination, change, visit)
+        if (showSearch && !selecting) {
+            val playlistDestination = destination.section == "playlists"
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextField(destination.filter.text, { change(destination.copy(filter = destination.filter.copy(text = it))) },
+                    modifier = Modifier.weight(1f).focusRequester(searchFocus), singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
+                    placeholder = {
+                        val label = when {
+                            playlistDestination -> stringResource(R.string.archive_search)
+                            compactPodcast -> stringResource(R.string.browse_search_episodes)
+                            else -> stringResource(R.string.browse_search_within, title)
+                        }
+                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    trailingIcon = if (destination.filter.text.isNotEmpty()) ({
+                        IconButton(onClick = { change(destination.copy(filter = destination.filter.copy(text = ""))) }) {
+                            Icon(Icons.Default.Close, stringResource(R.string.browse_clear_search))
+                        }
+                    }) else null,
+                )
+                if (playlistDestination) {
+                    val label = stringResource(R.string.playlist_new)
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { Text(label) } },
+                        state = rememberTooltipState(),
+                    ) {
+                        FilledIconButton(onClick = createPlaylist, modifier = Modifier.size(48.dp)) {
+                            Icon(ImageVector.vectorResource(R.drawable.outline_playlist_add_24), label)
+                        }
+                    }
+                }
             }
         }
-        if (showSearch && !selecting) TextField(destination.filter.text, { change(destination.copy(filter = destination.filter.copy(text = it))) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(searchFocus), singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
-            placeholder = { Text(if (compactPodcast) stringResource(R.string.browse_search_episodes) else stringResource(R.string.browse_search_within, title), maxLines = 1, overflow = TextOverflow.Ellipsis) }, leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = { if (destination.filter.text.isNotEmpty()) IconButton(onClick = { change(destination.copy(filter = destination.filter.copy(text = ""))) }) { Icon(Icons.Default.Close, stringResource(R.string.browse_clear_search)) } })
+        val showMusicModes = !selecting && section == "items" && rows.media.isNotEmpty() && !compactPodcast
+        val config = LocalConfiguration.current
+        val modesFitToolbar = config.screenWidthDp >= 376 && config.fontScale < 1.3f
         if (!compactPodcast && !selecting && section != "playlists") Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -671,10 +732,17 @@ private fun LibraryBrowser(destination: LibraryDestination, catalogue: LibraryCa
                     Text(stringResource(R.string.tag_folder_jump))
                 }
                 if (result != null && !rows.failed && count != null) Text(
-                    pluralStringResource(if (section == "items") R.plurals.browse_media_count else R.plurals.ux_browse_results, count, count),
+                    pluralStringResource(when {
+                        section == "items" && destination.browsesMusic -> R.plurals.music_track_count
+                        section == "items" -> R.plurals.browse_media_count
+                        else -> R.plurals.ux_browse_results
+                    }, count, count),
                     Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (showMusicModes && modesFitToolbar) if (destination.browsesMusic) {
+                    ListeningModeControls(onPanel = false, musicOnly = true) { PlayRandom(rows.media, title) }
+                } else PlayRandom(rows.media, title)
             LibraryToolAction(stringResource(R.string.archive_filter), ImageVector.vectorResource(R.drawable.ic_filter),
                 active = destination.filter.copy(text = "").isActive) { filterSession++; filterOpen = true }
             if (collapsibleSearch) LibraryToolAction(stringResource(R.string.browse_search_within, title), Icons.Default.Search) {
@@ -695,6 +763,13 @@ private fun LibraryBrowser(destination: LibraryDestination, catalogue: LibraryCa
                             onClick = { toolsOpen = false; change(destination.copy(grid = !destination.grid)) })
                     }
                 }
+            }
+        }
+        if (showMusicModes && !modesFitToolbar) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                if (destination.browsesMusic) {
+                    ListeningModeControls(onPanel = false, musicOnly = true) { PlayRandom(rows.media, title) }
+                } else PlayRandom(rows.media, title)
             }
         }
         if (!selecting && section != "playlists") LibraryAppliedFilters(destination.filter) { change(destination.copy(filter = it)) }
@@ -771,10 +846,9 @@ private fun LibraryBrowser(destination: LibraryDestination, catalogue: LibraryCa
             else when (section) {
                 "tags" -> {
                     val candidatePaths = if (destination.filter.text.isBlank()) children else {
-                        val roots = tagRootLabels()
-                        val searchIndex = remember(folderPaths, roots, destination.tag) {
+                        val searchIndex = remember(folderPaths, destination.tag) {
                             folderPaths.filter { destination.tag.isBlank() || tagMatches(it, destination.tag) }
-                                .associateWith { tagPathSearchText(it, roots) }
+                                .associateWith(::tagPathSearchText)
                         }
                         remember(searchIndex, destination.filter.text) {
                             val terms = tagPathSearchTerms(destination.filter.text)
@@ -807,7 +881,8 @@ private fun LibraryBrowser(destination: LibraryDestination, catalogue: LibraryCa
                     item { header() }
                     items(rows.creators, key = { libraryKey(it.name) }) { creator ->
                         val role = creator.roles.map { stringResource(when (it) { "publisher" -> R.string.browse_author_publisher; "artist" -> R.string.browse_artist; else -> R.string.browse_author }) }.joinToString(" · ")
-                        LibraryBrowseRow(libraryCreatorName(creator.name), role,
+                        val portrait = if (LocalShowMediaCovers.current && "artist" in creator.roles) ac.mdiq.podcini.storage.library.artistPortrait(creator.name) else null
+                        LibraryBrowseRow(libraryCreatorName(creator.name), role, artwork = portrait,
                             destination = destination.copy(section = "creator", group = "items", musicOnly = destination.browsesMusic, creator = creator.name, filter = destination.filter.copy(text = "")),
                             onClick = { visit(destination.copy(section = "creator", group = "items", musicOnly = destination.browsesMusic, creator = creator.name, filter = destination.filter.copy(text = ""))) })
                     }
@@ -842,26 +917,28 @@ private fun LibraryBrowser(destination: LibraryDestination, catalogue: LibraryCa
                                 Text(stringResource(R.string.playlist_empty_library), style = MaterialTheme.typography.titleLarge)
                                 Text(stringResource(R.string.playlist_empty_library_hint), style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Button(onClick = createPlaylist) { Text(stringResource(R.string.ux_playlist_create)) }
+                                if (destination.section != "playlists") {
+                                    Button(onClick = createPlaylist) { Text(stringResource(R.string.ux_playlist_create)) }
+                                }
                             }
                         }
                     }
                 }
-                else -> EpisodeLazyColumn(rows.media, librarySelection = true, selectionScope = destination, selectionRequest = selectionRequest, showSelectionControl = false,
-                    onSelectionRequestHandled = { selectionRequest = 0 }, selectModeCB = { selecting = it }, lazyListState = rememberLazyListState(), showSource = !compactPodcast, onFirstPage = { firstPageJourney?.close() },
-                    actionButtonCB = { item, _ -> replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(rows.media), item.id, title) }, headerContent = {
-                        header()
-                        if (rows.media.isEmpty() && destination.section == "tag" && destination.tag == "Mood" &&
-                            children.isEmpty() && !destination.podcastOnly && !destination.filter.copy(descendants = true).isActive) {
-                            Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.browse_empty_moods), style = MaterialTheme.typography.titleLarge)
-                                Text(stringResource(R.string.browse_empty_moods_hint), style = MaterialTheme.typography.bodyMedium)
-                                OutlinedButton(onClick = { visit(LibraryDestination("folders")) }) {
-                                    Text(stringResource(R.string.browse_device_folders))
-                                }
-                            }
-                        } else if (rows.media.isEmpty() && (destination.section != "tag" || children.isEmpty())) LibraryEmptyMessage(R.string.library_no_items, if (destination.browsesMusic) R.string.browse_music_empty_hint else R.string.browse_no_matches_hint)
-                    })
+                else -> {
+                    val listState = rememberLazyListState()
+                    val showTrackPosition = destination.browsesMusic && rows.media.isNotEmpty() && !selecting
+                    EpisodeLazyColumn(rows.media, librarySelection = true, selectionScope = destination, selectionRequest = selectionRequest,
+                        showSelectionControl = false, onSelectionRequestHandled = { selectionRequest = 0 }, selectModeCB = { selecting = it },
+                        lazyListState = listState, showSource = !compactPodcast, onFirstPage = { firstPageJourney?.close() },
+                        trailingListPadding = if (showTrackPosition) 8.dp else 0.dp,
+                        playbackOrigin = title,
+                        headerContent = {
+                            header()
+                            if (rows.media.isEmpty() && (destination.section != "tag" || children.isEmpty()))
+                                LibraryEmptyMessage(R.string.library_no_items, if (destination.browsesMusic) R.string.browse_music_empty_hint else R.string.browse_no_matches_hint)
+                        })
+                    if (showTrackPosition) MusicTrackScrollIndicator(listState, rows.media, destination.musicSortOrder())
+                }
             }
         }
     }
@@ -922,10 +999,10 @@ internal fun BrowseActionRow(label: String, icon: ImageVector, onClick: () -> Un
 
 @Composable
 private fun LibraryBrowseRow(title: String, subtitle: String? = null, selected: Boolean = false, icon: ImageVector? = null,
-                             destination: LibraryDestination? = null, onClick: () -> Unit) {
+                             artwork: String? = null, destination: LibraryDestination? = null, onClick: () -> Unit) {
     val row: @Composable (Modifier) -> Unit = { actionModifier ->
     ListItem(headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
-        leadingContent = icon?.let { { Icon(it, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary) } },
+        leadingContent = artwork?.let { { PodcastArtwork(it, Modifier.size(48.dp)) } } ?: icon?.let { { Icon(it, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary) } },
         supportingContent = subtitle?.let { { Text(it, style = MaterialTheme.typography.bodySmall) } },
         trailingContent = { Icon(ImageVector.vectorResource(R.drawable.baseline_arrow_right_alt_24), null) },
         colors = ListItemDefaults.colors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface),

@@ -22,6 +22,8 @@ import ac.mdiq.podcini.utils.parsePatternTimestampToMillis
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import okio.buffer
+import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlin.use
 
 private const val TAG = "LocalFeeds"
@@ -36,8 +38,16 @@ suspend fun updateLocalFeed(feed: Feed, progressCB: ((Int, Int)->Unit)? = null) 
 
 internal data class DocFile(val name: String, val type: String, val uri: Uri, val length: Long, val lastModified: Long)
 
+// Include the display name for files whose title falls back to their filename.
+internal fun DocFile.scanSignature(music: Boolean = false): String {
+    if (length <= 0 || lastModified <= 0) return ""
+    val signature = "$length|$lastModified|$type|$name"
+    // Read file dates once for existing music rows that previously used the file modification time.
+    return if (music) "$signature|release-date" else signature
+}
+
 internal fun readLocalMedia(feed: Feed, file: DocFile): Episode {
-    val item = Episode(0L, file.name, null, file.name, file.lastModified, EpisodeState.UNPLAYED.code, feed)
+    val item = Episode(0L, file.name, null, file.name, 0L, EpisodeState.UNPLAYED.code, feed)
     item.identifier = file.uri.toString()
     item.isAutoDownloadEnabled = false
     val size = file.length
@@ -68,16 +78,13 @@ internal fun readLocalMedia(feed: Feed, file: DocFile): Episode {
             try {
                 PodciniApp.getAppContext().contentResolver.openFileDescriptor(file.uri, "r")?.use { pfd ->
                     mmr.setDataSource(pfd.fileDescriptor)
-                    val dateStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)
-                    if (!dateStr.isNullOrEmpty() && dateStr != NULL_DATE_PLACEHOLDER) {
-                        try {
-                            item.pubDate = parsePatternTimestampToMillis("yyyyMMdd'T'HHmmss", dateStr) ?: 0L
-                        } catch (e: Throwable) {
-                            LogsFor(TAG, item.id, "MediaMetadataRetrieverCompat failed: ${e.message}")
-                            val date = parseDate(dateStr)
-                            if (date != null) item.pubDate = date.toEpochMilliseconds()
-                        }
-                    }
+                    val date = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)
+                        ?.trim()?.takeUnless { it == NULL_DATE_PLACEHOLDER }
+                    val year = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)?.trim()?.toIntOrNull()
+                        ?: date?.take(4)?.toIntOrNull()
+                    item.pubDate = date?.let { parsePatternTimestampToMillis("yyyyMMdd'T'HHmmss", it) ?: parseDate(it)?.toEpochMilliseconds() }
+                        ?: year?.takeIf { it in 1..9999 }?.let { LocalDate.of(it, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }
+                        ?: 0L
                     val title = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
                     if (!title.isNullOrEmpty()) item.title = title
                     item.artist = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST).orEmpty()

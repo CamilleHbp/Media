@@ -19,14 +19,14 @@ internal fun rememberEpisodeRowPainters(): Map<Int, Painter> {
     val headphones = rememberVectorPainter(ImageVector.vectorResource(R.drawable.archive_headphones))
     val play = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_play_24dp))
     val pause = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_pause))
-    val check = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_check))
+    val downloaded = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_downloaded))
     val waiting = rememberVectorPainter(ImageVector.vectorResource(R.drawable.baseline_watch_later_24))
     val cancel = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_cancel))
     val download = rememberVectorPainter(ImageVector.vectorResource(R.drawable.ic_download))
     val more = rememberVectorPainter(Icons.Default.MoreVert)
-    return remember(headphones, play, pause, check, waiting, cancel, download, more) {
+    return remember(headphones, play, pause, downloaded, waiting, cancel, download, more) {
         mapOf(R.drawable.archive_headphones to headphones, R.drawable.ic_play_24dp to play,
-            R.drawable.ic_pause to pause, R.drawable.ic_check to check, R.drawable.baseline_watch_later_24 to waiting,
+            R.drawable.ic_pause to pause, R.drawable.ic_downloaded to downloaded, R.drawable.baseline_watch_later_24 to waiting,
             R.drawable.ic_cancel to cancel, R.drawable.ic_download to download, 0 to more)
     }
 }

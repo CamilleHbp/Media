@@ -1,5 +1,6 @@
 package ac.mdiq.podcini.ui.screens
 
+import ac.mdiq.podcini.ui.compose.LocalShowMediaCovers
 import ac.mdiq.podcini.storage.model.displayName
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.PodciniApp.Companion.getAppContext
@@ -22,9 +23,9 @@ import ac.mdiq.podcini.storage.database.buildListInfo
 import ac.mdiq.podcini.storage.database.getEpisodes
 import ac.mdiq.podcini.storage.database.getEpisodesAsListFlow
 import ac.mdiq.podcini.storage.database.getHistoryAsFlow
-import ac.mdiq.podcini.storage.database.queueToVirtual
 import ac.mdiq.podcini.storage.database.realm
 import ac.mdiq.podcini.storage.database.runOnIOScope
+import ac.mdiq.podcini.storage.database.prepareListPlayback
 import ac.mdiq.podcini.storage.database.upsert
 import ac.mdiq.podcini.storage.database.upsertBlk
 import ac.mdiq.podcini.storage.model.DownloadResult
@@ -44,8 +45,6 @@ import ac.mdiq.podcini.storage.utils.persistedTrees
 import ac.mdiq.podcini.storage.utils.toSafeUri
 import ac.mdiq.podcini.ui.actions.ButtonTypes
 import ac.mdiq.podcini.ui.actions.SwipeActions
-import ac.mdiq.podcini.ui.actions.playActions
-import ac.mdiq.podcini.ui.actions.streamActions
 import ac.mdiq.podcini.ui.compose.ChooseRatingDialog
 import ac.mdiq.podcini.ui.compose.CommentEditingDialog
 import ac.mdiq.podcini.ui.compose.ConfirmDialog
@@ -203,15 +202,12 @@ class FeedDetailsVM(feedId: Long = 0L, modeName: String = FeedScreenMode.List.na
     val episodesFlow: StateFlow<List<Episode>> = combine(feedFlow.filterNotNull(), screenModeFlow, snapshotFlow { enableFilter })
         { feed, mode, enableFilter -> Triple(feed, mode, enableFilter) }.distinctUntilChanged().flatMapLatest { (feed, mode, enableFilter) ->
             Logd(TAG) { "episodesFlow rebuilding flow" }
-            listIdentity = "FeedDetails.${feed.id}"
             when {
                 mode == FeedScreenMode.Info -> emptyFlow()
                 mode == FeedScreenMode.History -> {
-                    listIdentity += ".History"
                     getHistoryAsFlow(feed.id).map { it.list }
                 }
                 enableFilter && feed.filterString.isNotBlank() -> {
-                    listIdentity += ".${feed.filterString}.${feed.episodeSortOrder.name}"
                     try {
                         getEpisodesAsListFlow(feed.episodeFilter, feed.episodeSortOrder, feed.id)
                     } catch (e: Throwable) {
@@ -224,13 +220,11 @@ class FeedDetailsVM(feedId: Long = 0L, modeName: String = FeedScreenMode.List.na
                     }
                 }
                 else -> {
-                    listIdentity += "..${feed.episodeSortOrder.name}"
                     getEpisodesAsListFlow(EpisodeFilter(""), feed.episodeSortOrder, feed.id)
                 }
             }
         }.flowOn(Dispatchers.Default).stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5_000), initialValue = emptyList())
 
-    var listIdentity by  mutableStateOf("")
     var showHeader by mutableStateOf(true)
     var listInfoText by mutableStateOf("")
 
@@ -594,7 +588,7 @@ fun FeedDetailsScreen(feedId: Long = 0L, modeName: String = FeedScreenMode.List.
                         }
                     }
                 }
-                AsyncImage(model = feed?.images?.firstOrNull()?.href, imageLoader = imageLoader, contentDescription = stringResource(R.string.ui_cover), contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().padding(10.dp))
+                if (LocalShowMediaCovers.current) AsyncImage(model = feed?.images?.firstOrNull()?.href, imageLoader = imageLoader, contentDescription = stringResource(R.string.ui_cover), contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().padding(10.dp))
                 Text(text = feed?.downloadUrl ?: "", color = textColor, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 15.dp).combinedClickable(
                     onClick = { if (!feed?.downloadUrl.isNullOrBlank()) openInSystemDefault(feed!!.downloadUrl!!) },
                     onLongClick = {
@@ -692,11 +686,10 @@ fun FeedDetailsScreen(feedId: Long = 0L, modeName: String = FeedScreenMode.List.
                         selectModeCB = { vm.showHeader = !it },
                         preferSingleAction = screenMode == FeedScreenMode.History,
                         actionButtonType = if (screenMode == FeedScreenMode.List && actionButtonName != null) ButtonTypes.valueOf(actionButtonName) else null,
-                        actionButtonCB = { e, type ->
-                            Logd(TAG) { "actionButtonCB type: $type ${e.feed?.id} ${feed?.id}" }
-                            if (e.feed?.id == feed?.id) {
-                                if (type in streamActions + playActions + listOf(ButtonTypes.PLAY_LOCAL)) runOnIOScope { upsert(feed!!) { it.lastPlayed = nowInMillis() } }
-                                if (type in listOf(ButtonTypes.PLAY, ButtonTypes.PLAY_LOCAL, ButtonTypes.STREAM)) queueToVirtual(e, episodes, vm.listIdentity, feed!!.episodeSortOrder, true)
+                        preparePlayback = { item ->
+                            prepareListPlayback(episodes, item)
+                            feed?.takeIf { it.id == item.feedId }?.let { source ->
+                                upsert(source) { it.lastPlayed = nowInMillis() }
                             }
                         },
                     )

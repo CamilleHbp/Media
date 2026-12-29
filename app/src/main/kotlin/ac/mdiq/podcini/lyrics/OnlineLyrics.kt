@@ -23,7 +23,7 @@ import kotlin.coroutines.resumeWithException
 internal object OnlineLyrics {
     private val client = OkHttpClient.Builder().callTimeout(7, TimeUnit.SECONDS).build()
     private suspend fun get(url: HttpUrl): String = suspendCancellableCoroutine { cont ->
-        val call = client.newCall(Request.Builder().url(url).header("User-Agent", "Media (Android lyrics)").build())
+        val call = client.newCall(Request.Builder().url(url).header("User-Agent", "Sonobulle (Android lyrics)").build())
         cont.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = cont.resumeWithException(e)
@@ -42,9 +42,10 @@ internal object OnlineLyrics {
         })
     }
 
-    private suspend fun lrclib(query: Recording): List<Lyrics> {
+    private suspend fun lrclib(query: Recording, album: String? = null): List<Lyrics> {
         val url = "https://lrclib.net/api/search".toHttpUrl().newBuilder().addQueryParameter("track_name", query.title)
         if (query.artist.isNotBlank()) url.addQueryParameter("artist_name", query.artist)
+        if (album != null) url.addQueryParameter("album_name", album)
         val rows = JSONArray(get(url.build()).ifBlank { "[]" })
         return (0 until rows.length()).mapNotNull { lrclibRecord(rows.getJSONObject(it)) }
     }
@@ -110,7 +111,12 @@ internal object OnlineLyrics {
     }
 
     suspend fun search(query: Recording, progress: suspend (List<Lyrics>) -> Unit): Pair<List<Lyrics>, Boolean> =
-        searchSources(query, listOf(::lrclibExact, ::lrclib, ::kugou), ::ovh, progress)
+        searchSources(query, buildList {
+            add(::lrclibExact)
+            if (query.album.isNotBlank()) add { lrclib(it, it.album) }
+            add { lrclib(it) }
+            add(::kugou)
+        }, ::ovh, progress)
 }
 
 internal suspend fun searchSources(query: Recording, providers: List<suspend (Recording) -> List<Lyrics>>,

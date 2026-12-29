@@ -93,7 +93,7 @@ object AppDiagnostics {
     }
 
     private fun writeReport(output: java.io.OutputStream) {
-        output.write("Media ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE})\nAndroid ${android.os.Build.VERSION.RELEASE} / ${android.os.Build.MODEL}\n".toByteArray())
+        output.write("Sonobulle ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE})\nAndroid ${android.os.Build.VERSION.RELEASE} / ${android.os.Build.MODEL}\n".toByteArray())
         files.export(output)
         val crash = File(CrashReportWriter.crashLogFile.absPath)
         if (crash.isFile) {

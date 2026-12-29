@@ -10,7 +10,8 @@ val PlayQueue.displayName: String
 fun queueDisplayName(id: Long, name: String): String = when {
     id == 0L && name in listOf("Default", "Listen later") -> localizedString(R.string.playlist_listen_later)
     id == VIRTUAL_QUEUE_ID -> localizedString(R.string.listening_queue)
-    id == ac.mdiq.podcini.storage.database.FAVOURITES_PLAYLIST_ID -> localizedString(R.string.library_favourites)
+    id == ac.mdiq.podcini.storage.database.FAVOURITE_TRACKS_ID -> localizedString(R.string.music_favourite_tracks)
+    id == ac.mdiq.podcini.storage.database.FAVOURITE_PODCASTS_ID -> localizedString(R.string.podcast_favourites_playlist)
     id in 1L..4L && name == "Queue $id" -> localizedString(R.string.ui_numbered_queue, id)
     else -> name
 }

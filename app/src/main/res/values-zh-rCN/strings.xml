@@ -45,7 +45,7 @@
     <string name="language_not_supported_by_tts">TTS 不支持该语言</string>
     <string name="tts_init_failed">TTS init 失败</string>
     <string name="episode_has_no_content">剧集没有内容</string>
-    <string name="unrestricted_background_permission_text">为了成功地在后台播放一系列剧集，Podcini需要无限制背景活动的权限。 请注意某些品牌，为此设置了自定义的设置，请确保相应设置它们。</string>
+    <string name="unrestricted_background_permission_text">为了成功地在后台播放一系列剧集，Sonobulle需要无限制背景活动的权限。 请注意某些品牌，为此设置了自定义的设置，请确保相应设置它们。</string>
     <string name="notification_check_permission">检查权限</string>
     <string name="notification_permission_text">从 Android 13开始，普通刷新和播放需要顶级通知。您可以随意显示子餐饮业通知。</string>
     <!-- Download Statistics fragment -->
@@ -251,7 +251,7 @@
     <string name="ignored">忽略</string>
     <string name="stop">停止</string>
     <string name="visit_website_label">访问网站</string>
-    <string name="delete_local_feed_warning_body">警告: 您正在删除本地剧集。它将从您的设备存储设备中删除媒体文件。它不能再次通过 Podcini下载。是否继续？</string>
+    <string name="delete_local_feed_warning_body">警告: 您正在删除本地剧集。它将从您的设备存储设备中删除媒体文件。它不能再次通过 Sonobulle下载。是否继续？</string>
     <string name="delete_repeat_warning_msg">您真的想要删除设置为重复的剧集吗？</string>
     <string name="share_existing">已存在</string>
     <!-- Download messages and labels -->
@@ -297,10 +297,10 @@
     <string name="download_type_feed">订阅源</string>
     <string name="download_type_media">媒体文件</string>
     <string name="null_value_podcast_error">没有提供可以显示的播客。</string>
-    <string name="no_feed_url_podcast_found_by_search">建议播客没有RSS链接，Podcini发现一个播客可以匹配</string>
+    <string name="no_feed_url_podcast_found_by_search">建议播客没有RSS链接，Sonobulle发现一个播客可以匹配</string>
     <string name="choose_tts_source">选择语音的文本源</string>
     <string name="confirm_mobile_download_dialog_title">确认移动下载</string>
-    <string name="confirm_mobile_download_dialog_message">在设置中禁用通过移动数据连接下载。Podcini稍后可以在 Wi-Fi 可用时自动下载剧集。</string>
+    <string name="confirm_mobile_download_dialog_message">在设置中禁用通过移动数据连接下载。Sonobulle稍后可以在 Wi-Fi 可用时自动下载剧集。</string>
     <string name="confirm_mobile_download_dialog_message_vpn">您的 VPN 应用程序假定是一个移动网络 (计量连接) 。在设置中禁用了通过移动数据连接下载。 如果你想要解决这个问题，请联系你的 VPN 应用程序的创建者。</string>
     <string name="confirm_mobile_download_dialog_download_later">稍后下载</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">仍然下载</string>
@@ -308,7 +308,7 @@
     <string name="confirm_mobile_streaming_button_always">总是显示</string>
     <string name="confirm_mobile_streaming_button_once">一次</string>
     <!-- Mediaplayer messages -->
-    <string name="unknown_media_key">Podcini - 未知媒体键值: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - 未知媒体键值: %1$d</string>
     <string name="error_file_not_found">找不到文件</string>
     <!-- Queue operations -->
     <string name="lock_queue">锁定队列</string>
@@ -364,7 +364,7 @@
     <string name="project_pref">项目</string>
     <string name="synchronization_pref">同步</string>
     <string name="pref_backup_on_google_title">OPML自动备份</string>
-    <string name="pref_backup_on_google_sum">自动备份 OPML 文件到 Google。启用后，在 Podcini 卸载并重新安装后，可以恢复订阅。切换此设置将重启 Podcini。</string>
+    <string name="pref_backup_on_google_sum">自动备份 OPML 文件到 Google。启用后，在 Sonobulle 卸载并重新安装后，可以恢复订阅。切换此设置将重启 Sonobulle。</string>
     <string name="automation">自动化</string>
     <string name="import_export_pref">导入/导出</string>
     <string name="pref_auto_backup_title">自动备份</string>
@@ -402,7 +402,7 @@
     <string name="auto_delete">自动删除</string>
     <string name="pref_auto_local_delete_title">自动从本地文件夹删除</string>
     <string name="pref_auto_local_delete_sum">自动删除功能中包含本地文件夹</string>
-    <string name="pref_auto_local_delete_dialog_body">请注意，对于本地文件夹，这将会从Podcini中删除剧集，并从您的设备存储设备中删除媒体文件。 无法通过 Podcini下载它们。是否启用自动删除\？</string>
+    <string name="pref_auto_local_delete_dialog_body">请注意，对于本地文件夹，这将会从Sonobulle中删除剧集，并从您的设备存储设备中删除媒体文件。 无法通过 Sonobulle下载它们。是否启用自动删除\？</string>
     <string name="pref_mark_played_removes_from_queue_title">标记播放中的从队列中移除</string>
     <string name="pref_mark_played_removes_from_queue_sum">当剧集被标记为播放时从所有队列中移除 </string>
     <string name="pref_skip_keeps_episodes_sum">跳过剧集时保留剧集</string>
@@ -414,7 +414,7 @@
     <string name="network_storage_pref">网络与存储</string>
     <string name="downloads_pref_sum">更新间隔，移动数据，自动下载，自动删除</string>
     <string name="identifier">标识符</string>
-    <string name="network_identifier_sum">当在其他设备上向Podcini发送数据时，一个唯一的标识符是有用的。</string>
+    <string name="network_identifier_sum">当在其他设备上向Sonobulle发送数据时，一个唯一的标识符是有用的。</string>
     <string name="feed_refresh_title">刷新播客</string>
     <string name="feed_refresh_sum">指定一个间隔(分钟, 0 表示不会显示) 在 Podcini 自动查找新剧集。</string>
     <string name="feed_next_refresh_time">下次刷新时间：</string>
@@ -535,7 +535,7 @@
     <string name="pref_select_properties">选择属性</string>
     <string name="pref_import_media_files_later">媒体文件只能在导入数据库后导入。</string>
     <string name="pref_default_page">默认页面</string>
-    <string name="pref_default_page_sum">启动 Podcini 时打开屏幕</string>
+    <string name="pref_default_page_sum">启动 Sonobulle 时打开屏幕</string>
     <string name="pref_back_button_opens_drawer">返回键打开抽屉栏</string>
     <string name="pref_back_button_opens_drawer_summary">按下默认页面上的后退按钮打开导航栏</string>
     <string name="pref_dont_ask_restricted">不再询问受限背景</string>
@@ -547,12 +547,12 @@
     <string name="pref_contribute">贡献</string>
     <!-- About screen -->
     <string name="about_pref">关于</string>
-    <string name="podcini_version">Podcini版本</string>
+    <string name="podcini_version">Sonobulle版本</string>
     <string name="online_help">在线主页</string>
     <string name="online_help_sum">在线获取更多信息</string>
     <string name="privacy_policy">隐私政策</string>
     <string name="licenses">许可协议</string>
-    <string name="licenses_summary">Podcini使用其他优秀软件</string>
+    <string name="licenses_summary">Sonobulle使用其他优秀软件</string>
     <string name="email_sum">直接向开发者报告问题或提出建议。</string>
     <!-- Search -->
     <string name="search_label">搜索</string>
@@ -583,8 +583,8 @@
     <string name="opml_reader_error">读取文件时发生错误。请确保您实际选择了 OPML 文件和该文件有效。</string>
     <string name="progress_export_label">剧集进度导出</string>
     <string name="progress_import_label">剧集进度导入</string>
-    <string name="progress_export_summary">将 Podcini 剧集历史传输到不同的 Podcini安装。请注意，如果您可以转移DB ，这是不必要的。</string>
-    <string name="progress_import_summary">从另一个安装的 Podcini导入Podcini事件历史。请注意，如果您已经导入DB ，这是不必要的。 </string>
+    <string name="progress_export_summary">将 Sonobulle 剧集历史传输到不同的 Sonobulle安装。请注意，如果您可以转移DB ，这是不必要的。</string>
+    <string name="progress_import_summary">从另一个安装的 Sonobulle导入Sonobulle事件历史。请注意，如果您已经导入DB ，这是不必要的。 </string>
     <string name="progress_import_warning">导入剧集进度将取代您当前播放的全部历史记录。 您应该将当前进度导出为备份。您想要替换\？如果是，请在下一个屏幕中选择所需。 儿子文件。该进程可能需要几分钟的时间，取决于大小。完成后，将显示一个成功或失败的弹出窗口。</string>
     <string name="opml_export_label">OPML 导出</string>
     <string name="html_export_label">HTML 导出</string>
@@ -604,7 +604,7 @@
     <string name="import_export_error_label">导入/导出错误</string>
     <string name="export_success_title">导出成功</string>
     <string name="successful_import_label">导入成功</string>
-    <string name="import_ok">请按“确定”以重启 Podcini</string>
+    <string name="import_ok">请按“确定”以重启 Sonobulle</string>
     <string name="favorites_export_label">收藏夹导出</string>
     <string name="favorites_export_summary">导出保存的收藏夹到文件</string>
     <string name="restore_subscriptions_label">还原订阅</string>
@@ -648,7 +648,7 @@
     <string name="proceed_to_login_butLabel">继续登录</string>
     <string name="wifisync_explanation_message">这将在两个对等设备之间执行WiFi同步。设备应该作为主机或客人，但不相同。 以主机身份行事的设备将显示其IP地址。确保在访客设备上复制该地址。 端口号可以根据需要更改，但两个设备都应该使用相同的端口号。 确认后无法取消。确认后，在任一设备上等待响应的最长时间为2分钟。</string>
     <string name="wifisync_progress_message">与对等点通信</string>
-    <string name="synchronization_nextcloud_authenticate_browser">使用打开的网页浏览器授予访问权限，然后返回Podcini。</string>
+    <string name="synchronization_nextcloud_authenticate_browser">使用打开的网页浏览器授予访问权限，然后返回Sonobulle。</string>
     <string name="connect_to_peer">连接到节点</string>
     <string name="host_or_guest">首先使自己成为主机或来宾。</string>
     <string name="gpodnetauth_login_butLabel">登录</string>
@@ -741,7 +741,7 @@
     <string name="local_folder">本地文件夹</string>
     <string name="reconnect_local_folder">重新连接本地文件夹</string>
     <string name="reconnect_local_folder_warning">在权限被拒绝的情况下，您可以使用它来重新连接到完全相同的文件夹。请不要选择其他文件夹。</string>
-    <string name="local_feed_description">这个虚拟播客是通过添加文件夹到 Podcini创建的。</string>
+    <string name="local_feed_description">这个虚拟播客是通过添加文件夹到 Sonobulle创建的。</string>
     <string name="unable_to_start_system_file_manager">无法启动系统文件管理器</string>
     <string name="downloaded_label">已下载</string>
     <string name="auto_downloadable_label">自动下载</string>

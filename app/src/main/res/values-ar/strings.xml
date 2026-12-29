@@ -37,7 +37,7 @@
     <string name="language_not_supported_by_tts">اللغة غير مدعومة من قبل TTS</string>
     <string name="tts_init_failed">فشل إدخال TTS</string>
     <string name="episode_has_no_content">الحلقة ليس لها محتوى</string>
-    <string name="unrestricted_background_permission_text">من أجل تشغيل قائمة الحلقات بنجاح في الخلفية، يحتاج Podcini إلى إذن لنشاط غير مقيد. ملاحظة على بعض العلامات التجارية، هناك إعدادات معتدلة لهذا، يرجى التأكد من تعيينها وفقا لذلك.</string>
+    <string name="unrestricted_background_permission_text">من أجل تشغيل قائمة الحلقات بنجاح في الخلفية، يحتاج Sonobulle إلى إذن لنشاط غير مقيد. ملاحظة على بعض العلامات التجارية، هناك إعدادات معتدلة لهذا، يرجى التأكد من تعيينها وفقا لذلك.</string>
     <string name="notification_permission_text">منذ Android 13، هناك حاجة إلى إشعار المستوى الأعلى للتحديث والتشغيل
         العادي. يمكنك عدم السماح بإشعارات الفئات الفرعية حسب رغبتك.
     </string>
@@ -190,7 +190,7 @@
     <string name="forever">إلى الأبد</string>
     <string name="ignored">تجاهل</string>
     <string name="visit_website_label">زيارة الموقع</string>
-    <string name="delete_local_feed_warning_body">تحذير: أنت تقوم بحذف الحلقات المحلية. سيتم حذف ملفات الوسائط من وحدة تخزين جهازك. لا يمكن تنزيلها مرة أخرى من خلال Podcini. هل تريد المتابعة؟</string>
+    <string name="delete_local_feed_warning_body">تحذير: أنت تقوم بحذف الحلقات المحلية. سيتم حذف ملفات الوسائط من وحدة تخزين جهازك. لا يمكن تنزيلها مرة أخرى من خلال Sonobulle. هل تريد المتابعة؟</string>
     <string name="share_existing">موجود</string>
     <!-- Download messages and labels -->
     <string name="download_successful">نجحت العملية</string>
@@ -237,9 +237,9 @@
     <string name="download_type_feed">قناة</string>
     <string name="download_type_media">ملف وسائط</string>
     <string name="null_value_podcast_error">لم نُعطى بودكاست يمكن عرضه.</string>
-    <string name="no_feed_url_podcast_found_by_search">لم يتم العثور على رابط RSS للبودكاست المقترح، لقد عثر Podcini على بودكاست أخر قد يطابقه</string>
+    <string name="no_feed_url_podcast_found_by_search">لم يتم العثور على رابط RSS للبودكاست المقترح، لقد عثر Sonobulle على بودكاست أخر قد يطابقه</string>
     <string name="confirm_mobile_download_dialog_title">أكد رغبة التنزيل باستخدام بيانات الجوال</string>
-    <string name="confirm_mobile_download_dialog_message">تم تعطيل ميزة التنزيل باستخدام بيانات الجوال من داخل الإعدادات. يمكن لـ Podcini أن يقوم بتنزيل الحلقة تلقائيا عند توفر شبكة واي-فاي.</string>
+    <string name="confirm_mobile_download_dialog_message">تم تعطيل ميزة التنزيل باستخدام بيانات الجوال من داخل الإعدادات. يمكن لـ Sonobulle أن يقوم بتنزيل الحلقة تلقائيا عند توفر شبكة واي-فاي.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">يتظاهر تطبيق VPN الخاص بك بأنه شبكة جوال (اتصال قياسي). التنزيل عبر اتصال بيانات الجوال معطل في الإعدادات. إذا كنت تريد إصلاح هذه المشكلة، فاتصل بمنشئي تطبيق VPN الخاص بك.</string>
     <string name="confirm_mobile_download_dialog_download_later">التنزيل لاحقا</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">التنزيل على أي حال</string>
@@ -248,7 +248,7 @@
     <string name="confirm_mobile_streaming_button_once">مرة</string>
     <!-- Mediaplayer messages -->
 
-    <string name="unknown_media_key">Podcini - مفتاح وسائط غير معروف: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - مفتاح وسائط غير معروف: %1$d</string>
     <string name="error_file_not_found">ملف غير موجود</string>
     <!-- Queue operations -->
     <string name="lock_queue">قفل لائحة الإستماع</string>
@@ -290,7 +290,7 @@
     <string name="project_pref">المشروع</string>
     <string name="synchronization_pref">مزامنة</string>
     <string name="pref_backup_on_google_title">النسخ الاحتياطي التلقائي لـ OPML</string>
-    <string name="pref_backup_on_google_sum">النسخ الاحتياطي التلقائي لملفات OPML إلى جوجل. بمجرد التمكين، بعد إلغاء تثبيت Podcini وإعادة تثبيته، يمكن استعادة الاشتراكات. تبديل هذا الإعداد سيعيد تشغيل Podcini.</string>
+    <string name="pref_backup_on_google_sum">النسخ الاحتياطي التلقائي لملفات OPML إلى جوجل. بمجرد التمكين، بعد إلغاء تثبيت Sonobulle وإعادة تثبيته، يمكن استعادة الاشتراكات. تبديل هذا الإعداد سيعيد تشغيل Sonobulle.</string>
 
     <string name="import_export_pref">استيراد/تصدير</string>
     <string name="pref_auto_backup_title">النسخ الاحتياطي التلقائي</string>
@@ -327,7 +327,7 @@
     <string name="auto_delete">مسح تلقائي</string>
     <string name="pref_auto_local_delete_title">حذف تلقائي من المجلدات المحلية</string>
     <string name="pref_auto_local_delete_sum">تضمين المجلدات المحلية في وظيفة الحذف التلقائي</string>
-    <string name="pref_auto_local_delete_dialog_body">لاحظ أنه للمجلدات المحلية سيؤدي هذا إلى إزالة الحلقات من Podcini وحذف ملفات الوسائط الخاصة بها من وحدة تخزين جهازك. لا يمكن تنزيلها مرة أخرى من خلال Podcini. تمكين الحذف التلقائي\؟</string>
+    <string name="pref_auto_local_delete_dialog_body">لاحظ أنه للمجلدات المحلية سيؤدي هذا إلى إزالة الحلقات من Sonobulle وحذف ملفات الوسائط الخاصة بها من وحدة تخزين جهازك. لا يمكن تنزيلها مرة أخرى من خلال Sonobulle. تمكين الحذف التلقائي\؟</string>
     <string name="pref_mark_played_removes_from_queue_title">وضع علامة إزالة من قائمة الانتظار</string>
     <string name="pref_mark_played_removes_from_queue_sum">إزالة الحلقات من جميع قوائم الانتظار عندما تكون علامات الحلقات كما تم تشغيلها </string>
     <string name="pref_skip_keeps_episodes_sum">ابقي الحلقات التي يتم تخطيها</string>
@@ -438,7 +438,7 @@
     <string name="pref_select_properties">حدد الخصائص</string>
     <string name="pref_import_media_files_later">يمكن استيراد ملفات الوسائط فقط بعد استيراد قاعدة البيانات.</string>
     <string name="pref_default_page">الصفحة الافتراضية</string>
-    <string name="pref_default_page_sum">الشاشة التي تفتح عند بدء Podcini</string>
+    <string name="pref_default_page_sum">الشاشة التي تفتح عند بدء Sonobulle</string>
     <string name="pref_back_button_opens_drawer">يقوم زر الرجوع بفتح الدرج</string>
     <string name="pref_back_button_opens_drawer_summary">يقوم الضغط على زر الرجوع في الصفحة الافتراضية في فتح الدرج</string>
 
@@ -447,12 +447,12 @@
     <string name="pref_contribute">ساهم</string>
     <!-- About screen -->
     <string name="about_pref">حول</string>
-    <string name="podcini_version">اصدار Podcini</string>
+    <string name="podcini_version">اصدار Sonobulle</string>
     <string name="online_help">الصفحة الرئيسية عبر الإنترنت</string>
     <string name="online_help_sum">احصل على المزيد من المعلومات عبر الإنترنت</string>
     <string name="privacy_policy">سياسة الخصوصية</string>
     <string name="licenses">رخص البرمجيات</string>
-    <string name="licenses_summary">يعتمد Podcini على برامج عظيمة أخرى</string>
+    <string name="licenses_summary">يعتمد Sonobulle على برامج عظيمة أخرى</string>
     <string name="email_sum">الإبلاغ عن المشكلات أو تقديم الاقتراحات مباشرة إلى المطور.</string>
     <!-- Search -->
     <string name="search_label">البحث</string>
@@ -481,8 +481,8 @@
     <string name="opml_reader_error">حدث خطأ أثناء قراءة مستند OPML:</string>
     <string name="progress_export_label">تصدير الحلقات</string>
     <string name="progress_import_label">استيراد التقدم في الحلقات</string>
-    <string name="progress_export_summary">نقل تاريخ الحلقات من Podcini إلى تثبيت مختلف من Podcini. لاحظ أن هذا غير ضروري إذا كنت تستطيع نقل DB.</string>
-    <string name="progress_import_summary">استيراد تاريخ الحلقات Podcini من تثبيت آخر من Podcini. لاحظ أن هذا غير ضروري إذا كنت قد قمت بالفعل باستيراد DB. </string>
+    <string name="progress_export_summary">نقل تاريخ الحلقات من Sonobulle إلى تثبيت مختلف من Sonobulle. لاحظ أن هذا غير ضروري إذا كنت تستطيع نقل DB.</string>
+    <string name="progress_import_summary">استيراد تاريخ الحلقات Sonobulle من تثبيت آخر من Sonobulle. لاحظ أن هذا غير ضروري إذا كنت قد قمت بالفعل باستيراد DB. </string>
     <string name="progress_import_warning">استيراد تقدم الحلقات سيحل محل كل سجل التشغيل الحالي. يجب عليك تصدير تقدمك الحالي كنسخة احتياطية. هل تريد استبدال\؟ إذا كان نعم، في الشاشة التالية، اختر المطلوب. ملف الابن. يمكن أن تستغرق العملية بضع دقائق تبعاً للحجم. بمجرد اكتمالها، سيتم عرض نوافذ منبثقة من النجاح أو الفشل.</string>
     <string name="opml_export_label">تصدير بصيغة OPML</string>
     <string name="html_export_label">تصدير بصيغة HTML</string>
@@ -502,7 +502,7 @@
     <string name="import_export_error_label">حدث خطأ أثناء التصدير</string>
     <string name="export_success_title">تم التصدير بنجاح</string>
     <string name="successful_import_label">استيراد ناجح</string>
-    <string name="import_ok">الرجاء الضغط على \"حسناً\" لإعادة تشغيل Podcini</string>
+    <string name="import_ok">الرجاء الضغط على \"حسناً\" لإعادة تشغيل Sonobulle</string>
     <string name="favorites_export_label">تصدير الحلقات المفضلة</string>
     <string name="favorites_export_summary">تصدير الحلقات المفضلة لملف</string>
     <string name="restore_subscriptions_label">استعادة الاشتراكات</string>
@@ -533,7 +533,7 @@
     <string name="proceed_to_login_butLabel">الشروع إلى تسجيل الدخول</string>
     <string name="wifisync_explanation_message">يعمل هذا على مزامنة Wi-Fi بين جهازي النظراء. يجب أن تعمل الأجهزة إما كمضيف أو كضيف ولكن ليس كنفس. الجهاز الذي يعمل كمضيف سيعرض عنوان IP الخاص به. تأكد من نسخ ذلك العنوان على جهاز الضيف. يمكن تغيير رقم المنفذ حسب الحاجة، ولكن كلا الجهازين يجب أن يستخدما نفس رقم المنفذ . بمجرد تأكيده لا يمكن إلغاؤه. بعد التأكيد، الحد الأقصى للوقت للانتظار للرد على أي من الجهازين هو دقيقتان.</string>
     <string name="wifisync_progress_message">التواصل مع الأقران</string>
-    <string name="synchronization_nextcloud_authenticate_browser">أمنح الوصول باستخدام المتصفح الذي تم فتحه ثم أرجع إلى Podcini. </string>
+    <string name="synchronization_nextcloud_authenticate_browser">أمنح الوصول باستخدام المتصفح الذي تم فتحه ثم أرجع إلى Sonobulle. </string>
     <string name="connect_to_peer">الاتصال بالأنداد</string>
     <string name="host_or_guest">اجعل نفسك مضيفا أو ضيفا أولا</string>
     <string name="gpodnetauth_login_butLabel">تسجيل الدخول</string>
@@ -603,7 +603,7 @@
     <string name="local_folder">مجلد محلي</string>
     <string name="reconnect_local_folder">إعادة توصيل المجلد المحلي</string>
     <string name="reconnect_local_folder_warning">في حالة رفض الإذن ، يمكنك استخدام هذا لإعادة الاتصال بالمجلد نفسه. لا تقم بتحديد مجلد آخر.</string>
-    <string name="local_feed_description">هذا البودكاست الإفتراضي تم خلقه بإضافة مجلد محلي إلى Podcini</string>
+    <string name="local_feed_description">هذا البودكاست الإفتراضي تم خلقه بإضافة مجلد محلي إلى Sonobulle</string>
     <string name="unable_to_start_system_file_manager">غير قادر على تشغيل مدير ملفات النظام</string>
     <string name="downloaded_label">تم التنزيل</string>
     <string name="auto_downloadable_label">التحميل التلقائي</string>

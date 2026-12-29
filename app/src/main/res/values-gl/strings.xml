@@ -142,7 +142,7 @@
     <string name="visit_website_label">Visitar sitio web</string>
 
 
-    <string name="delete_local_feed_warning_body">Ao eliminar quitas o episodio de Podcini e eliminas o ficheiro multimedia da almacenaxe do dispositivo. Non se poderá descargar outra vez usando Podcini.</string>
+    <string name="delete_local_feed_warning_body">Ao eliminar quitas o episodio de Sonobulle e eliminas o ficheiro multimedia da almacenaxe do dispositivo. Non se poderá descargar outra vez usando Sonobulle.</string>
   <!--Download messages and labels-->
   <string name="download_successful">exitoso</string>
   <string name="download_pending">Descarga pendente</string>
@@ -184,10 +184,10 @@
   <string name="download_type_feed">Fonte</string>
   <string name="download_type_media">Ficheiro de medios</string>
   <string name="null_value_podcast_error">Non se proporcionou ningún podcast que se poida mostrar.</string>
-  <string name="no_feed_url_podcast_found_by_search">O podcast suxerido non ten ligazón RSS, Podcini atopou un podcast que podería corresponder</string>
+  <string name="no_feed_url_podcast_found_by_search">O podcast suxerido non ten ligazón RSS, Sonobulle atopou un podcast que podería corresponder</string>
 
   <string name="confirm_mobile_download_dialog_title">Confirma a descarga con datos do móbil</string>
-  <string name="confirm_mobile_download_dialog_message">Desactivouse nos axustes a descarga usando datos do móbil. Podcini pode descargar máis tarde o episodio cando a Wi-Fi estea dispoñible.</string>
+  <string name="confirm_mobile_download_dialog_message">Desactivouse nos axustes a descarga usando datos do móbil. Sonobulle pode descargar máis tarde o episodio cando a Wi-Fi estea dispoñible.</string>
   <string name="confirm_mobile_download_dialog_message_vpn">A túa app VPN compórtase como unha rede móbil (conexión medida). As descargas sobre datos móbiles están desactivadas nos axustes. Se queres solucionar o problema contacta coas desenvolvedoras da app VPN.</string>
   <string name="confirm_mobile_download_dialog_download_later">Descargar máis tarde</string>
   <string name="confirm_mobile_download_dialog_allow_this_time">Descargar igualmente</string>
@@ -197,7 +197,7 @@
   <!--Mediaplayer messages-->
 
 
-    <string name="unknown_media_key">Podcini - chave de medios descoñecida: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - chave de medios descoñecida: %1$d</string>
   <string name="error_file_not_found">Non se atopa o ficheiro</string>
     <!--Queue operations-->
   <string name="lock_queue">Bloquear a cola</string>
@@ -266,7 +266,7 @@
   <string name="auto_delete">Eliminación automática</string>
   <string name="pref_auto_local_delete_title">Eliminación automática desde cartafoles locais</string>
   <string name="pref_auto_local_delete_sum">Incluír cartafoles locais na ferramenta Eliminación Automática</string>
-  <string name="pref_auto_local_delete_dialog_body">Ten en conta que respecto dos cartafoles locais eliminarás os episodios de Podcini e elimnarás os ficheiros multimedia da almacenaxe do dispositivo. Non poderás descargalos de novo usando Podcini. Activar eliminación automática?</string>
+  <string name="pref_auto_local_delete_dialog_body">Ten en conta que respecto dos cartafoles locais eliminarás os episodios de Sonobulle e elimnarás os ficheiros multimedia da almacenaxe do dispositivo. Non poderás descargalos de novo usando Sonobulle. Activar eliminación automática?</string>
 
 
   <string name="pref_skip_keeps_episodes_sum">Manter os episodios cando son omitidos</string>
@@ -359,7 +359,7 @@
   <string name="pref_skip_silence_title">Omitir silencio no audio</string>
   <string name="behavior">Comportamento</string>
   <string name="pref_default_page">Páxina por defecto</string>
-  <string name="pref_default_page_sum">Pantalla que se mostra cando inicias Podcini</string>
+  <string name="pref_default_page_sum">Pantalla que se mostra cando inicias Sonobulle</string>
   <string name="pref_back_button_opens_drawer">O botón Atrás abre o panel</string>
   <string name="pref_back_button_opens_drawer_summary">Ao premer o botón atrás na páxina por defecto abre o panel de navegación</string>
 
@@ -383,10 +383,10 @@
 
   <!--About screen-->
   <string name="about_pref">Sobre</string>
-  <string name="podcini_version">Versión Podcini</string>
+  <string name="podcini_version">Versión Sonobulle</string>
     <string name="privacy_policy">Política de privacidade</string>
   <string name="licenses">Licenzas</string>
-  <string name="licenses_summary">Podcini toma como fonte outro software</string>
+  <string name="licenses_summary">Sonobulle toma como fonte outro software</string>
   <!--Search-->
 
     <string name="search_label">Buscar</string>
@@ -413,7 +413,7 @@
     <string name="import_export_error_label">Fallo ao exportar</string>
   <string name="export_success_title">Exportado con éxito</string>
     <string name="successful_import_label">Importación correcta</string>
-  <string name="import_ok">Preme OK para reiniciar Podcini</string>
+  <string name="import_ok">Preme OK para reiniciar Sonobulle</string>
 
   <string name="favorites_export_label">Exportar favoritos</string>
   <string name="favorites_export_summary">Exportar os favoritos a un ficheiro</string>
@@ -436,7 +436,7 @@
   <string name="synchronization_host_explanation">Podes elexir o teu propio servidor co que sincronizar. Cando elixas o teu servidor de sincronización, escribe aquí o seu enderezo.</string>
   <string name="synchronization_host_label">Enderezo do servidor</string>
   <string name="proceed_to_login_butLabel">Acceder ao servidor</string>
-  <string name="synchronization_nextcloud_authenticate_browser">Conceder acceso usando o navegador web e volver a Podcini.</string>
+  <string name="synchronization_nextcloud_authenticate_browser">Conceder acceso usando o navegador web e volver a Sonobulle.</string>
   <string name="gpodnetauth_login_butLabel">Conexión</string>
     <string name="username_label">Nome de usuaria</string>
   <string name="password_label">Contrasinal</string>
@@ -495,7 +495,7 @@
     <string name="local_folder">Cartafol local</string>
   <string name="reconnect_local_folder">Reconectar cartafol local</string>
   <string name="reconnect_local_folder_warning">En caso de faltar permisos, podes usar esto para reconectar o exactamente o mesmo cartafol. Non elixas outro cartafol.</string>
-  <string name="local_feed_description">O podcast virtual foi creado ó engadir un cartafol a Podcini.</string>
+  <string name="local_feed_description">O podcast virtual foi creado ó engadir un cartafol a Sonobulle.</string>
   <string name="unable_to_start_system_file_manager">Non foi posible abrir o xestor de ficheiros</string>
 
 

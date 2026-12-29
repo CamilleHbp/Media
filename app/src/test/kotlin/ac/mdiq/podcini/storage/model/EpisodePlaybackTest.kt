@@ -82,11 +82,44 @@ class EpisodePlaybackTest {
         }
     }
 
+    @Test fun `music keeps only the current position and resets it at the end`() {
+        val track = Episode().apply {
+            contentKind = "music"
+            duration = 180_000
+            setPlayState(EpisodeState.UNPLAYED, setTime = 1_000)
+        }
+        track.recordPlaybackProgress(179_000, 97, now = 2_000)
+        assertEquals(179_000, track.position)
+        assertEquals(0, track.playedPosition)
+        assertEquals(0L, track.lastPlayedTime)
+        assertEquals(EpisodeState.UNPLAYED.code, track.playState)
+        track.recordPlaybackProgress(180_000, 97, ended = true, now = 3_000)
+        assertEquals(0, track.position)
+        assertEquals(0L, track.playbackCompletionTime)
+        assertEquals(EpisodeState.UNPLAYED.code, track.playState)
+    }
+
     @Test fun `repeat state is preserved when reaching completion`() {
         val episode = episode()
         episode.setPlayState(EpisodeState.FOREVER, setTime = 1_000)
         episode.recordPlaybackProgress(episode.duration, 97, ended = true, now = 2_000)
         assertEquals(EpisodeState.FOREVER.code, episode.playState)
         assertEquals(100, episode.playedPercentage)
+    }
+
+    @Test fun `time spent counts active segments across seeks and ignores wall clock jumps`() {
+        val item = episode().apply { startPosition = 0; startTime = 500 }
+        item.recordPlaybackProgress(10_000, 97, now = 1_000_000, elapsedMs = 5_000)
+        item.recordPlaybackProgress(12_000, 97, now = 300, elapsedMs = 6_000)
+        assertEquals(6_000L, item.timeSpent)
+        assertEquals(12_000, item.playedDuration)
+        item.startPosition = 600_000
+        item.timeSpentOnStart = item.timeSpent
+        item.playedDurationWhenStarted = item.playedDuration
+        item.recordPlaybackProgress(604_000, 97, now = 5_000_000, elapsedMs = 2_000)
+        assertEquals(8_000L, item.timeSpent)
+        assertEquals(16_000, item.playedDuration)
+        item.recordPlaybackProgress(604_000, 97, now = 5_050_000)
+        assertEquals(8_000L, item.timeSpent)
     }
 }

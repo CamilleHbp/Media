@@ -165,7 +165,7 @@ class MainActivity : BaseActivity() {
 //        if (savedInstanceState != null) hasInitialized.value = savedInstanceState.getBoolean(INIT_KEY, false)
 //        if (!hasInitialized.value) hasInitialized.value = true
 
-        title = "Podcini.MainActivity"
+        title = getString(R.string.app_name)
 
         setContent {
             val initialized by isInitialized.collectAsStateWithLifecycle()

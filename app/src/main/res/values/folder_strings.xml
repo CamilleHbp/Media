@@ -62,4 +62,7 @@
     <string name="folders_open_download">Open download folder</string>
     <string name="folders_open">Show in file manager</string>
     <string name="folders_no_browser">No file browser can open this folder.</string>
+    <string name="folder_playlist_add">Add folder as playlist</string>
+    <string name="folder_playlist_also">Also create a playlist</string>
+    <string name="folder_playlist_hint">The playlist includes media from this folder and its subfolders and updates after each library scan.</string>
 </resources>

@@ -38,7 +38,7 @@
     <string name="language_not_supported_by_tts">The language is not supported by TTS</string>
     <string name="tts_init_failed">TTS init failed</string>
     <string name="episode_has_no_content">Episode has not content</string>
-    <string name="unrestricted_background_permission_text">In order to successfully play a list of episodes in the background, Podcini needs Permission for Unrestricted Background Activity. Note on some brands, there are sustomized settings for this, please ensure to set them accordingly.</string>
+    <string name="unrestricted_background_permission_text">In order to successfully play a list of episodes in the background, Sonobulle needs Permission for Unrestricted Background Activity. Note on some brands, there are sustomized settings for this, please ensure to set them accordingly.</string>
     <string name="notification_permission_text">Since Android 13, top level notification is needed for normal refresh and playback. You may disallow notifications of sub-catergories at your wish.</string>
     <!-- Download Statistics fragment -->
     <string name="total_size_downloaded_podcasts">Celková veľkosť epizód na zariadení</string>
@@ -187,7 +187,7 @@
     <string name="forever">Forever</string>
     <string name="ignored">Ignored</string>
     <string name="visit_website_label">Navštíviť webovú stránku</string>
-    <string name="delete_local_feed_warning_body">Mazanie odstráni epizódu z Podcini a zmaže mediálny súbor z úložiska vášho zariadenia. Nedá sa znova stiahnuť cez Podcini.</string>
+    <string name="delete_local_feed_warning_body">Mazanie odstráni epizódu z Sonobulle a zmaže mediálny súbor z úložiska vášho zariadenia. Nedá sa znova stiahnuť cez Sonobulle.</string>
     <string name="share_existing">existing</string>
     <!-- Download messages and labels -->
     <string name="download_successful">dokončené</string>
@@ -232,9 +232,9 @@
     <string name="download_type_feed">Zdroj</string>
     <string name="download_type_media">Mediálny súbor</string>
     <string name="null_value_podcast_error">Nebol poskytnutý žiadny podcast, ktorý by mohol byť zobrazený.</string>
-    <string name="no_feed_url_podcast_found_by_search">Navrhovaný podcast nemal RSS link, Podcini našiel podcast, ktorý by sa mohol zhodovať. </string>
+    <string name="no_feed_url_podcast_found_by_search">Navrhovaný podcast nemal RSS link, Sonobulle našiel podcast, ktorý by sa mohol zhodovať. </string>
     <string name="confirm_mobile_download_dialog_title">Potvrďte sťahovanie cez mobilné dáta</string>
-    <string name="confirm_mobile_download_dialog_message">Sťahovanie cez mobilné dáta je zakázané v nastaveniach. Podcini môže  automaticky stiahnuť epizódu neskôr, keď bude k dispozícii Wi-Fi.</string>
+    <string name="confirm_mobile_download_dialog_message">Sťahovanie cez mobilné dáta je zakázané v nastaveniach. Sonobulle môže  automaticky stiahnuť epizódu neskôr, keď bude k dispozícii Wi-Fi.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">Vaša VPN aplikácia predstiera, že je mobilná sieť (merané pripojenie). Sťahovanie cez mobilné dátové pripojenie je v nastaveniach zakázané. Ak chcete, aby bol tento problém vyriešený, kontaktujte tvorcov vašej VPN aplikácie.</string>
     <string name="confirm_mobile_download_dialog_download_later">Stiahnuť neskôr</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">Napriek tomu stiahnuť</string>
@@ -243,7 +243,7 @@
     <string name="confirm_mobile_streaming_button_once">Teraz</string>
     <!-- Mediaplayer messages -->
 
-    <string name="unknown_media_key">Podcini - Neznámy kľúč médií: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - Neznámy kľúč médií: %1$d</string>
     <string name="error_file_not_found">Súbor nenájdený</string>
     <!-- Queue operations -->
     <string name="lock_queue">Zamknúť poradie</string>
@@ -285,7 +285,7 @@
     <string name="project_pref">Projekt</string>
     <string name="synchronization_pref">Synchronizácia</string>
     <string name="pref_backup_on_google_title">Auto backup of OPML</string>
-    <string name="pref_backup_on_google_sum">Auto backup OPML files to Google. Once enabled, after Podcini is uninstalled and re-installed, the subscriptions can be restored. Toggle this setting will restart Podcini.</string>
+    <string name="pref_backup_on_google_sum">Auto backup OPML files to Google. Once enabled, after Sonobulle is uninstalled and re-installed, the subscriptions can be restored. Toggle this setting will restart Sonobulle.</string>
 
     <string name="import_export_pref">Import/Export</string>
     <string name="pref_auto_backup_title">Auto backup</string>
@@ -322,7 +322,7 @@
     <string name="auto_delete">Automatické mazanie</string>
     <string name="pref_auto_local_delete_title">Automatické mazanie z lokálnych priečinkov</string>
     <string name="pref_auto_local_delete_sum">Zahrnúť lokálne priečinky do funkcie Automatického mazania</string>
-    <string name="pref_auto_local_delete_dialog_body">Vezmite na vedomie, že toto pre lokálne priečinky odstráni epizódy z Podcini a zmaže ich mediálne súbory z úložiska vášho zariadenia. Nedajú sa znova stiahnuť cez Podcini. Povoliť automatické mazanie\?</string>
+    <string name="pref_auto_local_delete_dialog_body">Vezmite na vedomie, že toto pre lokálne priečinky odstráni epizódy z Sonobulle a zmaže ich mediálne súbory z úložiska vášho zariadenia. Nedajú sa znova stiahnuť cez Sonobulle. Povoliť automatické mazanie\?</string>
     <string name="pref_mark_played_removes_from_queue_title">Mark played removes from queue</string>
     <string name="pref_mark_played_removes_from_queue_sum">Removes the episodes from all queues when they are mark episodes as played </string>
     <string name="pref_skip_keeps_episodes_sum">Neodstraňovať epizódy pri ich preskočení</string>
@@ -433,7 +433,7 @@
     <string name="pref_select_properties">Select properties</string>
     <string name="pref_import_media_files_later">Media files can only be imported after importing the database.</string>
     <string name="pref_default_page">Predvolená strana</string>
-    <string name="pref_default_page_sum">Obrazovka, ktorá sa otvorí pri spúšťaní Podcini</string>
+    <string name="pref_default_page_sum">Obrazovka, ktorá sa otvorí pri spúšťaní Sonobulle</string>
     <string name="pref_back_button_opens_drawer">Tlačidlo späť otvára navigačný panel</string>
     <string name="pref_back_button_opens_drawer_summary">Stlačením tlačidla späť na predvolenej stránke sa otvorí navigačný panel</string>
 
@@ -442,12 +442,12 @@
     <string name="pref_contribute">Pomôžte</string>
     <!-- About screen -->
     <string name="about_pref">O aplikácii</string>
-    <string name="podcini_version">Verzia Podcini</string>
+    <string name="podcini_version">Verzia Sonobulle</string>
     <string name="online_help">Online home page</string>
     <string name="online_help_sum">Get more info online</string>
     <string name="privacy_policy">Zásady ochrany osobných údajov</string>
     <string name="licenses">Licencie</string>
-    <string name="licenses_summary">Podcini používa ďalší skvelý softvér</string>
+    <string name="licenses_summary">Sonobulle používa ďalší skvelý softvér</string>
     <string name="email_sum">Report issues or make suggestions directly to the developer.</string>
     <!-- Search -->
     <string name="search_label">Hľadať</string>
@@ -476,8 +476,8 @@
     <string name="opml_reader_error">Pri načítaní súboru OPML sa vyskytla chyba:</string>
     <string name="progress_export_label">Episodes progress export</string>
     <string name="progress_import_label">Episodes progress import</string>
-    <string name="progress_export_summary">Transfer Podcini episodes history to a different install of Podcini. Note this is not necessary if you can transfer the DB.</string>
-    <string name="progress_import_summary">Import Podcini episodes history from another install of Podcini. Note this is not necessary if you already imported the DB. </string>
+    <string name="progress_export_summary">Transfer Sonobulle episodes history to a different install of Sonobulle. Note this is not necessary if you can transfer the DB.</string>
+    <string name="progress_import_summary">Import Sonobulle episodes history from another install of Sonobulle. Note this is not necessary if you already imported the DB. </string>
     <string name="progress_import_warning">Importing episodes progress will replace all of your current playing history. You should export your current progress as a backup. Do you want to replace\? If yes, in the next screen, choose the desired .json file. The process can take a couple minutes depending on size. Once completed, a popup of either success or failure will be shown.</string>
     <string name="opml_export_label">Exportovať ako OPML</string>
     <string name="html_export_label">Exportovať ako HTML</string>
@@ -497,7 +497,7 @@
     <string name="import_export_error_label">Chyba exportu</string>
     <string name="export_success_title">Export bol úspešný</string>
     <string name="successful_import_label">Import úspešný</string>
-    <string name="import_ok">Reštartujte Podcini stlačením tlačidla OK</string>
+    <string name="import_ok">Reštartujte Sonobulle stlačením tlačidla OK</string>
     <string name="favorites_export_label">Export obľúbených položiek</string>
     <string name="favorites_export_summary">Exportovať uložené obľúbené položky do súboru</string>
     <string name="restore_subscriptions_label">Restore subscriptions</string>
@@ -528,7 +528,7 @@
     <string name="proceed_to_login_butLabel">Pokračujte na prihlásenie</string>
     <string name="wifisync_explanation_message">This performs wifi sync between two peer devices. The devices should act as either Host or Guest but not the same. The device acting as Host would have its IP address shown. Ensure to copy that address on guest device. Port number can be changed as needed, but both device should use the same port number. Once confirmed it can not be cancelled.  After confirm, maximum time to wait for response on either device is 2 minutes.</string>
     <string name="wifisync_progress_message">Communicating with peer</string>
-    <string name="synchronization_nextcloud_authenticate_browser">Udeľte prístup použitím otvoreného webového prehliadača a vráťte sa späť k Podcini.</string>
+    <string name="synchronization_nextcloud_authenticate_browser">Udeľte prístup použitím otvoreného webového prehliadača a vráťte sa späť k Sonobulle.</string>
     <string name="connect_to_peer">Connect to peer</string>
     <string name="host_or_guest">Make yourself a Host or Guest first</string>
     <string name="gpodnetauth_login_butLabel">Prihlásiť sa</string>
@@ -597,7 +597,7 @@
     <string name="local_folder">Lokálny priečinok</string>
     <string name="reconnect_local_folder">Znova pripojiť lokálny priečinok</string>
     <string name="reconnect_local_folder_warning">V prípade zamietnutia povolenia môžete toto použiť na opätovné pripojenie k presne rovnakému priečinku. Nevyberajte iný priečinok.</string>
-    <string name="local_feed_description">Tento virtuálny podcast bol vytvorený pridaním priečinka do programu Podcini.</string>
+    <string name="local_feed_description">Tento virtuálny podcast bol vytvorený pridaním priečinka do programu Sonobulle.</string>
     <string name="unable_to_start_system_file_manager">Nie je možné spustiť systémového správcu súborov</string>
     <string name="downloaded_label">Stiahnuté</string>
     <string name="auto_downloadable_label">Auto downloadable</string>

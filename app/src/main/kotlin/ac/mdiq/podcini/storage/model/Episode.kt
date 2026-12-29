@@ -210,6 +210,7 @@ class Episode : RealmObject {
         }
 
     var fileUrl: String? = null
+    var localScanSignature: String = ""
 
     @Ignore
     var downloaded: Boolean
@@ -318,6 +319,7 @@ class Episode : RealmObject {
 
     fun imageLocation(forceFeed: Boolean = false): String? {
         return when {
+            !forceFeed && images.firstOrNull()?.purpose == "music-thumbnail" -> images.first().href
             forceFeed || feed?.useFeedImage() == true -> feed?.images?.firstOrNull()?.href
             else -> {
                 when {
@@ -490,7 +492,8 @@ class Episode : RealmObject {
      * This method should be called every time playback starts on this object.
      * Position held by this EpisodeMedia should be set accurately before a call to this method is made.
      */
-    fun setPlaybackStart() {
+    fun setPlaybackStart(trackHistory: Boolean = true) {
+        if (!trackHistory) return
         Logd(TAG) { "setPlaybackStart ${nowInMillis()} timeSpent: $timeSpent" }
         startPosition = max(position, 0)
         playedDurationWhenStarted = playedDuration
@@ -792,7 +795,7 @@ fun Episode.toDTO() = EpisodeDTO(
     description = this.description,
     link = this.link,
     pubDate = this.pubDate,
-    imageUrl = this.images.firstOrNull()?.href,
+    imageUrl = this.images.firstOrNull { it.purpose != "music-thumbnail" }?.href,
     duration = this.duration,
     position = this.position,
     playedPosition = this.playedPosition,
@@ -828,7 +831,7 @@ fun Episode.toBasicDTO() = EpisodeDTO(
     description = this.description,
     link = this.link,
     pubDate = this.pubDate,
-    imageUrl = this.images.firstOrNull()?.href,
+    imageUrl = this.images.firstOrNull { it.purpose != "music-thumbnail" }?.href,
     duration = this.duration,
     viewCount = this.viewCount,
 
@@ -910,7 +913,7 @@ fun Episode.toIPC(): EpisodeIPC {
     episode.link = this.link
     episode.downloadUrl = this.downloadUrl
     episode.description = this.description
-    episode.imageUrl = this.images.firstOrNull()?.href
+    episode.imageUrl = this.images.firstOrNull { it.purpose != "music-thumbnail" }?.href
     episode.pubDate = this.pubDate
     episode.size = this.size
     episode.pubDate = this.pubDate

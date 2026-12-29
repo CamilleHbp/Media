@@ -15,6 +15,7 @@ import java.util.*;
 public class FolderTestProvider extends DocumentsProvider {
     private boolean fail = false, readOnly = false;
     private volatile boolean loading, failOpen;
+    private final java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
     private volatile int readDelay = 0;
     private File root() { File f = new File(getContext().getFilesDir(), "folder-fixtures"); f.mkdirs(); return f; }
     private File file(String id) { return id.equals("root") ? root() : new File(root(), id.substring(5)); }
@@ -47,6 +48,7 @@ public class FolderTestProvider extends DocumentsProvider {
     }
     @Override public ParcelFileDescriptor openDocument(String id,String mode,CancellationSignal signal) throws FileNotFoundException {
         if (failOpen) throw new FileNotFoundException("Injected transient open failure");
+        if ("r".equals(mode)) reads.incrementAndGet();
         if (readDelay > 0) SystemClock.sleep(readDelay);
         return ParcelFileDescriptor.open(file(id), ParcelFileDescriptor.parseMode(mode));
     }
@@ -75,6 +77,16 @@ public class FolderTestProvider extends DocumentsProvider {
             try { getContext().grantUriPermission(arg, DocumentsContract.buildTreeDocumentUri(authority,"root/Music"), Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION); }
             finally { Binder.restoreCallingIdentity(token); }
             Bundle result=new Bundle(); result.putString("uri",uri.toString()); return result;
+        }
+        if (method.equals("readCount")) {
+            Bundle result = new Bundle();
+            result.putInt("count", reads.getAndSet(0));
+            return result;
+        }
+        if (method.equals("touchTrack")) {
+            File track = file("root/Music/Night/Track.wav");
+            if (!track.setLastModified(track.lastModified() + 10000)) throw new IllegalStateException("Cannot touch fixture");
+            return new Bundle();
         }
         if(method.equals("many")) {
             try {

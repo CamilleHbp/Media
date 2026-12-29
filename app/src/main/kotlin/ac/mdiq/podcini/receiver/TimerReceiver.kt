@@ -40,7 +40,7 @@ class TimerReceiver : BroadcastReceiver() {
                 Logd(TAG) { "onReceive: episode ${episode.title}" }
                 val repeat = if (msgs.size == 3) msgs[2].toBoolean() else false
 
-                withContext(Dispatchers.Main) { PlaybackStarter(episode).shouldStreamThisTime(null).setToRepeat(repeat).start(0) }
+                withContext(Dispatchers.Main) { PlaybackStarter(episode).setToRepeat(repeat).start(0) }
                 } finally { pending.finish() }
             }
         }

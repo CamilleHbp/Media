@@ -6,8 +6,7 @@ import ac.mdiq.podcini.storage.model.libraryTagKey
 
 internal fun tagQuery(path: String): String {
     val tag = TagPath.parse(path)
-    val fields = if (tag == null || tag.kind == TagKind.MOOD) listOf(path)
-        else listOf(tag.copy(kind = TagKind.CUSTOM).path, tag.copy(kind = TagKind.GENRE).path)
+    val fields = if (tag == null) listOf(path) else TagKind.entries.map { tag.copy(kind = it).path }
     return fields.joinToString(" OR ", "(", ")") { "ANY tags ==[c] ${filterQuote(it)}" }
 }
 

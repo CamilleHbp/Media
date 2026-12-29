@@ -38,7 +38,7 @@
     <string name="language_not_supported_by_tts">The language is not supported by TTS</string>
     <string name="tts_init_failed">TTS init failed</string>
     <string name="episode_has_no_content">Episode has not content</string>
-    <string name="unrestricted_background_permission_text">In order to successfully play a list of episodes in the background, Podcini needs Permission for Unrestricted Background Activity. Note on some brands, there are sustomized settings for this, please ensure to set them accordingly.</string>
+    <string name="unrestricted_background_permission_text">In order to successfully play a list of episodes in the background, Sonobulle needs Permission for Unrestricted Background Activity. Note on some brands, there are sustomized settings for this, please ensure to set them accordingly.</string>
     <string name="notification_permission_text">Since Android 13, top level notification is needed for normal refresh and playback. You may disallow notifications of sub-catergories at your wish.</string>
     <!-- Download Statistics fragment -->
     <string name="total_size_downloaded_podcasts">장치의 에피소드 전체 크기</string>
@@ -184,7 +184,7 @@
     <string name="forever">Forever</string>
     <string name="ignored">Ignored</string>
     <string name="visit_website_label">웹사이트 방문</string>
-    <string name="delete_local_feed_warning_body">Warning: you are deleting local episodes. It will delete the media files from your device storage. It cannot be downloaded again through Podcini. Continue?</string>
+    <string name="delete_local_feed_warning_body">Warning: you are deleting local episodes. It will delete the media files from your device storage. It cannot be downloaded again through Sonobulle. Continue?</string>
     <string name="share_existing">existing</string>
     <!-- Download messages and labels -->
     <string name="download_successful">성공</string>
@@ -279,7 +279,7 @@
     <string name="project_pref">프로젝트</string>
     <string name="synchronization_pref">동기화</string>
     <string name="pref_backup_on_google_title">Auto backup of OPML</string>
-    <string name="pref_backup_on_google_sum">Auto backup OPML files to Google. Once enabled, after Podcini is uninstalled and re-installed, the subscriptions can be restored. Toggle this setting will restart Podcini.</string>
+    <string name="pref_backup_on_google_sum">Auto backup OPML files to Google. Once enabled, after Sonobulle is uninstalled and re-installed, the subscriptions can be restored. Toggle this setting will restart Sonobulle.</string>
 
     <string name="import_export_pref">가져오기/내보내기</string>
     <string name="pref_auto_backup_title">Auto backup</string>
@@ -316,7 +316,7 @@
     <string name="auto_delete">자동 삭제</string>
     <string name="pref_auto_local_delete_title">Auto delete from local folders</string>
     <string name="pref_auto_local_delete_sum">Include local folders in Auto delete functionality</string>
-    <string name="pref_auto_local_delete_dialog_body">Note that for local folders this will remove episodes from Podcini and delete their media files from your device storage. They cannot be downloaded again through Podcini. Enable auto delete\?</string>
+    <string name="pref_auto_local_delete_dialog_body">Note that for local folders this will remove episodes from Sonobulle and delete their media files from your device storage. They cannot be downloaded again through Sonobulle. Enable auto delete\?</string>
     <string name="pref_mark_played_removes_from_queue_title">Mark played removes from queue</string>
     <string name="pref_mark_played_removes_from_queue_sum">Removes the episodes from all queues when they are mark episodes as played </string>
     <string name="pref_skip_keeps_episodes_sum">에피소드를 넘겼을 경우에도 유지</string>
@@ -427,7 +427,7 @@
     <string name="pref_select_properties">Select properties</string>
     <string name="pref_import_media_files_later">Media files can only be imported after importing the database.</string>
     <string name="pref_default_page">기본 페이지</string>
-    <string name="pref_default_page_sum">Screen that is opened when starting Podcini</string>
+    <string name="pref_default_page_sum">Screen that is opened when starting Sonobulle</string>
     <string name="pref_back_button_opens_drawer">뒤로 버튼을 누르면 드로어 열기</string>
     <string name="pref_back_button_opens_drawer_summary">기본 페이지에서 뒤로 버튼을 누르면 네비게이션 드로어를 엽니다</string>
 
@@ -470,8 +470,8 @@
     <string name="opml_reader_error">OPML 문서를 읽는데 오류가 발생했습니다:</string>
     <string name="progress_export_label">Episodes progress export</string>
     <string name="progress_import_label">Episodes progress import</string>
-    <string name="progress_export_summary">Transfer Podcini episodes history to a different install of Podcini. Note this is not necessary if you can transfer the DB.</string>
-    <string name="progress_import_summary">Import Podcini episodes history from another install of Podcini. Note this is not necessary if you already imported the DB. </string>
+    <string name="progress_export_summary">Transfer Sonobulle episodes history to a different install of Sonobulle. Note this is not necessary if you can transfer the DB.</string>
+    <string name="progress_import_summary">Import Sonobulle episodes history from another install of Sonobulle. Note this is not necessary if you already imported the DB. </string>
     <string name="progress_import_warning">Importing episodes progress will replace all of your current playing history. You should export your current progress as a backup. Do you want to replace\? If yes, in the next screen, choose the desired .json file. The process can take a couple minutes depending on size. Once completed, a popup of either success or failure will be shown.</string>
     <string name="opml_export_label">OPML 내보내기</string>
     <string name="html_export_label">HTML 내보내기</string>

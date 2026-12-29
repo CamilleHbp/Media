@@ -12,6 +12,8 @@ import ac.mdiq.podcini.playback.theatres
 import ac.mdiq.podcini.playback.PlaybackService.Companion.isCasting
 import ac.mdiq.podcini.playback.PlaybackService.Companion.isRunning
 import ac.mdiq.podcini.playback.PlaybackService.Companion.playbackService
+import ac.mdiq.podcini.storage.database.prepareListPlayback
+import ac.mdiq.podcini.storage.database.playlistItems
 import ac.mdiq.podcini.storage.database.episodeById
 import ac.mdiq.podcini.storage.database.fastForwardSecs
 import ac.mdiq.podcini.storage.database.realm
@@ -250,8 +252,8 @@ class PlayAction : ActionCallback {
             val playlist = realm.query(ac.mdiq.podcini.storage.model.PlayQueue::class, "id == $0", queueId).first().find()
             // A switch may await a listener's choice. Release the widget preferences transaction immediately.
             ac.mdiq.podcini.storage.database.runOnIOScope {
-                if (playlist != null && !playlist.isVirtual()) ac.mdiq.podcini.storage.database.replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(ac.mdiq.podcini.storage.database.playlistItems(playlist)), episode.id, playlist.name, playlist.id)
-                withContext(Dispatchers.Main) { PlaybackStarter(episode).setWidgetId(glanceId.toString()).setAudioOnly().shouldStreamThisTime(null).start() }
+                if (playlist != null && !playlist.isVirtual()) prepareListPlayback(playlistItems(playlist), episode, playlist = playlist)
+                withContext(Dispatchers.Main) { PlaybackStarter(episode).setWidgetId(glanceId.toString()).setAudioOnly().start() }
             }
         }
         PodciniWidget().update(context, glanceId)
@@ -274,7 +276,7 @@ class ToggleAction : ActionCallback {
             }
         } else {
             withContext(Dispatchers.Main) {
-                PlaybackStarter(episode).setWidgetId(glanceId.toString()).setAudioOnly().shouldStreamThisTime(null).start()
+                PlaybackStarter(episode).setWidgetId(glanceId.toString()).setAudioOnly().start()
             }
             PodciniWidget().update(context, glanceId)
         }

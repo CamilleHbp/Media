@@ -38,17 +38,17 @@ class TagPathTest {
         val written = FileTagValues.fromPaths(paths)
         assertEquals("1", written.convention)
         assertEquals(canonicalTags(paths), written.paths())
-        assertEquals(setOf("Tags/Rock", "Mood", "Tags/Activity", "Tags/Français", "Tags/AC\\/DC"), libraryTagChildren(written.paths(), "").toSet())
-        assertEquals(listOf("Tags/AC\\/DC", "Tags/Activity", "Tags/Français", "Tags/Rock"), libraryTagChildren(written.paths(), "Tags"))
+        assertEquals(setOf("Tags/Rock", "Tags/Calm", "Tags/Activity", "Tags/Français", "Tags/AC\\/DC"), libraryTagChildren(written.paths(), "").toSet())
+        assertEquals(listOf("Tags/AC\\/DC", "Tags/Activity", "Tags/Calm", "Tags/Français", "Tags/Rock"), libraryTagChildren(written.paths(), "Tags"))
     }
 
     @Test fun matchingFieldsShareOneBranchAndRetainTheirFileAssignments() {
         val original = listOf("Genre/Jazz", "Tags/jazz", "Genre/Jazz/Bebop", "Mood/Jazz")
-        assertEquals(listOf("Mood", "Tags/Jazz"), libraryTagChildren(original, ""))
+        assertEquals(listOf("Tags/Jazz"), libraryTagChildren(original, ""))
         assertEquals(listOf("Tags/Jazz/Bebop"), libraryTagChildren(original, "Genre/Jazz"))
         assertEquals(1, countLibraryTags(listOf(LibraryMedia(1, tags = original.toSet())))["tags/jazz"])
         assertEquals(canonicalTags(original), applyTagSelection(original, listOf("Tags/Jazz"), emptyList()))
-        assertEquals(listOf("Genre/Jazz/Bebop", "Mood/Jazz"), applyTagSelection(original, emptyList(), listOf("Tags/Jazz")))
+        assertEquals(listOf("Genre/Jazz/Bebop"), applyTagSelection(original, emptyList(), listOf("Tags/Jazz")))
         assertEquals("Genre/Swing/Bebop", remapLibraryTag("Genre/Jazz/Bebop", "Tags/Jazz", "Tags/Swing"))
     }
 

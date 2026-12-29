@@ -19,7 +19,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import io.github.xilinjia.krdb.notifications.InitialObject
 import io.github.xilinjia.krdb.notifications.SingleQueryChange
 import io.github.xilinjia.krdb.notifications.UpdatedObject
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -75,9 +75,9 @@ class Theatre(val id: Int) {
     }
 }
 
-internal fun startTheatres() {
+internal suspend fun startTheatres() {
     timeIt("$TAG start of init")
-    CoroutineScope(Dispatchers.IO).launch {
+    withContext(Dispatchers.IO) {
         for (i in 0..0) {
             val player = theatres[i].mPlayerFlow.value
             Logd(TAG) { "starting curState for player: ${player?.playerId}" }
@@ -86,7 +86,12 @@ internal fun startTheatres() {
                 cs.id = i.toLong()
                 upsertBlk(cs) { }
             }
-            if (player != null && player.curState.curMediaId > 0L) player.setAsCurMedia(episodeById(player.curState.curMediaId))
+            if (player != null && player.curState.curMediaId > 0L) {
+                val restored = episodeById(player.curState.curMediaId)
+                withContext(Dispatchers.Main.immediate) {
+                    if (player.curMediaFlow.value == null) player.setAsCurMedia(restored)
+                }
+            }
 
             Logd(TAG) { "curMediaFlow.value from preference: ${player?.curMediaFlow?.value?.title}" }
             theatres[i].curStateMonitor?.cancel()
@@ -98,11 +103,15 @@ internal fun startTheatres() {
 }
 
 fun ensureAController() {
+    if (aCtrlFuture?.isDone == true && aController?.isConnected != true) releaseAController()
     if (aCtrlFuture == null) {
         val appContext = getAppContext()
         val sessionToken = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
-        aCtrlFuture = MediaController.Builder(appContext, sessionToken).buildAsync()
-        aCtrlFuture?.addListener({ aController = aCtrlFuture!!.get() }, ContextCompat.getMainExecutor(appContext))
+        val future = MediaController.Builder(appContext, sessionToken).buildAsync()
+        aCtrlFuture = future
+        future.addListener({
+            if (aCtrlFuture === future) aController = runCatching { future.get() }.getOrNull()
+        }, ContextCompat.getMainExecutor(appContext))
     }
 }
 

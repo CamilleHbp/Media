@@ -40,6 +40,7 @@ enum class MobileUpdateOptions(val res: Int) {
     auto_download(R.string.pref_mobileUpdate_auto_download),
     streaming(R.string.pref_mobileUpdate_streaming),
     images(R.string.pref_mobileUpdate_images),
+    music_artwork(R.string.mobile_music_artwork),
     sync(R.string.synchronization_pref);
 }
 

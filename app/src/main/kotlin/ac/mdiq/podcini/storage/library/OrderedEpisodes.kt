@@ -31,9 +31,16 @@ fun List<Episode>.episodeIdAt(index: Int): Long = if (this is OrderedEpisodes) i
 private data class SortEntry(val id: Long, val feedId: Long?, val text: String = "", val number: Long = 0, val speed: Double = 0.0,
     val disc: Int = 0, val track: Int = 0)
 
+private val accentMarks = Regex("\\p{M}+")
+
+internal fun musicTitleKey(title: String): String =
+    java.text.Normalizer.normalize(libraryKey(title), java.text.Normalizer.Form.NFD)
+        .replace(accentMarks, "")
+        .replace('ø', 'o').replace('ł', 'l').replace("œ", "oe").replace("æ", "ae")
+
 /** Build only scalar sort keys; descriptions, transcripts and other entities never enter the index. */
 suspend fun orderedEpisodes(source: RealmResults<Episode>, order: EpisodeSortOrder,
-    albumOrder: Boolean = false, sources: Map<Long, Feed>? = null, predicate: (Episode) -> Boolean = { true }): OrderedEpisodes = withContext(Dispatchers.Default) {
+    albumOrder: Boolean = false, sources: Map<Long, Feed>? = null, music: Boolean = false, predicate: (Episode) -> Boolean = { true }): OrderedEpisodes = withContext(Dispatchers.Default) {
     val feeds = HashMap<Long, Feed?>()
     val now = System.currentTimeMillis()
     val entries = ArrayList<SortEntry>()
@@ -45,9 +52,11 @@ suspend fun orderedEpisodes(source: RealmResults<Episode>, order: EpisodeSortOrd
             val feed = if (order in setOf(FEED_TITLE_ASC, FEED_TITLE_DESC, FEED_SCORE_ASC, FEED_SCORE_DESC, FEED_SCORE_COUNT_ASC, FEED_SCORE_COUNT_DESC))
                 e.feedId?.let { feeds.getOrPut(it) { sources?.get(it) ?: e.feed } } else null
             val text = when (order) {
-                EPISODE_TITLE_ASC, EPISODE_TITLE_DESC -> e.title.orEmpty().lowercase()
+                EPISODE_TITLE_ASC, EPISODE_TITLE_DESC -> if (music) musicTitleKey(e.title.orEmpty()) else e.title.orEmpty().lowercase()
                 EPISODE_FILENAME_ASC, EPISODE_FILENAME_DESC -> e.link.orEmpty().lowercase()
                 FEED_TITLE_ASC, FEED_TITLE_DESC -> feed?.title.orEmpty().lowercase()
+                ARTIST_ASC, ARTIST_DESC -> e.artist.trim().lowercase()
+                ALBUM_ASC, ALBUM_DESC -> e.album.trim().lowercase()
                 else -> if (albumOrder) e.title.orEmpty() else ""
             }
             val number: Long = when (order) {
@@ -86,11 +95,11 @@ suspend fun orderedEpisodes(source: RealmResults<Episode>, order: EpisodeSortOrd
         }
         else -> {
             val descending = order.name.endsWith("DESC")
-            val natural = order in setOf(EPISODE_TITLE_ASC, EPISODE_TITLE_DESC, EPISODE_FILENAME_ASC, EPISODE_FILENAME_DESC, FEED_TITLE_ASC, FEED_TITLE_DESC)
+            val natural = order in setOf(EPISODE_TITLE_ASC, EPISODE_TITLE_DESC, EPISODE_FILENAME_ASC, EPISODE_FILENAME_DESC, FEED_TITLE_ASC, FEED_TITLE_DESC, ARTIST_ASC, ARTIST_DESC, ALBUM_ASC, ALBUM_DESC)
             var comparisons = 0
             entries.sortWith { a, b ->
                 if (++comparisons % 1024 == 0) coroutineContext.ensureActive()
-                val result = if (albumOrder && order == TRACK_NUMBER_ASC)
+                val result = if (albumOrder && (order == TRACK_NUMBER_ASC || order == TRACK_NUMBER_DESC))
                     compareValues(a.disc, b.disc).takeIf { it != 0 } ?: compareValues(a.track, b.track).takeIf { it != 0 } ?: a.text.compareTo(b.text)
                 else if (natural) a.text.compareToNatural(b.text) else if (order == VIEWS_SPEED_ASC || order == VIEWS_SPEED_DESC) a.speed.compareTo(b.speed) else a.number.compareTo(b.number)
                 (if (descending) -result else result).takeIf { it != 0 } ?: a.id.compareTo(b.id)

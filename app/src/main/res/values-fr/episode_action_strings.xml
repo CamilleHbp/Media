@@ -28,4 +28,10 @@
     <string name="episode_queue_library">File et bibliothèque</string>
     <string name="episode_library_actions">Actions de bibliothèque</string>
     <string name="episode_files_history">Fichiers et historique</string>
+    <string name="music_append_queue">Ajouter à la liste en cours</string>
+    <string name="music_favourite_tracks">Titres favoris</string>
+    <string name="music_organize_track">Organiser %1$s</string>
+    <string name="music_favourite_hint">Touchez le cœur à côté d’un titre pour le retrouver ici.</string>
+    <string name="podcast_favourites_playlist">Podcasts favoris</string>
+    <string name="podcast_favourites_hint">Ajoutez un épisode à vos favoris pour le retrouver ici.</string>
 </resources>

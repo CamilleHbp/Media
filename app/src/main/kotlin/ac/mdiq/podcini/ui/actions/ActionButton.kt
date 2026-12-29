@@ -14,7 +14,7 @@ import ac.mdiq.podcini.utils.NetworkUtils
 import ac.mdiq.podcini.utils.NetworkUtils.mobileAllowEpisodeDownload
 import ac.mdiq.podcini.utils.NetworkUtils.networkMonitor
 import ac.mdiq.podcini.playback.PlaybackStarter
-import ac.mdiq.podcini.playback.actQueueFlow
+import ac.mdiq.podcini.storage.database.prepareStandalonePlayback
 import ac.mdiq.podcini.playback.activeTheatresCount
 import ac.mdiq.podcini.playback.theatres
 import ac.mdiq.podcini.playback.MediaPlayerBase.Companion.handleAudioFocus
@@ -58,12 +58,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.runBlocking
 
-internal val Episode.singlePlaybackType: ButtonTypes?
-    get() = when {
-        availableLocalLocation != null -> ButtonTypes.PLAY_ONE
-        availableRemoteLocation != null -> ButtonTypes.STREAM_ONE
-        else -> null
-    }
+internal fun Episode.playbackType(single: Boolean = false): ButtonTypes? = when {
+    availableLocalLocation != null -> if (single) ButtonTypes.PLAY_ONE else ButtonTypes.PLAY
+    availableRemoteLocation != null -> if (single) ButtonTypes.STREAM_ONE else ButtonTypes.STREAM
+    else -> null
+}
 
 internal val Episode.hasReadableText: Boolean
     get() = !description.isNullOrBlank() || !transcript.isNullOrBlank()
@@ -103,80 +102,72 @@ class ActionButton(var item: Episode, val feed: Feed? = null, val preferSingle: 
 
     var queueEntryId: Long? = null
 
-    var beforePlayback: (suspend () -> Unit)? = null
-
-    fun onClick(sessionPrepared: Boolean = false) {
-        if (type in listOf(ButtonTypes.PLAY, ButtonTypes.PLAY_ONE, ButtonTypes.PLAY_REPEAT, ButtonTypes.PLAY_LOCAL) && item.availableLocalLocation == null) {
-            if (item.availableRemoteLocation == null) {
-                UserError.Playback.report(TAG, getAppContext().getString(R.string.error_file_not_found) + ": ${item.title}")
-                return
-            }
-            type = when (type) { ButtonTypes.PLAY_ONE -> ButtonTypes.STREAM_ONE; ButtonTypes.PLAY_REPEAT -> ButtonTypes.STREAM_REPEAT; else -> ButtonTypes.STREAM }
+    private fun requestPlayback(action: ButtonTypes, prepareList: (suspend (Episode) -> Unit)?) {
+        val chosen = item
+        val entry = queueEntryId
+        val context = getAppContext()
+        val source = chosen.playbackType()
+        if (source == null) {
+            UserError.Playback.report(TAG, context.getString(R.string.error_file_not_found) + ": ${chosen.title}")
+            return
         }
-        val startsPlayback = type in playActions || type in streamActions || type == ButtonTypes.PLAY_LOCAL
-        if (startsPlayback && !sessionPrepared) {
-            val callback = beforePlayback
-            beforePlayback = null
-            val chosenType = type
-            val chosenItem = item
-            val single = type in listOf(ButtonTypes.PLAY_ONE, ButtonTypes.STREAM_ONE, ButtonTypes.PLAY_REPEAT, ButtonTypes.STREAM_REPEAT)
-            fun startAuthorized() {
-                runOnIOScope {
-                    if (!single) callback?.invoke()
-                    if (single || !actQueueFlow.value.contains(chosenItem)) ac.mdiq.podcini.storage.database.replaceListeningQueue(ac.mdiq.podcini.storage.database.capturePlaybackSnapshot(listOf(chosenItem)), chosenItem.id, chosenItem.title.orEmpty(), continuous = !single)
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { item = chosenItem; type = chosenType; onClick(true) }
+        val remote = source == ButtonTypes.STREAM
+        val repeat = action == ButtonTypes.PLAY_REPEAT || action == ButtonTypes.STREAM_REPEAT
+        val single = repeat || action == ButtonTypes.PLAY_ONE || action == ButtonTypes.STREAM_ONE
+        val localAction = action == ButtonTypes.PLAY_LOCAL && !remote
+
+        fun startOn(player: Int) {
+            playerId = player
+            val starter = PlaybackStarter(chosen, entry)
+            if (repeat) starter.setToRepeat(true)
+            starter.start(player)
+            if (localAction && (chosen.playState < EpisodeState.PROGRESS.code ||
+                    chosen.playState == EpisodeState.SKIPPED.code || chosen.playState == EpisodeState.AGAIN.code)) {
+                val updated = upsertBlk(chosen) { it.setPlayState(EpisodeState.PROGRESS) }
+                if (item.id == chosen.id) item = updated
+            }
+        }
+
+        fun startAuthorized() {
+            runOnIOScope {
+                if (single || prepareList == null) prepareStandalonePlayback(chosen, single)
+                else prepareList(chosen)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    handleAudioFocus = true
+                    val resumeLocal = localAction && PlaybackService.playbackService?.isServiceReady() == true && isCurMedia(chosen)
+                    val useDefault = activeTheatresCount.value == 1 || (single && remote && !repeat)
+                    if (resumeLocal) {
+                        theatres.forEach { theatre ->
+                            theatre.mPlayerFlow.value?.takeIf { it.curMediaFlow.value?.id == chosen.id }?.play()
+                        }
+                    } else if (useDefault) {
+                        startOn(0)
+                    } else {
+                        commonConfirms.add(CommonConfirmAttrib(
+                            title = context.getString(R.string.select_player), message = "",
+                            confirmRes = R.string.the_default, cancelRes = R.string.secondary,
+                            onConfirm = { startOn(0) }, onCancel = { startOn(1) }))
+                    }
+                    if (localAction || useDefault) playVideoIfNeeded(chosen)
                 }
             }
-            if (item.availableLocalLocation == null && !NetworkUtils.isStreamingAllowed) {
-                val context = getAppContext()
-                commonConfirms.add(CommonConfirmAttrib(
-                    title = context.getString(R.string.stream_label), message = context.getString(R.string.confirm_mobile_streaming_notification_message),
-                    confirmRes = R.string.confirm_mobile_streaming_button_always, cancelRes = R.string.cancel_label, neutralRes = R.string.confirm_mobile_streaming_button_once,
-                    onConfirm = { NetworkUtils.mobileAllowStreaming = true; startAuthorized() }, onNeutral = { startAuthorized() }))
-            } else startAuthorized()
+        }
+        if (remote && !NetworkUtils.isStreamingAllowed) {
+            commonConfirms.add(CommonConfirmAttrib(
+                title = context.getString(R.string.stream_label), message = context.getString(R.string.confirm_mobile_streaming_notification_message),
+                confirmRes = R.string.confirm_mobile_streaming_button_always, cancelRes = R.string.cancel_label,
+                neutralRes = R.string.confirm_mobile_streaming_button_once,
+                onConfirm = { NetworkUtils.mobileAllowStreaming = true; startAuthorized() }, onNeutral = { startAuthorized() }))
+        } else startAuthorized()
+    }
+
+    fun onClick(prepareList: (suspend (Episode) -> Unit)? = null) {
+        if (type in playActions || type in streamActions || type == ButtonTypes.PLAY_LOCAL) {
+            requestPlayback(type, prepareList)
             return
         }
-
         val context = getAppContext()
         handleAudioFocus = true
-        fun fileNotExist(): Boolean {
-            if (item.availableLocalLocation == null) {
-                UserError.Playback.report(TAG, context.getString(R.string.error_file_not_found) + ": ${item.title}")
-                return true
-            }
-            return false
-        }
-        fun askToStream(stream: ()->Unit) {
-            if (!sessionPrepared && !NetworkUtils.isStreamingAllowed) {
-                commonConfirms.add(CommonConfirmAttrib(
-                    title = context.getString(R.string.stream_label),
-                    message = context.getString(R.string.confirm_mobile_streaming_notification_message),
-                    confirmRes = R.string.confirm_mobile_streaming_button_always,
-                    cancelRes = R.string.cancel_label,
-                    neutralRes = R.string.confirm_mobile_streaming_button_once,
-                    onConfirm = {
-                        NetworkUtils.mobileAllowStreaming = true
-                        stream()
-                    },
-                    onNeutral = { stream() }))
-                return
-            } else stream()
-        }
-        fun askForPlayer(play: (Int)->Unit) {
-            commonConfirms.add(CommonConfirmAttrib(
-                title = context.getString(R.string.select_player),
-                message = "",
-                confirmRes = R.string.the_default,
-                cancelRes = R.string.secondary,
-                onConfirm = {
-                    playerId = 0
-                    play(playerId) },
-                onCancel = {
-                    playerId = 1
-                    play(playerId)
-                }))
-            return
-        }
         Logd(TAG) { "onClick type: $type" }
         when (type) {
             ButtonTypes.WEBSITE -> if (!item.link.isNullOrEmpty()) openInSystemDefault(item.link!!)
@@ -194,35 +185,6 @@ class ActionButton(var item: Episode, val feed: Feed? = null, val preferSingle: 
                     type = ButtonTypes.TTS
                 }
             }
-            ButtonTypes.PLAY -> {
-                if (fileNotExist()) return
-                if (activeTheatresCount.value == 1) {
-                    PlaybackStarter(item, queueEntryId).start(0)
-                    playVideoIfNeeded(item)
-                } else askForPlayer { i-> PlaybackStarter(item, queueEntryId).start(i) }
-            }
-            ButtonTypes.PLAY_ONE -> {
-                if (fileNotExist()) return
-                if (activeTheatresCount.value == 1) {
-                    PlaybackStarter(item, queueEntryId).start(0)
-                    playVideoIfNeeded(item)
-                    // Single-item playback uses the persistent listening queue.
-                } else askForPlayer { i->
-                    PlaybackStarter(item, queueEntryId).start(i)
-                    // Single-item playback uses the persistent listening queue.
-                }
-            }
-            ButtonTypes.PLAY_REPEAT -> {
-                if (fileNotExist()) return
-                if (activeTheatresCount.value == 1) {
-                    PlaybackStarter(item, queueEntryId).setToRepeat(true).start(0)
-                    playVideoIfNeeded(item)
-                    // Single-item playback uses the persistent listening queue.
-                } else askForPlayer { i->
-                    PlaybackStarter(item, queueEntryId).setToRepeat(true).start(i)
-                    // Single-item playback uses the persistent listening queue.
-                }
-            }
             ButtonTypes.REPEAT_THIS -> {
                 if (PlaybackService.playbackService?.isServiceReady() == true && isCurMedia(item)) {
                     for (i in 0..1) {
@@ -234,34 +196,6 @@ class ActionButton(var item: Episode, val feed: Feed? = null, val preferSingle: 
                     }
                 }
                 UserError.Playback.report(TAG, localizedString(R.string.message_failed_setting_player_to_repeat_the_media))
-            }
-            ButtonTypes.STREAM -> {
-                //        Logd("StreamActionButton") { "item.feed: ${item.feedId}" }
-                askToStream {
-                    if (activeTheatresCount.value == 1) {
-                        PlaybackStarter(item, queueEntryId).shouldStreamThisTime(true).start(0)
-                        playVideoIfNeeded(item)
-                    } else askForPlayer { i-> PlaybackStarter(item, queueEntryId).shouldStreamThisTime(true).start(i) }
-                }
-            }
-            ButtonTypes.STREAM_REPEAT -> {
-                //        Logd("StreamActionButton") { "item.feed: ${item.feedId}" }
-                askToStream {
-                    if (activeTheatresCount.value == 1) {
-                        PlaybackStarter(item, queueEntryId).shouldStreamThisTime(true).setToRepeat(true).start(0)
-                        playVideoIfNeeded(item)
-                        // Single-item playback uses the persistent listening queue.
-                    } else askForPlayer { i->
-                        PlaybackStarter(item, queueEntryId).shouldStreamThisTime(true).setToRepeat(true).start(i)
-                        // Single-item playback uses the persistent listening queue.
-                    }
-                }
-            }
-            ButtonTypes.STREAM_ONE -> {
-                askToStream {
-                    PlaybackStarter(item, queueEntryId).shouldStreamThisTime(true).start(0)
-                    playVideoIfNeeded(item)
-                }
             }
             ButtonTypes.DELETE -> {
                 runOnIOScope { deleteEpisodesWarnLocalRepeat(listOf(item)) }
@@ -331,24 +265,6 @@ class ActionButton(var item: Episode, val feed: Feed? = null, val preferSingle: 
                     hasDescription -> useText(1)
                     hasTranscript -> useText(2)
                 }
-            }
-            ButtonTypes.PLAY_LOCAL -> {
-                if (PlaybackService.playbackService?.isServiceReady() == true && isCurMedia(item)) {
-                    for (i in 0..1) {
-                        if (item.id != theatres[i].mPlayerFlow.value?.curMediaFlow?.value?.id) continue
-                        theatres[i].mPlayerFlow.value?.play()
-                    }
-                } else {
-                    if (activeTheatresCount.value == 1) {
-                        PlaybackStarter(item, queueEntryId).start(0)
-                        if (item.playState < EpisodeState.PROGRESS.code || item.playState == EpisodeState.SKIPPED.code || item.playState == EpisodeState.AGAIN.code) item = upsertBlk(item) { it.setPlayState(EpisodeState.PROGRESS) }
-                    } else askForPlayer { i->
-                        PlaybackStarter(item, queueEntryId).start(i)
-                        if (item.playState < EpisodeState.PROGRESS.code || item.playState == EpisodeState.SKIPPED.code || item.playState == EpisodeState.AGAIN.code) item = upsertBlk(item) { it.setPlayState(EpisodeState.PROGRESS) }
-                    }
-                }
-                playVideoIfNeeded(item)
-//                type = ButtonTypes.PAUSE  leave it to playerStat
             }
             else -> {}
         }

@@ -49,7 +49,7 @@ private fun PlayQueue.browseRow() = PlaylistRow(id, displayName, smart, tags.toP
 
 internal fun PlayQueue.visibleIn(scope: LibraryFilter, members: List<Long>, catalogue: LibraryCatalogue): Boolean {
     val rule = decodeLibraryFilter(ruleBrowseFilter)
-    val media = if (smart) catalogue.facets.values.asSequence().filter { matchesLibraryMedia(it, rule) }
+    val media = if (smart && folderRootId.isBlank()) catalogue.facets.values.asSequence().filter { matchesLibraryMedia(it, rule) }
         else members.asSequence().mapNotNull(catalogue.facets::get)
     var empty = true
     for (item in media) {
@@ -78,6 +78,7 @@ data class EpisodeRow(
     val providerType: String? = null, val playState: Int = 0, val rating: Int = 0,
     val comment: String = "", val hasMarks: Boolean = false, val hasClips: Boolean = false,
     val tags: kotlinx.collections.immutable.PersistentList<String> = kotlinx.collections.immutable.persistentListOf(),
+    val music: Boolean = false,
 ) {
     fun finished(threshold: Int) = playState == ac.mdiq.podcini.storage.specs.EpisodeState.PLAYED.code ||
         ac.mdiq.podcini.storage.model.completionReached(position, duration, threshold)
@@ -87,6 +88,7 @@ data class EpisodeRow(
 fun Episode.displayRow(source: Feed? = feed): EpisodeRow = EpisodeRow(id, feedId, title.orEmpty(),
     listOf(artist, album).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { source?.title ?: parentTitle.orEmpty() },
     when {
+        images.firstOrNull()?.purpose == "music-thumbnail" -> images.first().href
         source?.useFeedImage() == true -> source.images.firstOrNull()?.href
         images.isNotEmpty() -> images.first().href
         source != null -> source.images.firstOrNull()?.href
@@ -94,7 +96,7 @@ fun Episode.displayRow(source: Feed? = feed): EpisodeRow = EpisodeRow(id, feedId
         else -> null
     }, duration, position, playedPosition, downloaded, lastPlayedTime, downloadUrl, fileUrl, source?.isLocal == true,
     feedType?.takeIf { it.isNotBlank() } ?: source?.type?.takeIf { it.isNotBlank() }, playState, rating,
-    comment.take(500), marks.isNotEmpty(), clips.isNotEmpty(), tags.toPersistentList())
+    comment.take(500), marks.isNotEmpty(), clips.isNotEmpty(), tags.toPersistentList(), contentKind == "music" || (contentKind.isBlank() && source?.audioTypeSetting == Feed.AudioType.MUSIC))
 
 
 interface LibraryRepository {
@@ -114,6 +116,7 @@ class RealmLibraryRepository(private val database: Realm) : LibraryRepository {
             compareBy<PodcastRow> { ac.mdiq.podcini.storage.model.libraryKey(it.title) }.thenBy { it.id }) }
         .distinctUntilChanged().flowOn(Dispatchers.Default)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun playlists(kind: String?): Flow<List<PlaylistRow>> {
         val lists = database.query(PlayQueue::class, "id != $0", LISTENING_QUEUE_ID)
         if (kind == null) return lists.asFlow(listOf("name", "smart", "tags", "removeWhenFinished"))
@@ -122,11 +125,19 @@ class RealmLibraryRepository(private val database: Realm) : LibraryRepository {
         val entries = database.query(QueueEntry::class, "queueId >= 0 AND queueId != $0", LISTENING_QUEUE_ID)
             .asFlow(listOf("queueId", "episodeId"))
             .map { change -> change.list.groupBy({ it.queueId }, { it.episodeId }) }.distinctUntilChanged()
-        return combine(lists.asFlow(), entries, libraryCatalogueFlow().filter { it.loaded }) { change, members, catalogue ->
+        val folders = lists.asFlow(listOf("folderRootId", "folderDocumentId")).map { change ->
+            change.list.filter { it.folderRootId.isNotBlank() }.map { Triple(it.id, it.folderRootId, it.folderDocumentId) }
+        }.distinctUntilChanged().flatMapLatest { sources ->
+            if (sources.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyMap())
+            else combine(sources.map { (id, root, document) ->
+                folderEpisodeIdsFlow(database, root, document).map { id to it.toList() }
+            }) { it.toMap() }
+        }
+        return combine(lists.asFlow(), entries, folders, libraryCatalogueFlow().filter { it.loaded }) { change, members, folderMembers, catalogue ->
             check(!catalogue.failed)
             val scope = LibraryFilter(kind = kind)
             change.list.mapNotNull { playlist ->
-                if (playlist.visibleIn(scope, members[playlist.id].orEmpty(), catalogue)) playlist.browseRow() else null
+                if (playlist.visibleIn(scope, (folderMembers[playlist.id] ?: members[playlist.id]).orEmpty(), catalogue)) playlist.browseRow() else null
             }
         }.distinctUntilChanged().flowOn(Dispatchers.Default)
     }
@@ -154,7 +165,7 @@ class RealmLibraryRepository(private val database: Realm) : LibraryRepository {
         val keys = episodeObservationKeys(order)
         if (order in databaseSorts && destination.album.isBlank())
             query.asFlow(keys).collect { emit(NativeEpisodeSnapshot(it.list, sort.first, sort.second)) }
-        else emitAll(query.orderedFlow(order, destination.album.isNotBlank(), database))
+        else emitAll(query.orderedFlow(order, destination.album.isNotBlank(), database, music = destination.browsesMusic))
     }.flowOn(Dispatchers.Default)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -225,7 +236,11 @@ internal class EpisodeSnapshotPagingSource(
 }
 
 internal val databaseSorts = ac.mdiq.podcini.storage.specs.EpisodeSortOrder.entries.filterTo(mutableSetOf()) {
-    it !in setOf(ac.mdiq.podcini.storage.specs.EpisodeSortOrder.EPISODE_TITLE_ASC,
+    it !in setOf(ac.mdiq.podcini.storage.specs.EpisodeSortOrder.ARTIST_ASC,
+        ac.mdiq.podcini.storage.specs.EpisodeSortOrder.ARTIST_DESC,
+        ac.mdiq.podcini.storage.specs.EpisodeSortOrder.ALBUM_ASC,
+        ac.mdiq.podcini.storage.specs.EpisodeSortOrder.ALBUM_DESC,
+        ac.mdiq.podcini.storage.specs.EpisodeSortOrder.EPISODE_TITLE_ASC,
         ac.mdiq.podcini.storage.specs.EpisodeSortOrder.EPISODE_TITLE_DESC,
         ac.mdiq.podcini.storage.specs.EpisodeSortOrder.EPISODE_FILENAME_ASC,
         ac.mdiq.podcini.storage.specs.EpisodeSortOrder.EPISODE_FILENAME_DESC) &&

@@ -4,7 +4,6 @@
     android:installLocation="auto">
 
     <!-- The karaoke renderer is invoked only on API 29+. Older devices use the Compose lyrics list. -->
-    <uses-sdk tools:overrideLibrary="com.mocharealm.accompanist.lyrics.ui" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
@@ -39,8 +38,8 @@
 
     <application
         android:name="ac.mdiq.podcini.PodciniApp"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_adaptive"
+        android:roundIcon="@mipmap/ic_launcher_adaptive"
         android:label="@string/app_name"
         android:backupAgent=".config.OpmlBackupAgent"
         android:restoreAnyVersion="true"

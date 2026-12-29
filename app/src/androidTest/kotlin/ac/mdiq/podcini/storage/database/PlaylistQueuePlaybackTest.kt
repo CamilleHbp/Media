@@ -52,7 +52,7 @@ class PlaylistQueuePlaybackTest {
             val source = realm.query(PlayQueue::class, "id == $0", playlist).first().find()!!
             runBlocking(Dispatchers.IO) {
                 addToQueue(media.take(2), source, EnqueueLocation.BACK)
-                replaceListeningQueue(capturePlaybackSnapshot(media.take(2)), ids.first(), "Live playlist", playlist)
+                replaceListeningQueue(capturePlaybackSnapshot(media.take(2)), ids.first(), "Live playlist", playlist, confirmSwitch = false)
             }
             inst.runOnMainSync { PlaybackStarter(media.first()).setStartNow(false).start() }
             await("First item prepared") { theatres[0].mPlayerFlow.value?.let { it.isPrepared || it.isPaused } == true }

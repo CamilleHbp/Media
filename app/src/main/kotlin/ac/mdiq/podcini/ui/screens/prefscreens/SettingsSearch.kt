@@ -43,6 +43,7 @@ internal val settingsSearchEntries = listOf(
     SettingsSearchEntry(R.string.settings_theme, 0, R.string.archive_appearance, PFNav.Interface),
     SettingsSearchEntry(R.string.pref_dynamic_theme_title, R.string.pref_dynamic_theme_message, R.string.archive_appearance, PFNav.Interface),
     SettingsSearchEntry(R.string.pref_black_theme_title, R.string.pref_black_theme_message, R.string.archive_appearance, PFNav.Interface),
+    SettingsSearchEntry(R.string.show_media_covers, R.string.show_media_covers_summary, R.string.archive_appearance, PFNav.Interface),
     SettingsSearchEntry(R.string.pref_episode_cover_title, R.string.pref_episode_cover_summary, R.string.archive_appearance, PFNav.Interface),
     SettingsSearchEntry(R.string.pref_default_page, R.string.pref_default_page_sum, R.string.archive_appearance, PFNav.Interface),
     SettingsSearchEntry(R.string.navigation_shortcut_title, R.string.navigation_shortcut_hint, R.string.archive_appearance, PFNav.Interface),

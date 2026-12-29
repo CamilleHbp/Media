@@ -1,11 +1,13 @@
 package ac.mdiq.podcini.ui.screens
 
+import ac.mdiq.podcini.ui.compose.LocalShowMediaCovers
+import ac.mdiq.podcini.storage.model.LibraryDestination
+import androidx.compose.material3.NavigationDrawerItem
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.playback.activeTheatresCount
 import ac.mdiq.podcini.playback.PlaybackService.Companion.playbackService
 import ac.mdiq.podcini.storage.database.feedCountFlow
 import ac.mdiq.podcini.storage.database.getEpisodesCount
-import ac.mdiq.podcini.storage.database.queuesLive
 import ac.mdiq.podcini.storage.database.realm
 import ac.mdiq.podcini.storage.model.DownloadResult
 import ac.mdiq.podcini.storage.model.Feed
@@ -103,7 +105,6 @@ fun NavDrawerScreen() {
     LaunchedEffect(drawerState.isOpen) {
         Logd(TAG) { "LaunchedEffect(drawerState.currentValue): ${drawerState.isOpen}" }
         if (drawerState.isOpen) withContext(Dispatchers.IO) {
-            navMap[Screens.Queues.name]?.count = queuesLive.sumOf { it.size()}
             navMap[Screens.Library.name]?.count = feedCountFlow.value
             navMap[Screens.Facets.name]?.count = getEpisodesCount(EpisodeFilter(""))
             navMap[Screens.Logs.name]?.count = realm.query(ShareLog::class).count().find().toInt() +
@@ -126,22 +127,47 @@ fun NavDrawerScreen() {
     ModalDrawerSheet(modifier = Modifier.width(drawerWidth).border(1.dp, MaterialTheme.colorScheme.tertiary, myShape),
         drawerContainerColor = MaterialTheme.colorScheme.surface, drawerTonalElevation = 0.dp, drawerShape = myShape, windowInsets = WindowInsets.systemBars) {
         Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface).padding(start = 10.dp, end = 5.dp, top = 10.dp, bottom = 10.dp).verticalScroll(rememberScrollState())) {
+            Text(stringResource(R.string.app_name), modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.headlineSmall)
+            val destinations = listOf(
+                R.string.browse_tracks to LibraryDestination("music"),
+                R.string.library_artists to LibraryDestination("creators", musicOnly = true),
+                R.string.browse_albums to LibraryDestination("albums", musicOnly = true, grid = true),
+                R.string.tags_label to LibraryDestination("tags", musicOnly = true),
+                R.string.library_playlists to LibraryDestination("playlists"),
+                R.string.folders_title to LibraryDestination("folders"),
+            )
+            for ((label, destination) in destinations) {
+                NavigationDrawerItem(label = { Text(stringResource(label)) }, icon = { Icon(librarySectionIcon(destination.section), null) },
+                    selected = destination.section == "music" && backStack.lastOrNull() == Music,
+                    onClick = {
+                        if (destination.section == "music") selectPrimary(Music, resetToRoot = true) else openLibrary(destination)
+                        drawerCtrl?.close()
+                    })
+            }
+            NavigationDrawerItem(label = { Text(stringResource(R.string.archive_history)) }, selected = false,
+                icon = { Icon(painterResource(R.drawable.ic_history), null) }, onClick = { navTo(Facets(QuickAccess.History.name)); drawerCtrl?.close() })
+            NavigationDrawerItem(label = { Text(stringResource(R.string.download_queue_title)) }, selected = false,
+                icon = { Icon(painterResource(R.drawable.ic_download), null) }, onClick = { navTo(DownloadTransfers); drawerCtrl?.close() })
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             for (nav in navMap.entries) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 15.dp).clickable {
-                    Logd(TAG) { "nav.key: ${nav.key}" }
-                    if (nav.key == Screens.Library.name) feedIdsToUse = listOf()
-                    if (nav.value.navKey in listOf(Listen, Library, Search)) selectPrimary(nav.value.navKey, fromPrimaryNavigation = true)
-                    else navTo(nav.value.navKey, PopMode.Clear)
-                    drawerCtrl?.close()
-                }) {
-                    Icon(imageVector = ImageVector.vectorResource(nav.value.iconRes), tint = textColor, contentDescription = nav.key, modifier = Modifier.padding(start = 10.dp))
-                    Text(stringResource(nav.value.nameRes), color = textColor, style = CustomTextStyles.titleCustom, modifier = Modifier.padding(start = 20.dp))
-                    Spacer(Modifier.weight(1f))
-                    if (nav.value.count > 0) Text(nav.value.count.toString(), color = textColor, modifier = Modifier.padding(end = 10.dp))
-                }
+                NavigationDrawerItem(label = { Text(stringResource(nav.value.nameRes)) },
+                    icon = { Icon(painterResource(nav.value.iconRes), null) },
+                    badge = { if (nav.value.count > 0) Text(nav.value.count.toString()) },
+                    selected = backStack.lastOrNull() == nav.value.navKey,
+                    onClick = {
+                        if (nav.key == Screens.Library.name) feedIdsToUse = listOf()
+                        if (nav.value.navKey in listOf(Listen, Library, Podcasts, Search)) selectPrimary(nav.value.navKey, fromPrimaryNavigation = true)
+                        else navTo(nav.value.navKey, PopMode.Clear)
+                        drawerCtrl?.close()
+                    })
             }
             HorizontalDivider(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 10.dp).fillMaxWidth().clickable {
+                ac.mdiq.podcini.ui.screens.prefscreens.pfBackStack.apply {
+                    clear()
+                    add(ac.mdiq.podcini.ui.screens.prefscreens.PFNav.Portal)
+                }
                 navTo(Settings, PopMode.Clear)
                 drawerCtrl?.close()
             }) {
@@ -157,7 +183,7 @@ fun NavDrawerScreen() {
                     drawerCtrl?.close()
                     psState = PSState.PartiallyExpanded
                 }) {
-                    AsyncImage(model = f.imageUrl, imageLoader = imageLoader, contentDescription = stringResource(R.string.ui_cover), placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), modifier = Modifier.width(40.dp).height(40.dp))
+                    if (LocalShowMediaCovers.current) AsyncImage(model = f.imageUrl, imageLoader = imageLoader, contentDescription = stringResource(R.string.ui_cover), placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), modifier = Modifier.width(40.dp).height(40.dp))
                     Text(f.title ?: stringResource(R.string.archive_no_title), color = textColor, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
                 }
             }
@@ -174,8 +200,9 @@ data class NavItem(val navKey: NavKey, val iconRes: Int, val nameRes: Int) {
 }
 
 private val navMap: LinkedHashMap<String, NavItem> = linkedMapOf(
-    Screens.Library.name to NavItem(Library,R.drawable.ic_subscriptions, R.string.library),
-    Screens.Queues.name to NavItem(Queues(), R.drawable.ic_playlist_play, R.string.queue_label),
+    Screens.Library.name to NavItem(Library, R.drawable.ic_library_shelf, R.string.library),
+    "Listen" to NavItem(Listen, R.drawable.archive_headphones, R.string.archive_listen),
+    "Podcasts" to NavItem(Podcasts, R.drawable.ic_podcast, R.string.library_podcasts),
     Screens.Facets.name to NavItem(Facets(), R.drawable.baseline_view_in_ar_24, R.string.facets),
     Screens.Search.name to NavItem(Search, R.drawable.ic_search, R.string.search_label),
     "Notifications" to NavItem(Notifications, R.drawable.ic_notifications, R.string.notice_title),

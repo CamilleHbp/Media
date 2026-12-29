@@ -34,15 +34,8 @@ import kotlinx.coroutines.withContext
 
 private data class JumpFolder(val path: String, val name: String, val parent: String, val searchText: String, val count: Int)
 
-@Composable
-internal fun tagRootLabels(): Map<String, String> =
-    mapOf("Mood" to tagLabel("Mood"))
-
-internal fun tagPathSearchText(path: String, roots: Map<String, String>): String {
-    val parts = decodeTagSegments(libraryTagPath(path)).orEmpty().dropWhileRoot()
-    val translatedRoot = if (path.startsWith("Mood/") || path == "Mood") roots["Mood"].orEmpty() else ""
-    return choiceSearchText(parts.joinToString(" ") + " " + translatedRoot)
-}
+internal fun tagPathSearchText(path: String): String =
+    choiceSearchText(decodeTagSegments(libraryTagPath(path)).orEmpty().dropWhileRoot().joinToString(" "))
 
 private fun List<String>.dropWhileRoot() = if (firstOrNull() == TagKind.CUSTOM.root) drop(1) else this
 
@@ -58,8 +51,7 @@ internal fun TagFolderSheet(target: LibraryDestination, initialSearch: String, o
     var search by rememberSaveable(initialSearch) { mutableStateOf(initialSearch) }
     var attempt by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
-    val roots = tagRootLabels()
-    val folders by produceState<List<JumpFolder>?>(null, filter, browseKind, roots, attempt) {
+    val folders by produceState<List<JumpFolder>?>(null, filter, browseKind, attempt) {
         value = null
         failed = false
         try {
@@ -71,11 +63,10 @@ internal fun TagFolderSheet(target: LibraryDestination, initialSearch: String, o
                     scoped.catalogue.tags.mapNotNull { path ->
                         val key = libraryKey(path)
                         if (visible != null && key !in visible) return@mapNotNull null
-                        val parts = decodeTagSegments(path).orEmpty().dropWhileRoot().toMutableList()
+                        val parts = decodeTagSegments(path).orEmpty().dropWhileRoot()
                         if (parts.isEmpty()) return@mapNotNull null
-                        if (path == "Mood" || path.startsWith("Mood/")) parts[0] = roots[parts[0]] ?: parts[0]
                         JumpFolder(path, parts.last(), parts.dropLast(1).joinToString(" › "),
-                            tagPathSearchText(path, roots), counts[key] ?: 0)
+                            tagPathSearchText(path), counts[key] ?: 0)
                     }
                 }
                 failed = false

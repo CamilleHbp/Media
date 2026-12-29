@@ -38,7 +38,7 @@
     <string name="language_not_supported_by_tts">TTS ei tue kieltä</string>
     <string name="tts_init_failed">TTS init epäonnistui</string>
     <string name="episode_has_no_content">Jaksolla ei ole sisältöä</string>
-    <string name="unrestricted_background_permission_text">Jotta voitaisiin onnistuneesti toistaa taustan jaksojen luettelo, Podcini tarvitsee käyttöoikeuden rajoittamattomaan taustatoimintoon. Huomaa joistakin tuotemerkeistä, on olemassa muokatut asetukset tähän, varmista, että määritä ne vastaavasti.</string>
+    <string name="unrestricted_background_permission_text">Jotta voitaisiin onnistuneesti toistaa taustan jaksojen luettelo, Sonobulle tarvitsee käyttöoikeuden rajoittamattomaan taustatoimintoon. Huomaa joistakin tuotemerkeistä, on olemassa muokatut asetukset tähän, varmista, että määritä ne vastaavasti.</string>
     <string name="notification_permission_text">Koska Android 13:n huipputason ilmoitus tarvitaan normaalia päivitystä ja toistoa varten. Voit hylätä haluamasi korjauksen ilmoitukset.</string>
     <!-- Download Statistics fragment -->
     <string name="total_size_downloaded_podcasts">Laitteella olevien jaksojen koko yhteensä</string>
@@ -228,9 +228,9 @@
     <string name="download_type_feed">Syöte</string>
     <string name="download_type_media">Mediatiedosto</string>
     <string name="null_value_podcast_error">Ei voida näyttää olematonta podcastia</string>
-    <string name="no_feed_url_podcast_found_by_search">Ehdotetulla podcastilla ei ollut RSS-linkkiä, Podcini löysi mahdollisesti vastaavan podcastin</string>
+    <string name="no_feed_url_podcast_found_by_search">Ehdotetulla podcastilla ei ollut RSS-linkkiä, Sonobulle löysi mahdollisesti vastaavan podcastin</string>
     <string name="confirm_mobile_download_dialog_title">Vahvista mobiililataus</string>
-    <string name="confirm_mobile_download_dialog_message">Lataaminen mobiilidatayhteydellä on poissa päältä asetuksissa. Podcini voi ladata jakson myöhemmin automaattisesti, kun Wi-Fi-yhteys on käytettävissä.</string>
+    <string name="confirm_mobile_download_dialog_message">Lataaminen mobiilidatayhteydellä on poissa päältä asetuksissa. Sonobulle voi ladata jakson myöhemmin automaattisesti, kun Wi-Fi-yhteys on käytettävissä.</string>
     <string name="confirm_mobile_download_dialog_message_vpn">VPN-sovellus teeskentelee olevansa mobiiliverkko (mitattu yhteys). Mobiiliyhteyden lataaminen on pois päältä asetuksista. Jos haluat, että tämä ongelma korjataan, ota yhteyttä VPN-sovelluksen luojiin.</string>
     <string name="confirm_mobile_download_dialog_download_later">Lataa myöhemmin</string>
     <string name="confirm_mobile_download_dialog_allow_this_time">Lataa silti</string>
@@ -239,7 +239,7 @@
     <string name="confirm_mobile_streaming_button_once">Kerran</string>
     <!-- Mediaplayer messages -->
 
-    <string name="unknown_media_key">Podcini - Tuntematon media-avain: %1$d</string>
+    <string name="unknown_media_key">Sonobulle - Tuntematon media-avain: %1$d</string>
     <string name="error_file_not_found">Tiedostoa ei löytynyt</string>
     <!-- Queue operations -->
     <string name="lock_queue">Lukitse jono</string>
@@ -281,7 +281,7 @@
     <string name="project_pref">Projekti</string>
     <string name="synchronization_pref">Synkronointi</string>
     <string name="pref_backup_on_google_title">Automaattinen OPML:n varmuuskopiointi</string>
-    <string name="pref_backup_on_google_sum">Automaattinen OPML-tiedostojen varmuuskopiointi Googleen. Kun se on käytössä, kun Podcini on poistettu käytöstä ja asennettu uudelleen, tilaukset voidaan palauttaa. Vaihda tämä asetus käynnistyy uudelleen Podcini.</string>
+    <string name="pref_backup_on_google_sum">Automaattinen OPML-tiedostojen varmuuskopiointi Googleen. Kun se on käytössä, kun Sonobulle on poistettu käytöstä ja asennettu uudelleen, tilaukset voidaan palauttaa. Vaihda tämä asetus käynnistyy uudelleen Sonobulle.</string>
 
     <string name="import_export_pref">Tuo/Vie</string>
     <string name="pref_auto_backup_title">Automaattinen varmuuskopiointi</string>
@@ -318,7 +318,7 @@
     <string name="auto_delete">Automaattinen poisto</string>
     <string name="pref_auto_local_delete_title">Poista automaattisesti paikallisista kansioista</string>
     <string name="pref_auto_local_delete_sum">Sisällytä paikalliset kansiot automaattiseen poistotoimintoon</string>
-    <string name="pref_auto_local_delete_dialog_body">Huomaa, että paikallisissa kansioissa tämä poistaa jaksot Podcinista ja poistaa niiden mediatiedostot laitteen tallennustilasta. Niitä ei voi ladata uudelleen Podcinin kautta. Ota automaattinen poisto käyttöön?</string>
+    <string name="pref_auto_local_delete_dialog_body">Huomaa, että paikallisissa kansioissa tämä poistaa jaksot Sonobullesta ja poistaa niiden mediatiedostot laitteen tallennustilasta. Niitä ei voi ladata uudelleen Sonobullen kautta. Ota automaattinen poisto käyttöön?</string>
     <string name="pref_mark_played_removes_from_queue_title">Merkitse toistetut poistot jonosta</string>
     <string name="pref_mark_played_removes_from_queue_sum">Poistaa jaksot kaikista jonoista, kun ne merkitsevät jaksoja soitetuiksi </string>
     <string name="pref_skip_keeps_episodes_sum">Säilytä jaksot, kun ne ohitetaan</string>
@@ -429,7 +429,7 @@
     <string name="pref_select_properties">Valitse ominaisuudet</string>
     <string name="pref_import_media_files_later">Mediatiedostoja voidaan tuoda vain tietokannan tuonnin jälkeen.</string>
     <string name="pref_default_page">Oletusnäkymä</string>
-    <string name="pref_default_page_sum">Näyttö, joka avataan Podcinin käynnistyessä</string>
+    <string name="pref_default_page_sum">Näyttö, joka avataan Sonobullen käynnistyessä</string>
     <string name="pref_back_button_opens_drawer">Takaisin-painike avaa valikon</string>
     <string name="pref_back_button_opens_drawer_summary">Paina takaisin-nappia oletussivulla avaa navigointivalikon</string>
 
@@ -438,12 +438,12 @@
     <string name="pref_contribute">Osallistu</string>
     <!-- About screen -->
     <string name="about_pref">Tietoja</string>
-    <string name="podcini_version">Podcini versio</string>
+    <string name="podcini_version">Sonobulle versio</string>
     <string name="online_help">Online kotisivu</string>
     <string name="online_help_sum">Hanki lisätietoja verkosta</string>
     <string name="privacy_policy">Tietosuojakäytäntö</string>
     <string name="licenses">Lisenssit</string>
-    <string name="licenses_summary">Podcini käyttää muita hienoja ohjelmistoja</string>
+    <string name="licenses_summary">Sonobulle käyttää muita hienoja ohjelmistoja</string>
     <string name="email_sum">Ilmoita ongelmista tai tee ehdotuksia suoraan kehittäjälle.</string>
     <!-- Search -->
     <string name="search_label">Etsi</string>
@@ -472,8 +472,8 @@
     <string name="opml_reader_error">Virhe lukiessa OPML dokumenttia:</string>
     <string name="progress_export_label">Jaksojen viennin edistyminen</string>
     <string name="progress_import_label">Jaksojen edistymisen tuonti</string>
-    <string name="progress_export_summary">Siirrä Podcini jaksot historiaa eri asentaa Podcini. Huomaa, että tämä ei ole tarpeen, jos voit siirtää DB.</string>
-    <string name="progress_import_summary">Tuo Podcini-jaksot historiasta toisesta Podcinin asennuksesta. Huomaa, että tämä ei ole tarpeen, jos olet jo tuonut DB:n. </string>
+    <string name="progress_export_summary">Siirrä Sonobulle jaksot historiaa eri asentaa Sonobulle. Huomaa, että tämä ei ole tarpeen, jos voit siirtää DB.</string>
+    <string name="progress_import_summary">Tuo Sonobulle-jaksot historiasta toisesta Sonobullen asennuksesta. Huomaa, että tämä ei ole tarpeen, jos olet jo tuonut DB:n. </string>
     <string name="progress_import_warning">Edistymisen tuominen korvaa kaikki nykyiset soittohistoriasi. Sinun pitäisi viedä nykyinen edistyminen varmuuskopiona. Haluatko korvata \? Jos kyllä, seuraavassa näytössä, valitse haluamasi . poika tiedosto. Prosessi voi kestää pari minuuttia koosta riippuen. Kun valmis, ponnahdusikkuna joko menestystä tai epäonnistumista näytetään.</string>
     <string name="opml_export_label">OPML vienti</string>
     <string name="html_export_label">HTML vienti</string>
@@ -493,7 +493,7 @@
     <string name="import_export_error_label">Vientivirhe</string>
     <string name="export_success_title">Vienti onnistunut</string>
     <string name="successful_import_label">Tuonti onnistui</string>
-    <string name="import_ok">Valitse OK käynnistääksesi Podciniin uudelleen</string>
+    <string name="import_ok">Valitse OK käynnistääksesi Sonobullein uudelleen</string>
     <string name="favorites_export_label">Suosikkien vienti</string>
     <string name="favorites_export_summary">Vie tallennetut suosikit tiedostoon</string>
     <string name="restore_subscriptions_label">Palauta tilaukset</string>
@@ -524,7 +524,7 @@
     <string name="proceed_to_login_butLabel">Jatka kirjautumaan</string>
     <string name="wifisync_explanation_message">Tämä suorittaa wifi-synkronoinnin kahden vertaislaitteen välillä. Laitteiden tulisi toimia joko isäntänä tai vieraana, mutta ei samana. Isäntä toimiva laite olisi sen IP-osoite näytetty. Varmista, että kopioi tämä osoite vieraslaitteella. Portin numeroa voidaan muuttaa tarpeen mukaan, mutta molemmat laitteet käyttävät samaa portin numeroa. Vahvistamisen jälkeen sitä ei voi peruuttaa. Vahvistuksen jälkeen suurin aika odottaa vastausta kummallakaan laitteella on 2 minuuttia.</string>
     <string name="wifisync_progress_message">Viestintä vertaisryhmän kanssa</string>
-    <string name="synchronization_nextcloud_authenticate_browser">Myönnä käyttöoikeus avatun verkkoselaimen avulla ja palaa Podciniiin.</string>
+    <string name="synchronization_nextcloud_authenticate_browser">Myönnä käyttöoikeus avatun verkkoselaimen avulla ja palaa Sonobulleiin.</string>
     <string name="connect_to_peer">Yhdistä vertaisverkkoon</string>
     <string name="host_or_guest">Tee itsestäsi isäntä tai Vieras ensin</string>
     <string name="gpodnetauth_login_butLabel">Sisäänkirjautuminen</string>
@@ -593,7 +593,7 @@
     <string name="local_folder">Paikallinen kansio</string>
     <string name="reconnect_local_folder">Yhdistä paikallinen kansio uudelleen</string>
     <string name="reconnect_local_folder_warning">Jos lupa evätään, voit käyttää tätä yhteyden muodostamiseen uudelleen täsmälleen samaan kansioon. Älä valitse toista kansiota.</string>
-    <string name="local_feed_description">Tämä virtuaalinen podcast luotiin lisäämällä kansio Podciniiin.</string>
+    <string name="local_feed_description">Tämä virtuaalinen podcast luotiin lisäämällä kansio Sonobulleiin.</string>
     <string name="unable_to_start_system_file_manager">Järjestelmän tiedostonhallintaa ei voi käynnistää</string>
     <string name="downloaded_label">Ladattu</string>
     <string name="auto_downloadable_label">Automaattinen ladattavissa</string>

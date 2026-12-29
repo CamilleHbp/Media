@@ -508,6 +508,8 @@ fun NetworkStorageScreen(section: String = "downloads") {
                     TextButton(onClick = {
                         val optionsDiff = (tempSelectedOptions - appPrefs.mobileUpdateTypes) + (appPrefs.mobileUpdateTypes - tempSelectedOptions)
                         upsertBlk(appPrefs) { it.mobileUpdateTypes = tempSelectedOptions.toRealmSet() }
+                        if (MobileUpdateOptions.music_artwork.name in optionsDiff)
+                            ac.mdiq.podcini.storage.library.MusicArtworkWorker.schedule(MobileUpdateOptions.music_artwork.name in tempSelectedOptions, replace = true)
                         if (optionsDiff.contains(MobileUpdateOptions.feed_refresh.name) || optionsDiff.contains(MobileUpdateOptions.auto_download.name))
                             checkAndScheduleUpdateTaskOnce(replace = true, force = true)
                         showMeteredNetworkOptions = false

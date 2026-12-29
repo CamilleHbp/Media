@@ -65,19 +65,23 @@ internal fun ListeningPlayerToolbar(
 }
 
 @Composable
-internal fun ListeningModeControls(onPanel: Boolean = true, playerId: Int = 0) {
+internal fun ListeningModeControls(onPanel: Boolean = true, playerId: Int = 0, musicOnly: Boolean = false, listShuffle: (@Composable () -> Unit)? = null) {
     val queue by actQueueFlow.collectAsStateWithLifecycle()
     val entryCount by remember(queue.id) { realm.query(QueueEntry::class, "queueId == $0", queue.id).count().asFlow() }.collectAsStateWithLifecycle(initialValue = 0L)
     val player by theatres[playerId].mPlayerFlow.collectAsStateWithLifecycle()
     val repeatItem by player?.shouldRepeatFlow?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
-    val repeatMode = ListeningRepeatMode.from(queue.repeatQueue, repeatItem)
+    val musicSession = if (musicOnly) {
+        val current = player?.curMediaFlow?.collectAsStateWithLifecycle()?.value
+        current?.libraryKind == "music"
+    } else true
+    val repeatMode = if (musicSession) ListeningRepeatMode.from(queue.repeatQueue, repeatItem) else ListeningRepeatMode.OFF
     var changingRepeat by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         ListeningPlaybackControls(
-            shuffled = queue.unshuffledEntryIds.isNotEmpty(), repeatMode = repeatMode,
-            shuffleEnabled = entryCount > 1 || queue.unshuffledEntryIds.isNotEmpty(),
-            repeatEnabled = player != null && !changingRepeat, onPanel = onPanel,
+            listShuffle = listShuffle, shuffled = musicSession && queue.unshuffledEntryIds.isNotEmpty(), repeatMode = repeatMode,
+            shuffleEnabled = musicSession && (entryCount > 1 || queue.unshuffledEntryIds.isNotEmpty()),
+            repeatEnabled = musicSession && player != null && !changingRepeat, onPanel = onPanel,
             onShuffle = { runOnIOScope { shuffleListeningQueue() } },
             onRepeat = {
                 val activePlayer = player
@@ -101,6 +105,7 @@ internal fun ListeningPlaybackControls(
     repeatMode: ListeningRepeatMode,
     repeatEnabled: Boolean = true,
     shuffleEnabled: Boolean = true,
+    listShuffle: (@Composable () -> Unit)? = null,
     onPanel: Boolean = false,
     onShuffle: () -> Unit,
     onRepeat: () -> Unit,
@@ -124,7 +129,7 @@ internal fun ListeningPlaybackControls(
         checkedContainerColor = if (onPanel) playbackControlColor else MaterialTheme.colorScheme.secondaryContainer,
         checkedContentColor = if (onPanel) onPlaybackControlColor else MaterialTheme.colorScheme.onSecondaryContainer,
     )
-    FilledTonalIconToggleButton(checked = shuffled, onCheckedChange = { onShuffle() }, enabled = shuffleEnabled, colors = colors,
+    if (listShuffle != null) listShuffle() else FilledTonalIconToggleButton(checked = shuffled, onCheckedChange = { onShuffle() }, enabled = shuffleEnabled, colors = colors,
         modifier = Modifier.size(48.dp).semantics { stateDescription = shuffleState }) {
         Icon(ImageVector.vectorResource(R.drawable.listening_shuffle), stringResource(R.string.ui_shuffle), Modifier.size(24.dp))
     }

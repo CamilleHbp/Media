@@ -160,7 +160,7 @@ class ContextualStateUiTest {
                 id = it; title = "Playback controls"; fileUrl = wave.absolutePath; mimeType = "audio/wav"; duration = 60000; marks.add(0L)
             }) } }
             val media = ids.map { episodeById(it)!! }
-            runBlocking(Dispatchers.IO) { replaceListeningQueue(capturePlaybackSnapshot(media), ids.first(), "Context test") }
+            runBlocking(Dispatchers.IO) { replaceListeningQueue(capturePlaybackSnapshot(media), ids.first(), "Context test", confirmSwitch = false) }
             main { PlaybackStarter(media.first()).setStartNow(false).start() }
             await("Player prepared") { theatres[0].mPlayerFlow.value?.let { it.isPrepared || it.isPaused } == true }
             val player = theatres[0].mPlayerFlow.value!!
@@ -236,7 +236,7 @@ class ContextualStateUiTest {
         click(label(R.string.podcini_version))
         main {
             val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-            assertEquals("Podcini.C $version", clipboard.primaryClip!!.getItemAt(0).text.toString())
+            assertEquals("${context.getString(R.string.app_name)} $version", clipboard.primaryClip!!.getItemAt(0).text.toString())
         }
         capture("$language-about")
         val resource = context.resources.getIdentifier("camille_update_checking", "string", context.packageName)

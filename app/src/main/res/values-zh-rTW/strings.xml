@@ -104,7 +104,7 @@
   <!--Mediaplayer messages-->
 
 
-    <string name="unknown_media_key">Podcini - 媒體按鍵無法辨識：%1$d</string>
+    <string name="unknown_media_key">Sonobulle - 媒體按鍵無法辨識：%1$d</string>
   <string name="error_file_not_found">找不到檔案</string>
   <!--Queue operations-->
   <string name="queue_locked">待播清單已鎖定</string>
@@ -208,10 +208,10 @@
 
   <!--About screen-->
   <string name="about_pref">關於</string>
-  <string name="podcini_version">Podcini 版本</string>
+  <string name="podcini_version">Sonobulle 版本</string>
     <string name="privacy_policy">隱私條款</string>
   <string name="licenses">授權條款</string>
-  <string name="licenses_summary">Podcini 中也用了其他很棒的軟體</string>
+  <string name="licenses_summary">Sonobulle 中也用了其他很棒的軟體</string>
   <!--Search-->
     <string name="search_label">搜尋</string>
   <string name="no_results_for_query">找不到「%1$s」</string>
@@ -234,7 +234,7 @@
     <string name="import_export_error_label">匯出錯誤</string>
   <string name="export_success_title">匯出成功</string>
     <string name="successful_import_label">匯入完畢</string>
-  <string name="import_ok">請按下 OK 重新啟動 Podcini</string>
+  <string name="import_ok">請按下 OK 重新啟動 Sonobulle</string>
 
   <string name="favorites_export_label">匯出我的最愛</string>
   <string name="favorites_export_summary">將儲存的我的最愛清單匯出為檔案</string>
@@ -286,7 +286,7 @@
     <string name="local_folder">本機資料夾</string>
   <string name="reconnect_local_folder">重新連接本機資料夾</string>
   <string name="reconnect_local_folder_warning">若因權限問題被拒絕連接，您可以用此方法重新連上同一個資料夾。此時請勿選擇其他的資料夾。</string>
-  <string name="local_feed_description">此虛擬 Podcast 是在 Podcini 裡增加資料夾而產生的。</string>
+  <string name="local_feed_description">此虛擬 Podcast 是在 Sonobulle 裡增加資料夾而產生的。</string>
   <string name="unable_to_start_system_file_manager">無法啟用系統的檔案管理工具</string>
 
 

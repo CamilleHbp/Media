@@ -1,5 +1,7 @@
 package ac.mdiq.podcini.ui.screens
 
+import ac.mdiq.podcini.ui.compose.swipeDownToDismiss
+import ac.mdiq.podcini.ui.compose.LocalShowMediaCovers
 import ac.mdiq.podcini.utils.localizedString
 import ac.mdiq.podcini.R
 import ac.mdiq.podcini.storage.database.libraryKind
@@ -542,7 +544,7 @@ fun AVPlayerScreen(embedded: Boolean = false) {
     val readerVisible = psState == PSState.Expanded || embedded
     val readerSongId = curMedia?.takeIf { readerVisible && !playingVideo && it.libraryKind == "music" }?.id
     var lyricsOpen by androidx.compose.runtime.saveable.rememberSaveable(actPlayerId, readerSongId) {
-        mutableStateOf(readerSongId != null)
+        mutableStateOf(false)
     }
     @Composable
     fun LyricsButton() {
@@ -568,7 +570,7 @@ fun AVPlayerScreen(embedded: Boolean = false) {
                     val media = upsertBlk(episode) { it.forceVideo = false }
                     vm.forceVideo = false
                     forcePlaybackReset = true
-                    PlaybackStarter(media).shouldStreamThisTime(null).setAudioOnly().start()
+                    PlaybackStarter(media).setAudioOnly().start()
                     player?.playingVideoFlow?.value = false
                 }) { Icon(imageVector = ImageVector.vectorResource(R.drawable.baseline_audiotrack_24), contentDescription = stringResource(R.string.ui_audio_only)) }
                 if (client?.attributes?.hasMultiQualities == true) Icon(imageVector = ImageVector.vectorResource(R.drawable.outline_stream_24), contentDescription = stringResource(R.string.change_stream), modifier = Modifier.clickable { showAVChooser = true })
@@ -644,15 +646,20 @@ fun AVPlayerScreen(embedded: Boolean = false) {
                     val media = upsertBlk(episode) { it.forceVideo = true }
                     vm.forceVideo = true
                     forcePlaybackReset = true
-                    PlaybackStarter(media).shouldStreamThisTime(null).start()
+                    PlaybackStarter(media).start()
                     player?.playingVideoFlow?.value = true
                 })
             if (client?.attributes?.hasMultiQualities == true) Icon(imageVector = ImageVector.vectorResource(R.drawable.outline_stream_24), contentDescription = stringResource(R.string.change_stream), modifier = Modifier.clickable { showAVChooser = true })
 
 
             (context as? BaseActivity)?.CastIconButton()
+            val music = episode.libraryKind == "music"
+            if (music) IconButton(onClick = { actPlayerId = vm.playerId; showShareDialog = true }) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_share), stringResource(R.string.share_label))
+            }
             Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.archive_more)) }
+                IconButton(onClick = { expanded = true }) { if (music) Icon(ImageVector.vectorResource(R.drawable.ic_settings), stringResource(R.string.archive_playback_options))
+                    else Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.archive_more)) }
                 DropdownMenu(expanded = expanded, border = BorderStroke(1.dp, borderColor), onDismissRequest = { expanded = false }) {
                     if ((player?.audioTracks?.size?:0) > 1) DropdownMenuItem(text = { Text(stringResource(R.string.audio_controls)) }, onClick = {
                         actPlayerId = vm.playerId
@@ -664,7 +671,7 @@ fun AVPlayerScreen(embedded: Boolean = false) {
                         showVolumeDialog = true
                         expanded = false
                     })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.share_label)) }, onClick = {
+                    if (!music) DropdownMenuItem(text = { Text(stringResource(R.string.share_label)) }, onClick = {
                         actPlayerId = vm.playerId
                         showShareDialog = true
                         expanded = false
@@ -1000,7 +1007,7 @@ fun AVPlayerScreen(embedded: Boolean = false) {
                 if (displayedChapterIndex == -1 || episode.chapters.isEmpty() || episode.chapters[displayedChapterIndex].imageUrl.isNullOrEmpty()) (episode.images.firstOrNull() ?: episode.feed?.images?.firstOrNull())?.href
                 else EmbeddedChapterImage.getModelFor(episode, displayedChapterIndex)?.toString()
             }
-            if (imgLarge != null) AsyncImage( ImageRequest.Builder(context).data(imgLarge).memoryCachePolicy(CachePolicy.ENABLED).build(), placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), imageLoader = imageLoader, contentDescription = stringResource(R.string.ui_cover), contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().padding(10.dp))
+            if (LocalShowMediaCovers.current && imgLarge != null) AsyncImage( ImageRequest.Builder(context).data(imgLarge).memoryCachePolicy(CachePolicy.ENABLED).build(), placeholder = painterResource(R.drawable.ic_launcher_foreground), error = painterResource(R.drawable.ic_launcher_foreground), imageLoader = imageLoader, contentDescription = stringResource(R.string.ui_cover), contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth().padding(10.dp))
             Text(episode.link ?: stringResource(R.string.ui_link_missing), color = textColor, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 15.dp).combinedClickable(
                 onClick = { if (!episode.link.isNullOrBlank()) openInSystemDefault(episode.link!!) },
                 onLongClick = { if (!episode.link.isNullOrBlank()) context.shareText(episode.link!!, R.string.share_url_label) }
@@ -1090,9 +1097,14 @@ fun AVPlayerScreen(embedded: Boolean = false) {
     BackHandler(enabled = psState == PSState.Expanded) {
         if (lyricsOpen) lyricsOpen = false else if (reading) reading = false else psState = PSState.PartiallyExpanded
     }
+    val collapseGesture = if (!embedded && readerSongId != null) Modifier.swipeDownToDismiss {
+        lyricsOpen = false
+        reading = false
+        psState = PSState.PartiallyExpanded
+    } else Modifier
     if (lyricsOpen && curMedia != null && (psState == PSState.Expanded || embedded)) {
         BackHandler { lyricsOpen = false }
-        Surface(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize().then(collapseGesture)) {
             Box(Modifier.fillMaxSize().systemBarsPadding()) {
                 key(actPlayerId, curMedia.id) {
                     ac.mdiq.podcini.lyrics.LyricsPanel(curMedia, player, actPlayerId) { lyricsOpen = false }
@@ -1107,7 +1119,7 @@ fun AVPlayerScreen(embedded: Boolean = false) {
     } else if (psState != PSState.Expanded && !embedded) {
         CurrentItemPlayer(playerId = actPlayerId, size = CurrentItemPlayerSize.Medium)
     } else {
-        Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().then(collapseGesture).statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (embedded || curMedia == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (!embedded) IconButton(onClick = { psState = PSState.PartiallyExpanded }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.archive_close_player)) }
                 Text(stringResource(R.string.archive_now_playing), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
