@@ -31,6 +31,11 @@ import ac.mdiq.podcini.storage.database.addRemoteToMiscSyndicate
 import ac.mdiq.podcini.storage.database.addToAssQueue
 import ac.mdiq.podcini.storage.database.addToQueue
 import ac.mdiq.podcini.storage.database.deleteEpisodesWarnLocalRepeat
+import ac.mdiq.podcini.storage.database.deleteMedia
+import ac.mdiq.podcini.storage.database.episodeById
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.map
 import ac.mdiq.podcini.storage.database.realm
 import ac.mdiq.podcini.storage.database.runOnIOScope
@@ -442,12 +447,44 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
         }
         val above: (() -> Unit)? = anchor?.let { { selectRange(0, it + 1) } }
         val below: (() -> Unit)? = anchor?.let { { selectRange(it, episodes.size) } }
+        var pendingRemoval by remember(selectionScope) { mutableStateOf<List<Episode>>(emptyList()) }
+        val files = if (selectMode && fileManagementAllowed && !isExternal && selected.isNotEmpty()) {
+            key(selectionScope, selected.revision) {
+                val snapshot = remember { selected.frozen() }
+                val available by produceState(initialValue = emptyList<Episode>()) {
+                    val ids = withContext(Dispatchers.Default) { snapshot.ids().toList() }
+                    realm.query(Episode::class, "id IN $0 AND fileUrl != nil AND fileUrl != ''", ids)
+                        .asFlow(listOf("fileUrl", "feedId", "downloadUrl")).collect { change ->
+                            value = withContext(Dispatchers.Default) { change.list.toList() }
+                        }
+                }
+                available
+            }
+        } else emptyList()
+        val downloads = remember(files) { files.filter { it.isRemovableDownload() } }
+        if (pendingRemoval.isNotEmpty()) RemoveDownloadsDialog(pendingRemoval.size,
+            onDismiss = { pendingRemoval = emptyList() },
+            onConfirm = {
+                val confirmed = pendingRemoval
+                pendingRemoval = emptyList()
+                selectionJob?.cancel()
+                selected.clear()
+                selectMode = false
+                selectModeCB?.invoke(false)
+                runOnIOScope {
+                    for (snapshot in confirmed) {
+                        val current = episodeById(snapshot.id) ?: continue
+                        if (current.fileUrl == snapshot.fileUrl && current.isRemovableDownload()) deleteMedia(current)
+                    }
+                }
+            })
         if (selectMode && librarySelection) {
             LibrarySelectionBar(selected.size,
                 onClose = { selectionJob?.cancel(); selected.clear(); selectMode = false; selectModeCB?.invoke(false) },
                 onAll = { selectionJob?.cancel(); selectionJob = scope.launch { selected.selectRange(episodes, 0, episodes.size) } },
                 onNone = { selectionJob?.cancel(); selected.clear() },
                 onMetadata = { metadataIds = selected.ids().toList() }, onTags = { showEditTagsDialog = true },
+                downloads = downloads, onRemove = { pendingRemoval = it },
                 allSelected = selected.size == episodes.size,
                 onAbove = above, onBelow = below,
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
@@ -468,7 +505,7 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
                     onNone = if (selected.isNotEmpty() && selected.size < episodes.size) {
                         { selectionJob?.cancel(); selected.clear() }
                     } else null,
-                    onAbove = above, onBelow = below)
+                    onAbove = above, onBelow = below, downloads = downloads, onRemove = { pendingRemoval = it })
                 @Composable
                 fun EpisodeSpeedDial(modifier: Modifier = Modifier) {
                     val listeningIds by remember(activeQueue.id) {
@@ -605,26 +642,23 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
                                     Text(stringResource(id = R.string.reserve_episodes_label))
                                 }
                             }
-                        if (!isExternal) options.add {
+                        if (downloads.isNotEmpty()) options.add {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.clickable {
+                                isExpanded = false
+                                pendingRemoval = downloads
+                            }) {
+                                Icon(ImageVector.vectorResource(R.drawable.ic_delete), contentDescription = null)
+                                Text(removeDownloadsLabel(downloads.size))
+                            }
+                        }
+                        val localFiles = remember(files) { files.filter { it.feed?.isLocal == true } }
+                        if (localFiles.isNotEmpty()) options.add {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.clickable {
                                 onSelected()
-                                runOnIOScope {
-                                    realm.write {
-                                        for (e_ in selected) {
-                                            val e = findLatest(e_)
-                                            if (e == null || (!e.downloaded && e.feed?.isLocal != true)) continue
-                                            val almostEnded = e.hasAlmostEnded()
-                                            if (almostEnded) {
-                                                if (e.playState < EpisodeState.PLAYED.code) e.setPlayState(EpisodeState.PLAYED)
-                                                e.playbackCompletionTime = nowInMillis()
-                                            }
-                                        }
-                                    }
-                                    deleteEpisodesWarnLocalRepeat(selected)
-                                }
+                                runOnIOScope { deleteEpisodesWarnLocalRepeat(localFiles) }
                             }) {
-                                Icon(imageVector = ImageVector.vectorResource(id = R.drawable.ic_delete), contentDescription = stringResource(R.string.archive_delete_local))
-                                Text(stringResource(id = R.string.delete_episode_label))
+                                Icon(ImageVector.vectorResource(R.drawable.ic_delete), contentDescription = null)
+                                Text(stringResource(R.string.archive_delete_local))
                             }
                         }
                         if (feed != null && !isExternal) {
@@ -656,3 +690,6 @@ fun EpisodeLazyColumn(episodes: List<Episode>, feed: Feed? = null, isExternal: B
         }
     }
 }
+
+private fun Episode.isRemovableDownload(): Boolean =
+    !fileUrl.isNullOrBlank() && !downloadUrl.isNullOrBlank() && feed?.isLocal == false

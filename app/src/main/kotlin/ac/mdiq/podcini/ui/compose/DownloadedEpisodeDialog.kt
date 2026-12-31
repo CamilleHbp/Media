@@ -18,14 +18,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun DownloadedEpisodeDialog(episode: Episode, onDismiss: () -> Unit, onRemove: () -> Unit) {
-    var confirming by remember(episode.id) { mutableStateOf(false) }
+fun DownloadedEpisodeDialog(episode: Episode, confirmImmediately: Boolean = false, onDismiss: () -> Unit, onRemove: () -> Unit) {
+    var confirming by remember(episode.id, confirmImmediately) { mutableStateOf(confirmImmediately) }
     AlertDialog(
-        onDismissRequest = { if (confirming) confirming = false else onDismiss() },
+        onDismissRequest = { if (confirming && !confirmImmediately) confirming = false else onDismiss() },
         title = { Text(stringResource(if (confirming) R.string.download_remove_title else R.string.downloaded_label)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -42,10 +43,26 @@ fun DownloadedEpisodeDialog(episode: Episode, onDismiss: () -> Unit, onRemove: (
             } else TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
         },
         dismissButton = {
-            if (confirming) TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.cancel_label)) }
+            if (confirming) TextButton(onClick = { if (confirmImmediately) onDismiss() else confirming = false }) { Text(stringResource(R.string.cancel_label)) }
             else TextButton(onClick = { confirming = true }) {
                 Text(stringResource(R.string.delete_episode_label), color = MaterialTheme.colorScheme.error)
             }
         }
+    )
+}
+
+@Composable
+internal fun removeDownloadsLabel(count: Int) = pluralStringResource(R.plurals.remove_selected_downloads, count, count)
+
+@Composable
+internal fun RemoveDownloadsDialog(count: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(removeDownloadsLabel(count)) },
+        text = { Text(stringResource(R.string.remove_selected_downloads_message)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(removeDownloadsLabel(count), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_label)) } }
     )
 }

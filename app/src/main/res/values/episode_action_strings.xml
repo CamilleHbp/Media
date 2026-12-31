@@ -34,4 +34,9 @@
     <string name="music_favourite_hint">Tap the heart beside a track to save it here.</string>
     <string name="podcast_favourites_playlist">Favourite Podcasts</string>
     <string name="podcast_favourites_hint">Add a podcast episode to your favourites to find it here.</string>
+    <plurals name="remove_selected_downloads">
+        <item quantity="one">Remove %1$d download</item>
+        <item quantity="other">Remove %1$d downloads</item>
+    </plurals>
+    <string name="remove_selected_downloads_message">Only downloaded copies will be removed from this device. Other selected items will stay unchanged.</string>
 </resources>

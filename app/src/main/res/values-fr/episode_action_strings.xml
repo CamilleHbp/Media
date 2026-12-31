@@ -34,4 +34,9 @@
     <string name="music_favourite_hint">Touchez le cœur à côté d’un titre pour le retrouver ici.</string>
     <string name="podcast_favourites_playlist">Podcasts favoris</string>
     <string name="podcast_favourites_hint">Ajoutez un épisode à vos favoris pour le retrouver ici.</string>
+    <plurals name="remove_selected_downloads">
+        <item quantity="one">Supprimer %1$d téléchargement</item>
+        <item quantity="other">Supprimer %1$d téléchargements</item>
+    </plurals>
+    <string name="remove_selected_downloads_message">Seules les copies téléchargées seront supprimées de cet appareil. Les autres éléments sélectionnés resteront inchangés.</string>
 </resources>

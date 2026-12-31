@@ -305,6 +305,7 @@ fun UnifiedLibraryScreen(tabSection: String? = null) {
                                         onClick = { menu = false; visit(LibraryDestination("folderManage")) })
                                 }
                                 if (destination.section == "podcast") {
+                                    PodcastFolderMenuItem(destination.feedId, folderScope) { menu = false }
                                     DropdownMenuItem(text = { Text(stringResource(R.string.browse_podcast_details)) },
                                         onClick = { menu = false; navTo(FeedDetails(destination.feedId)) })
                                     catalogue.feeds.firstOrNull { it.id == destination.feedId }?.author?.takeIf { it.isNotBlank() }?.let { author ->

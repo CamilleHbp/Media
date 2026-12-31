@@ -105,6 +105,7 @@ internal fun EpisodeActionSheet(
     playlist: PlayQueue? = null,
     queueEntryId: Long? = null,
     onDetails: (() -> Unit)? = null,
+    onRemoveDownload: (() -> Unit)? = null,
     groupActions: @Composable ColumnScope.(EpisodeActionGroup) -> Unit,
 ) {
     var group by rememberSaveable(episode.id) { mutableStateOf(EpisodeActionGroup.Listen) }
@@ -178,6 +179,8 @@ internal fun EpisodeActionSheet(
             }
             if (media.libraryKind == "music") {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                    if (onRemoveDownload != null) EpisodeActionRow(stringResource(R.string.delete_episode_label),
+                        R.drawable.ic_delete, destructive = true, onClick = onRemoveDownload)
                     EpisodeActionRow(stringResource(R.string.tags_label), R.drawable.ic_tag, opensChoices = true) { editTags = true }
                     EpisodeActionRow(stringResource(if (favourite) R.string.episode_unfavourite else R.string.episode_favourite),
                         R.drawable.ic_star, active = favourite) {
@@ -200,6 +203,8 @@ internal fun EpisodeActionSheet(
                         EpisodeActionGroup.Listen -> {
                             if (onDetails != null) EpisodeActionRow(stringResource(R.string.archive_episode_details), R.drawable.ic_info,
                                 onClick = onDetails)
+                            if (onRemoveDownload != null) EpisodeActionRow(stringResource(R.string.delete_episode_label),
+                                R.drawable.ic_delete, destructive = true, onClick = onRemoveDownload)
                             EpisodeActionRow(stringResource(if (inLater) R.string.context_remove_later else R.string.browse_save_later),
                                 R.drawable.baseline_watch_later_24, active = inLater) {
                                 runOnIOScope {

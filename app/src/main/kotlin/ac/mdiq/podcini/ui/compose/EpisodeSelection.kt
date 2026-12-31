@@ -7,7 +7,8 @@ import kotlinx.coroutines.ensureActive
 
 /** Selection owns a frozen query range plus ID exceptions, never a copied episode collection. */
 internal class EpisodeSelection : AbstractList<Episode>() {
-    private var revision by mutableIntStateOf(0)
+    var revision by mutableIntStateOf(0)
+        private set
     private var snapshot: List<Episode> = emptyList()
     private var range = IntRange.EMPTY
     private val included = linkedMapOf<Long, Pair<List<Episode>, Int>>()

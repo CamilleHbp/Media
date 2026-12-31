@@ -5,6 +5,8 @@ import ac.mdiq.podcini.storage.database.realm
 import ac.mdiq.podcini.storage.model.LibraryFolder
 import ac.mdiq.podcini.storage.model.LibraryLocation
 import ac.mdiq.podcini.storage.tags.tagFileIdentity
+import ac.mdiq.podcini.storage.model.Episode
+import io.github.xilinjia.krdb.query.Sort
 import java.io.File
 import java.io.IOException
 import android.content.ActivityNotFoundException
@@ -60,6 +62,16 @@ internal fun mediaParentFolder(context: Context, episodeId: Long, location: Stri
     } catch (_: UnsupportedOperationException) {
         null
     }
+}
+
+// Use saved locations even after a rename, regardless of the visible episode filter.
+internal suspend fun openPodcastFolder(context: Context, feedId: Long): Int? = withContext(Dispatchers.IO) {
+    val downloads = realm.query(Episode::class, "feedId == $0 AND fileUrl != nil AND fileUrl != ''", feedId)
+        .sort("downloadTime", Sort.DESCENDING).find()
+    if (downloads.isEmpty()) return@withContext R.string.podcast_folder_empty
+    val folder = downloads.firstNotNullOfOrNull { mediaParentFolder(context, it.id, it.fileUrl.orEmpty()) }
+        ?: return@withContext R.string.folders_unavailable
+    withContext(Dispatchers.Main) { openFolder(context, folder) }
 }
 
 /** A null folder selects the Files root backed by Podcini's default download directory. */

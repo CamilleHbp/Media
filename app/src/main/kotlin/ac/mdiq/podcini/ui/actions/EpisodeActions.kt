@@ -176,6 +176,11 @@ class Combo : EpisodeAction() {
                             if (fromDetails && appAttribsFlow!!.value.curQueueId == actQueueFlow.value.id) continue
                             if (fromDetails) EpisodeActionGroup.Library else EpisodeActionGroup.Listen
                         }
+                        is Delete -> when {
+                            episode.feed?.isLocal == true -> EpisodeActionGroup.Files
+                            fromDetails -> EpisodeActionGroup.Library
+                            else -> EpisodeActionGroup.Listen
+                        }
                         is Timer, is SetPlaybackState, is SetDueDate -> EpisodeActionGroup.Listen
                         is SetRating, is AddComment, is AddTodo, is AddTag, is Shelve, is SearchSelected -> EpisodeActionGroup.Library
                         else -> EpisodeActionGroup.Files

@@ -23,6 +23,8 @@ import ac.mdiq.podcini.storage.database.buildListInfo
 import ac.mdiq.podcini.storage.database.getEpisodes
 import ac.mdiq.podcini.storage.database.getEpisodesAsListFlow
 import ac.mdiq.podcini.storage.database.getHistoryAsFlow
+import ac.mdiq.podcini.storage.library.openPodcastFolder
+import android.widget.Toast
 import ac.mdiq.podcini.storage.database.realm
 import ac.mdiq.podcini.storage.database.runOnIOScope
 import ac.mdiq.podcini.storage.database.prepareListPlayback
@@ -448,6 +450,7 @@ fun FeedDetailsScreen(feedId: Long = 0L, modeName: String = FeedScreenMode.List.
                                         expanded = false
                                     })
                                 } else {
+                                    feed?.let { PodcastFolderMenuItem(it.id, scope) { expanded = false } }
                                     DropdownMenuItem(text = { Text(stringResource(R.string.feed_settings_label)) }, onClick = {
                                         feedsToSet = listOf(feed!!)
                                         navTo(FeedsSettings)
@@ -701,3 +704,14 @@ fun FeedDetailsScreen(feedId: Long = 0L, modeName: String = FeedScreenMode.List.
 }
 
 private val TAG = Screens.FeedDetails.name
+
+@Composable
+internal fun PodcastFolderMenuItem(feedId: Long, scope: kotlinx.coroutines.CoroutineScope, dismiss: () -> Unit) {
+    val context = LocalContext.current
+    DropdownMenuItem(text = { Text(stringResource(R.string.open_podcast_folder)) }, onClick = {
+        dismiss()
+        scope.launch {
+            openPodcastFolder(context, feedId)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+        }
+    })
+}

@@ -171,8 +171,11 @@ fun PagedEpisodeRow(
             }
         }
     }
+    var confirmRemoval by remember(row.id) { mutableStateOf(false) }
     var downloadDetails by remember(row.id) { mutableStateOf(false) }
-    if (downloadDetails) DownloadedEpisodeDialog(episode, onDismiss = { downloadDetails = false }, onRemove = {
+    if (downloadDetails || confirmRemoval) DownloadedEpisodeDialog(episode, confirmImmediately = confirmRemoval,
+        onDismiss = { downloadDetails = false; confirmRemoval = false }, onRemove = {
+        confirmRemoval = false
         downloadDetails = false
         runOnIOScope { deleteMedia(episode) }
     })
@@ -206,6 +209,9 @@ fun PagedEpisodeRow(
         !row.downloadUrl.isNullOrBlank(), downloadable == true)
     if (chooseQueue) PlaylistPickerDialog(listOf(episode)) { chooseQueue = false }
     if (expanded) EpisodeActionSheet(episode, playlist = playlist, queueEntryId = queueEntryId, onDismiss = { expanded = false }, onChoosePlaylist = { expanded = false; chooseQueue = true },
+        onRemoveDownload = if (fileManagementAllowed && fileAction == EpisodeDownloadAction.REMOVE_DOWNLOAD) {
+            { expanded = false; confirmRemoval = true }
+        } else null,
         onDetails = { expanded = false; onOpen() }) { group ->
         when (group) {
             EpisodeActionGroup.Listen -> {

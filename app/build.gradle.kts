@@ -53,7 +53,7 @@ configure<ApplicationExtension> {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 37
 
-        versionName = "12.12.123"
+        versionName = "12.12.124"
         versionCode = androidVersionCode(requireNotNull(versionName))
 
         ndkVersion = "29.0.14206865"

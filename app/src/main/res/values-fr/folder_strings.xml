@@ -65,4 +65,6 @@
     <string name="folder_playlist_add">Ajouter le dossier comme liste de lecture</string>
     <string name="folder_playlist_also">Créer aussi une liste de lecture</string>
     <string name="folder_playlist_hint">La liste de lecture inclut les médias de ce dossier et de ses sous-dossiers. Elle est actualisée après chaque analyse de la bibliothèque.</string>
+    <string name="open_podcast_folder">Ouvrir le dossier du podcast</string>
+    <string name="podcast_folder_empty">Téléchargez un épisode pour ouvrir le dossier de ce podcast.</string>
 </resources>

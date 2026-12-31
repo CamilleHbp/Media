@@ -65,4 +65,6 @@
     <string name="folder_playlist_add">Add folder as playlist</string>
     <string name="folder_playlist_also">Also create a playlist</string>
     <string name="folder_playlist_hint">The playlist includes media from this folder and its subfolders and updates after each library scan.</string>
+    <string name="open_podcast_folder">Open podcast folder</string>
+    <string name="podcast_folder_empty">Download an episode first to open this podcast’s folder.</string>
 </resources>

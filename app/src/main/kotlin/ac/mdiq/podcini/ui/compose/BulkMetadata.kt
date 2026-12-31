@@ -129,6 +129,7 @@ fun BulkMetadataDialog(ids: List<Long>, onDismiss: () -> Unit) {
 @Composable
 fun LibrarySelectionBar(count: Int, onClose: () -> Unit, onAll: () -> Unit, onNone: () -> Unit,
                         onMetadata: () -> Unit, onTags: () -> Unit, modifier: Modifier = Modifier,
+                        downloads: List<Episode>, onRemove: (List<Episode>) -> Unit,
                         allSelected: Boolean = false, onAbove: (() -> Unit)? = null, onBelow: (() -> Unit)? = null) {
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     @Composable
@@ -147,7 +148,7 @@ fun LibrarySelectionBar(count: Int, onClose: () -> Unit, onAll: () -> Unit, onNo
                     SelectionIconAction(Icons.Default.Check, stringResource(if (allSelected) R.string.bulk_select_none else R.string.archive_select_all),
                         onClick = if (allSelected) onNone else onAll)
                     if (!stacked) editActions()
-                    SelectionRangeMenu(onNone.takeIf { count > 0 && !allSelected }, onAbove, onBelow)
+                    SelectionRangeMenu(onNone.takeIf { count > 0 && !allSelected }, onAbove, onBelow, downloads, onRemove)
                 }
                 if (stacked) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { editActions() }
@@ -157,8 +158,9 @@ fun LibrarySelectionBar(count: Int, onClose: () -> Unit, onAll: () -> Unit, onNo
 }
 
 @Composable
-internal fun SelectionRangeMenu(onNone: (() -> Unit)?, onAbove: (() -> Unit)?, onBelow: (() -> Unit)?) {
-    if (onNone == null && onAbove == null && onBelow == null) return
+internal fun SelectionRangeMenu(onNone: (() -> Unit)?, onAbove: (() -> Unit)?, onBelow: (() -> Unit)?,
+                                downloads: List<Episode>, onRemove: (List<Episode>) -> Unit) {
+    if (onNone == null && onAbove == null && onBelow == null && downloads.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }
     Box {
         SelectionIconAction(Icons.Default.MoreVert, stringResource(R.string.bulk_selection_options), onClick = { expanded = true })
@@ -170,6 +172,10 @@ internal fun SelectionRangeMenu(onNone: (() -> Unit)?, onAbove: (() -> Unit)?, o
                     action()
                 })
             }
+            if (downloads.isNotEmpty()) DropdownMenuItem(
+                text = { Text(removeDownloadsLabel(downloads.size), color = MaterialTheme.colorScheme.error) },
+                onClick = { expanded = false; onRemove(downloads) })
+
         }
     }
 }
